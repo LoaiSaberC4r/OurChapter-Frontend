@@ -18,6 +18,10 @@ export const namespaces = [
   'reader-shell',
   'studio-shell',
   'admin-shell',
+  'auth',
+  'onboarding',
+  'workspace',
+  'settings',
 ] as const;
 type Namespace = (typeof namespaces)[number] | 'ui-catalog' | 'proof' | 'transport';
 export type MessageKey = `${Namespace}.${string}`;

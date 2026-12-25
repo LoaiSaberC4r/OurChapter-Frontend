@@ -124,3 +124,35 @@ export function applyFieldErrors(form: AbstractControl, error: ApiError): readon
   }
   return summary.length ? summary : error.title ? [error.title] : [];
 }
+
+export function fallbackErrorKey(
+  error: ApiError,
+):
+  | 'errors.offline'
+  | 'errors.session'
+  | 'errors.unavailable'
+  | 'errors.conflict'
+  | 'errors.limit'
+  | 'errors.slow'
+  | 'errors.invalid'
+  | 'errors.failed' {
+  switch (error.kind) {
+    case 'offline':
+      return 'errors.offline';
+    case 'unauthenticated':
+      return 'errors.session';
+    case 'unavailable':
+      return 'errors.unavailable';
+    case 'conflict':
+    case 'operation-conflict':
+      return 'errors.conflict';
+    case 'too-large':
+      return 'errors.limit';
+    case 'throttled':
+      return 'errors.slow';
+    case 'validation':
+      return 'errors.invalid';
+    default:
+      return 'errors.failed';
+  }
+}
