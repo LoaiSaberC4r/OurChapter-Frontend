@@ -14,29 +14,47 @@ export function memberProjection(
   return { kind: 'hidden' };
 }
 
+export function accountProjection(
+  membership: Membership,
+  account: { readonly id: string; readonly displayName: string; readonly email: string },
+): ShellAccess {
+  if ('user' in membership && membership.user === account.id) {
+    return {
+      kind: 'account',
+      accountName: account.displayName.trim() || account.email,
+    };
+  }
+  return { kind: 'hidden' };
+}
+
 export type ShellAccess =
   | { readonly kind: 'hidden' }
+  | { readonly kind: 'account'; readonly accountName: string }
   | {
       readonly kind: 'member';
       readonly membership: 'active' | 'pending';
       readonly spaceName: string;
     }
   | { readonly kind: 'admin'; readonly grants: readonly string[] };
+
 export interface NavigationItem {
   readonly path: string;
   readonly label: MessageKey;
-  readonly scope: 'member' | 'admin';
+  readonly scope: 'member' | 'account' | 'admin';
   readonly grant?: string;
   readonly primary?: boolean;
 }
+
 export function visibleItems(access: ShellAccess, items: readonly NavigationItem[]) {
   return items.filter((item) => {
     if (!/^\/(?!\/)/.test(item.path) || item.path.includes('\\')) return false;
     switch (access.kind) {
       case 'hidden':
         return false;
+      case 'account':
+        return item.scope === 'account' && !item.grant;
       case 'member':
-        return item.scope === 'member' && !item.grant;
+        return (item.scope === 'member' || item.scope === 'account') && !item.grant;
       case 'admin':
         return item.scope === 'admin' && !!item.grant && access.grants.includes(item.grant);
     }

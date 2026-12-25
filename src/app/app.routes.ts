@@ -1,14 +1,58 @@
 import type { Routes } from '@angular/router';
 import type { RouteInfo } from '@core/auth/guards';
+
 const info = (title: RouteInfo['title']): RouteInfo => ({
   access: { kind: 'public' },
   label: title,
   breadcrumb: title,
   title,
 });
+
 const unavailable = () =>
   import('./layouts/public-shell/public-shell').then((m) => m.UnavailablePage);
+const authLayout = () => import('./layouts/auth-shell/auth-shell').then((m) => m.AuthLayout);
+const workspaceLayout = () =>
+  import('./layouts/workspace-shell/workspace-layout').then((m) => m.WorkspaceLayout);
+
 export const routes: Routes = [
+  {
+    path: 'auth',
+    loadComponent: authLayout,
+    loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
+  },
+  {
+    path: 'onboarding',
+    loadComponent: authLayout,
+    loadChildren: () =>
+      import('./features/onboarding/onboarding.routes').then((m) => m.ONBOARDING_ROUTES),
+  },
+  {
+    path: 'invite',
+    loadComponent: authLayout,
+    loadChildren: () =>
+      import('./features/invitations/invitations.routes').then((m) => m.INVITATION_ROUTES),
+  },
+  {
+    path: 'app',
+    loadComponent: workspaceLayout,
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        redirectTo: 'home',
+      },
+      {
+        path: 'home',
+        loadChildren: () =>
+          import('./features/workspace/workspace.routes').then((m) => m.WORKSPACE_ROUTES),
+      },
+      {
+        path: 'settings',
+        loadChildren: () =>
+          import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
+      },
+    ],
+  },
   {
     path: '',
     loadComponent: () => import('./layouts/public-shell/public-shell').then((m) => m.PublicShell),

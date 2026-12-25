@@ -7,5 +7,10 @@
   "create": "Create",
   "books": "Books",
   "back": "Back",
-  "trail": "Breadcrumbs"
+  "trail": "Breadcrumbs",
+  "onboarding": "Space setup",
+  "profile": "Profile",
+  "security": "Security",
+  "space": "Couple space",
+  "settings": "Settings"
 }

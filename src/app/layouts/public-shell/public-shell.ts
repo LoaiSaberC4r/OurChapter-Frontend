@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import {
   LucideArrowLeft,
@@ -6,15 +6,30 @@ import {
   LucideLockKeyhole,
   LucideBookOpen,
 } from '@lucide/angular';
+import { defaultAuthenticatedRoute } from '@core/auth/guards';
+import { SessionCoordinator } from '@core/auth/session';
 import { TranslatePipe } from '@core/i18n/i18n';
 import { Identity, Language } from '../identity';
 
 @Component({
   selector: 'oc-public-shell',
-  imports: [RouterOutlet, Identity, Language, TranslatePipe],
+  imports: [RouterLink, RouterOutlet, Identity, Language, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: ` <a class="oc-skip" href="#main">{{ 'common.skip' | t }}</a>
-    <header class="oc-container oc-row oc-between"><oc-identity /><oc-language /></header>
+    <header class="oc-container oc-row oc-between">
+      <oc-identity />
+      <div class="oc-row">
+        @if (authenticatedRoute(); as destination) {
+          <a [routerLink]="destination" class="oc-btn secondary">{{
+            'auth.continueToSpace' | t
+          }}</a>
+        } @else {
+          <a routerLink="/auth/login" class="oc-btn ghost">{{ 'auth.signIn' | t }}</a>
+          <a routerLink="/auth/register" class="oc-btn secondary">{{ 'auth.createAccount' | t }}</a>
+        }
+        <oc-language />
+      </div>
+    </header>
     <main id="main" tabindex="-1" class="oc-container"><router-outlet /></main>`,
   styles: `
     header {
@@ -23,11 +38,17 @@ import { Identity, Language } from '../identity';
     }
   `,
 })
-export class PublicShell {}
+export class PublicShell {
+  private readonly session = inject(SessionCoordinator);
+  protected readonly authenticatedRoute = computed(() => {
+    const member = this.session.membership();
+    return 'user' in member ? defaultAuthenticatedRoute(member) : null;
+  });
+}
 
 @Component({
   selector: 'oc-landing',
-  imports: [TranslatePipe, LucideChevronDown, LucideLockKeyhole],
+  imports: [RouterLink, TranslatePipe, LucideChevronDown, LucideLockKeyhole],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: ` <section class="spread" aria-labelledby="headline">
     <div class="story">
@@ -35,6 +56,14 @@ export class PublicShell {}
         {{ 'common.headline' | t }} <span>{{ 'common.headlineEnd' | t }}</span>
       </h1>
       <p>{{ 'common.intro' | t }}</p>
+      <div class="oc-row cta-row">
+        @if (authenticatedRoute(); as destination) {
+          <a [routerLink]="destination" class="oc-btn">{{ 'auth.continueToSpace' | t }}</a>
+        } @else {
+          <a routerLink="/auth/register" class="oc-btn">{{ 'auth.createAccount' | t }}</a>
+          <a routerLink="/auth/login" class="oc-btn secondary">{{ 'auth.signIn' | t }}</a>
+        }
+      </div>
       <details>
         <summary>
           <svg lucideLockKeyhole [size]="18" aria-hidden="true"></svg>{{ 'common.privacy' | t
@@ -53,7 +82,13 @@ export class PublicShell {}
   </section>`,
   styleUrl: './landing.scss',
 })
-export class LandingPage {}
+export class LandingPage {
+  private readonly session = inject(SessionCoordinator);
+  protected readonly authenticatedRoute = computed(() => {
+    const member = this.session.membership();
+    return 'user' in member ? defaultAuthenticatedRoute(member) : null;
+  });
+}
 
 @Component({
   selector: 'oc-unavailable',

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@core/i18n/i18n';
 import { Identity, Language } from '../identity';
 
@@ -32,3 +33,29 @@ import { Identity, Language } from '../identity';
   `,
 })
 export class AuthShell {}
+
+@Component({
+  selector: 'oc-auth-layout',
+  imports: [RouterOutlet, TranslatePipe, Identity, Language],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <a class="oc-skip" href="#main">{{ 'common.skip' | t }}</a>
+    <header class="oc-container oc-row oc-between">
+      <oc-identity />
+      <oc-language />
+    </header>
+    <main id="main" tabindex="-1" class="oc-container">
+      <router-outlet />
+    </main>
+  `,
+  styles: `
+    header {
+      padding-block: clamp(0.9rem, 3vw, 1.75rem);
+      border-block-end: 1px solid var(--border);
+    }
+    main {
+      padding-block: clamp(1.5rem, 5svh, 4rem);
+    }
+  `,
+})
+export class AuthLayout {}
