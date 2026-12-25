@@ -1,6 +1,23 @@
 # Screen inventory and delivery boundaries
 
-Only S01 and S02 are public product routes in this change. The other rows are specifications. The catalog and Studio, transport and sign-in proofs are development builds only. Each screen inherits [interaction states](interaction-states.md), including direction, device layouts and negative cases. Test IDs name acceptance scenarios in Appendix A, not passing evidence. For complete request parameters, grants, operation keys, response schemas and per-route test keys, use [the 203-operation ledger](../api/operation-coverage.csv). Paths in the last column are relative to /api/v1.
+Phase 0 (S01–S02) and Phase 01 (S03–S09, S27–S29; mapped to FE-001 through FE-012) are implemented production routes in this branch (`codex/oc-fe-master-002`). Remaining rows (Phases 2–4) are specifications for upcoming phases. The catalog, Studio, transport and sign-in proofs remain development-only. Each screen inherits [interaction states](interaction-states.md), including direction, device layouts and negative cases. For complete request parameters, grants, operation keys, response schemas and per-route test keys, use [the 203-operation ledger](../api/operation-coverage.csv) and [Phase 01 API Integration Matrix](../api/phase-01-integration-matrix.md). Paths in the last column are relative to /api/v1.
+
+## Phase 01 Delivery Status (FE-001 through FE-012)
+
+| Phase 01 ID | Inventory ID | Route | Implementation Status | Notes |
+|---|---|---|---|---|
+| FE-001 | S03 | `/auth/register` | Complete | Bilingual form, client+server validation, neutral 202 transition to `/auth/verify`; live-verified. |
+| FE-002 | S04 | `/auth/verify` | Complete | Single-use code confirm + resend, neutral responses, paste/keyboard support; live-verified. |
+| FE-003 | S05 | `/auth/login` | Complete | Ephemeral memory session, remember/device label, neutral 401 (BII-002), safe `returnUrl`, handoff to `/auth/2fa`; live-verified. |
+| FE-004 | S05 | `/auth/2fa` | Complete | TOTP & recovery-code tabs, strictly ephemeral credential handoff cleared on exit/completion; live-verified. |
+| FE-005 | S06 | `/auth/reset` | Complete | Two-step request/confirm password recovery without auto-login or enumeration; live-verified. |
+| FE-006 | S07 | `/onboarding` | Complete | 4-step wizard, catalog load, `staged` chunked photo upload (ClamAV + FFmpeg scanned live), review, creation, post-creation invite entry; live-verified. |
+| FE-007 | S07/S09/S29 | Workspace & Space Settings | Complete with documented backend limitation | Send, resend, cancel with confirmation dialogs; live-verified. No post-reload pending invitation read endpoint (`BII-001` / `UX-G01`). |
+| FE-008 | S08 | `/invite/:token` | Complete | Anonymous auth handoff without token query leakage, accept/reject, expired/cancelled/mismatch/full/paired handling; live-verified. |
+| FE-009 | S09 | `/app/home` | Complete with documented backend limitation | Couple overview, pending invite card, Journey stats, On This Day, bounded Recent Memories & Books previews; live-verified. `GET /books` omits cover IDs (`BII-003`). |
+| FE-010 | S27 | `/app/settings/profile` | Complete | Full `Preferences` merge preserving `muted` (`BII-004`), IANA time-zone filter, unsaved guard, email change flow; live-verified. |
+| FE-011 | S28 | `/app/settings/security` | Complete | Password change, local offline SVG QR TOTP setup, one-time recovery codes copy/download (`BII-005`), disable, recover-factor, sessions, security history; live-verified. |
+| FE-012 | S29 | `/app/settings/space` | Complete | Equal-partner editing, `shared` photo upload, optimistic `version` 409 conflict diff & explicit retry, partner invite panel; live-verified. |
 
 Access codes are **P** public, **V** verified independent account with explicit unpaired state for creation and invitation acceptance, **A** revalidated account, **M** authorized active member or pending founder, **R** M plus current resource and recipient checks, and **G** current server permission. Admin actions need the exact grant on the operation. Layout codes link to [device and state rules](interaction-states.md). The phase number follows §4 of the brief.
 

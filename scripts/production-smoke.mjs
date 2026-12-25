@@ -44,7 +44,8 @@ try {
   await page.locator('oc-landing h1').waitFor();
   await page.getByTestId('language').click();
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
-  for (const path of ['/dev/catalog', '/dev/studio', '/dev/transport', '/admin', '/app/home']) {
+
+  for (const path of ['/dev/catalog', '/dev/studio', '/dev/transport', '/admin']) {
     await page.goto(origin + path);
     await page.locator('oc-unavailable h1').waitFor();
     assert.equal(await page.evaluate(() => 'ocProof' in window), false);
@@ -52,9 +53,20 @@ try {
     assert.equal(await page.evaluate(() => Object.keys(sessionStorage).length), 0);
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), ['oc.locale']);
   }
+
+  for (const path of ['/app/home', '/onboarding', '/app/settings/profile']) {
+    await page.goto(origin + path);
+    await page.locator('oc-login-page h1').waitFor();
+    assert(new URL(page.url()).pathname === '/auth/login');
+    assert.equal(await page.evaluate(() => 'ocProof' in window), false);
+    assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
+    assert.equal(await page.evaluate(() => Object.keys(sessionStorage).length), 0);
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), ['oc.locale']);
+  }
+
   assert.equal(denied, 0);
   console.log(
-    'Production entry and language switch passed. Five private and development paths recovered neutrally. No unexpected requests.',
+    'Production entry, auth routes, and language switch passed. Dev/admin paths recovered neutrally; protected paths redirected to login with zero unexpected requests.',
   );
 } finally {
   await browser.close();

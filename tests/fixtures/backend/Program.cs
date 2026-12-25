@@ -1,6 +1,9 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -24,7 +27,9 @@ var temp = Directory.CreateTempSubdirectory("oc-fixture-");
 var dbName = "OC_Frontend_" + id;
 var cs = $@"Server=.\SQLEXPRESS;Database={dbName};Integrated Security=True;Encrypt=Optional;Connect Timeout=15";
 var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+var helperKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
 var origin = new Uri("http://127.0.0.1:5188/");
+var helperOrigin = "http://127.0.0.1:5189/";
 var settings = new Dictionary<string, string?> {
     ["ConnectionStrings:Database"] = cs, ["Security:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)),
     ["Storage:Root"] = temp.CreateSubdirectory("storage").FullName, ["Keys:Path"] = temp.CreateSubdirectory("keys").FullName,
@@ -61,12 +66,15 @@ server.OutputDataReceived += (_, line) => {
 var created = false;
 var launched = false;
 using var stop = new CancellationTokenSource();
+using var helper = new HttpListener();
 Task? pump = null;
+Task? helperLoop = null;
 try {
     if (await db.Database.CanConnectAsync()) throw new InvalidOperationException("Unexpected preexisting fixture database.");
     created = true;
     await db.Database.MigrateAsync();
     db.Catalog.Add(CatalogItem.Create("category","Journey","رحلة",null));
+    db.Catalog.Add(CatalogItem.Create("space-theme","Warm Linen","كتان دافئ",null));
     await db.SaveChangesAsync();
     launched = server.Start();
     server.BeginOutputReadLine();
@@ -80,10 +88,32 @@ try {
     var regenerated = Environment.GetEnvironmentVariable("OC_OPENAPI");
     if (!string.IsNullOrEmpty(regenerated))
         await File.WriteAllBytesAsync(regenerated, await client.GetByteArrayAsync("openapi/v1.json"));
-    async Task<string> ProofText(string email) {
-        var item = await db.EmailOutboxMessages.AsNoTracking().Where(x=>x.RecipientEmail==email.ToUpperInvariant()).OrderByDescending(x=>x.CreatedOnUtc).FirstAsync();
-        return Envelope.For(provider.GetRequiredService<IDataProtectionProvider>(),item.IdempotencyKey,item.RecipientEmail).Unprotect(item.TextBody!).Split(' ').Last();
+    async Task<(Guid Id, string Proof)?> TryProof(string email, string? kind = null, string? excludeProof = null) {
+        await using var scope = provider.CreateAsyncScope();
+        var ctx = scope.ServiceProvider.GetRequiredService<OurChapterDbContext>();
+        var dpp = scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>();
+        var upper = email.ToUpperInvariant();
+        var items = await ctx.EmailOutboxMessages.AsNoTracking()
+            .Where(x => x.RecipientEmail == upper && x.TextBody != null)
+            .OrderByDescending(x => x.CreatedOnUtc)
+            .ThenByDescending(x => x.Id)
+            .Take(20)
+            .ToListAsync();
+        foreach (var item in items) {
+            var body = item.HtmlBody == "protected:v1"
+                ? Envelope.For(dpp, item.IdempotencyKey, item.RecipientEmail).Unprotect(item.TextBody!)
+                : item.TextBody!;
+            if (body.Contains("security activity", StringComparison.OrdinalIgnoreCase) || body.Contains("نشاط أمني", StringComparison.Ordinal)) continue;
+            var isInvite = body.Contains("Partner invitation", StringComparison.Ordinal);
+            if (kind == "invite" && !isInvite) continue;
+            if (kind == "code" && isInvite) continue;
+            var token = body.Split(' ').Last();
+            if (!string.IsNullOrEmpty(excludeProof) && token == excludeProof) return null;
+            return (item.Id, token);
+        }
+        return null;
     }
+    async Task<string> ProofText(string email) => (await TryProof(email))?.Proof ?? throw new InvalidOperationException("Missing outbox message");
     async Task<HttpResponseMessage> Post(string route,object data) {
         var response=await client.PostAsJsonAsync("api/v1/"+route,data);
         if(!response.IsSuccessStatusCode)throw new InvalidOperationException($"Fixture {route}: {(int)response.StatusCode}");
@@ -136,11 +166,64 @@ try {
             if(!await scope.ServiceProvider.GetRequiredService<JobPump>().Once(stop.Token))await Task.Delay(300,stop.Token);
         }
     });
+    // Disposable loopback-only test harness helper for offline outbox proof reading and expiry setup.
+    helper.Prefixes.Add(helperOrigin);
+    helper.Start();
+    helperLoop = Task.Run(async () => {
+        while (!stop.IsCancellationRequested && helper.IsListening) {
+            HttpListenerContext ctx;
+            try { ctx = await helper.GetContextAsync().WaitAsync(stop.Token); }
+            catch { break; }
+            try {
+                if (ctx.Request.Headers["X-Fixture-Key"] != helperKey) {
+                    ctx.Response.StatusCode = 403;
+                    ctx.Response.Close();
+                    continue;
+                }
+                var path = ctx.Request.Url?.AbsolutePath ?? "";
+                var targetEmail = (ctx.Request.QueryString["email"] ?? "").Trim();
+                if (!targetEmail.EndsWith("@example.test", StringComparison.OrdinalIgnoreCase)) {
+                    ctx.Response.StatusCode = 400;
+                    ctx.Response.Close();
+                    continue;
+                }
+                if (path == "/proof" && ctx.Request.HttpMethod == "GET") {
+                    var kind = ctx.Request.QueryString["kind"];
+                    var prev = ctx.Request.QueryString["prev"];
+                    var found = await TryProof(targetEmail, kind, prev);
+                    if (found == null) { ctx.Response.StatusCode = 404; ctx.Response.Close(); continue; }
+                    var payload = JsonSerializer.SerializeToUtf8Bytes(new { id = found.Value.Id, proof = found.Value.Proof });
+                    ctx.Response.ContentType = "application/json";
+                    await ctx.Response.OutputStream.WriteAsync(payload, stop.Token);
+                    ctx.Response.Close();
+                } else if (path == "/expire-invitation" && ctx.Request.HttpMethod == "POST") {
+                    await using var scope = provider.CreateAsyncScope();
+                    var ctxDb = scope.ServiceProvider.GetRequiredService<OurChapterDbContext>();
+                    var upper = targetEmail.ToUpperInvariant();
+                    var updated = await ctxDb.Invitations.Where(i => i.Email == upper && i.State == "pending")
+                        .ExecuteUpdateAsync(u => u.SetProperty(i => i.Until, DateTimeOffset.UtcNow.AddMinutes(-5)), stop.Token);
+                    var payload = JsonSerializer.SerializeToUtf8Bytes(new { updated });
+                    ctx.Response.ContentType = "application/json";
+                    await ctx.Response.OutputStream.WriteAsync(payload, stop.Token);
+                    ctx.Response.Close();
+                } else {
+                    ctx.Response.StatusCode = 404;
+                    ctx.Response.Close();
+                }
+            } catch {
+                try { ctx.Response.StatusCode = 500; ctx.Response.Close(); } catch { }
+            }
+        }
+    });
     var run=new ProcessStartInfo("node"){WorkingDirectory=args[1],UseShellExecute=false,CreateNoWindow=true};
     foreach(var arg in new[]{"node_modules/playwright/cli.js","test","-c","playwright.live.config.ts"})run.ArgumentList.Add(arg);
+    var filter = Environment.GetEnvironmentVariable("OC_LIVE_FILTER");
     if (transportOnly) run.ArgumentList.Add("transport.spec.ts");
+    else if (!string.IsNullOrWhiteSpace(filter)) run.ArgumentList.Add(filter);
     run.Environment["OC_FIXTURE_ID"]=id;
     run.Environment["OC_FIXTURE_PASSWORD"]=password;
+    run.Environment["OC_FIXTURE_HELPER_URL"]=helperOrigin;
+    run.Environment["OC_FIXTURE_HELPER_KEY"]=helperKey;
     run.Environment["OC_BOOK"]=book.ToString();
     run.Environment["OC_MEMORY"]=memory.ToString();
     run.Environment["OC_MEDIA"]=media.ToString();
@@ -148,7 +231,7 @@ try {
     run.RedirectStandardError=true;
     using var tests=Process.Start(run)!;
     void Report(object sender,DataReceivedEventArgs line) {
-        if (line.Data is not string message || message.Contains(password) || message.Contains("@example.test") || message.Contains("Bearer ",StringComparison.OrdinalIgnoreCase)) return;
+        if (line.Data is not string message || message.Contains(password) || message.Contains(helperKey) || message.Contains("@example.test") || message.Contains("Bearer ",StringComparison.OrdinalIgnoreCase)) return;
         if (System.Text.RegularExpressions.Regex.IsMatch(message,@"^\s*(Running |[✓✘×]|ok |x |[0-9]+[ )]|Error:|Expected:|Received:|Live |SignalR |Trace |Tests |.*\.spec\.ts:\d+:\d+ ›)"))
             Console.WriteLine(message);
     }
@@ -161,6 +244,8 @@ try {
 }
 finally {
     stop.Cancel();
+    if (helper.IsListening) try { helper.Stop(); } catch { }
+    if (helperLoop != null) try { await helperLoop; } catch { }
     if(pump!=null)try{await pump;}catch(OperationCanceledException){}catch(Exception e){Console.Error.WriteLine("Worker failure "+e.GetType().Name);}
     if(launched&&!server.HasExited){server.Kill(true);await server.WaitForExitAsync();}
     if(created&&db.Database.GetDbConnection().Database==dbName)await db.Database.EnsureDeletedAsync();
