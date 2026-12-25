@@ -1,0 +1,273 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { I18n } from '@core/i18n/i18n';
+import { AuthApi, type Credentials } from './auth-api';
+import { Lifecycle } from './lifecycle';
+import { available, Cooperation, type Lease } from './cooperation';
+
+type AuthState =
+  | 'initializing'
+  | 'anonymous'
+  | 'authenticating'
+  | 'authenticated'
+  | 'refreshing'
+  | 'reauth-required';
+export type Membership =
+  | { kind: 'unknown' | 'unavailable' | 'restricted' | 'offline' | 'unverified' }
+  | { kind: 'unpaired'; user: string }
+  | { kind: 'pending' | 'active'; user: string; space: string };
+const id = (v: unknown): v is string =>
+  typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v);
+function pair(value: unknown) {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('sessionId' in value) ||
+    !id(value.sessionId) ||
+    !('accessToken' in value) ||
+    typeof value.accessToken !== 'string' ||
+    !value.accessToken ||
+    !('refreshToken' in value) ||
+    typeof value.refreshToken !== 'string' ||
+    !value.refreshToken ||
+    !('expires' in value) ||
+    typeof value.expires !== 'string' ||
+    !Number.isFinite(Date.parse(value.expires)) ||
+    Date.parse(value.expires) <= Date.now()
+  )
+    throw new Error('auth.invalid');
+  return {
+    sessionId: value.sessionId,
+    accessToken: value.accessToken,
+    refreshToken: value.refreshToken,
+  };
+}
+function status(error: unknown) {
+  return error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+}
+@Injectable({ providedIn: 'root' })
+export class SessionCoordinator {
+  private readonly api = inject(AuthApi);
+  private readonly lifecycle = inject(Lifecycle);
+  private readonly i18n = inject(I18n);
+  private readonly phase = signal<AuthState>('initializing');
+  readonly state = this.phase.asReadonly();
+  private readonly context = signal<Membership>({ kind: 'unknown' });
+  readonly membership = this.context.asReadonly();
+  private readonly serial = signal(0);
+  readonly generation = this.serial.asReadonly();
+  private identity = 0;
+  private revision = 0;
+  private lease?: Lease;
+  private credential?: string;
+  private bus?: Cooperation;
+  private flight?: Promise<boolean>;
+  private checks?: Promise<boolean>;
+  constructor() {
+    this.phase.set('anonymous');
+  }
+  accessToken() {
+    return this.lease?.accessToken ?? null;
+  }
+  cooperationId() {
+    return this.bus?.epoch ?? null;
+  }
+  private install(lease: Lease, credential?: string) {
+    this.lease = lease;
+    this.credential = credential;
+    this.serial.update((n) => n + 1);
+    this.phase.set('authenticated');
+  }
+  private clear(state: AuthState, notify = true) {
+    this.identity++;
+    this.revision++;
+    this.bus?.close(notify);
+    this.bus = undefined;
+    this.lease = undefined;
+    this.credential = undefined;
+    this.flight = undefined;
+    this.checks = undefined;
+    this.serial.update((n) => n + 1);
+    this.phase.set(state);
+    this.context.set({ kind: 'unknown' });
+    this.i18n.reset();
+    this.lifecycle.clear();
+  }
+  expire(notify = true) {
+    this.clear('reauth-required', notify);
+  }
+  deny() {
+    this.revision++;
+    this.checks = undefined;
+    this.context.set({ kind: 'unavailable' });
+    this.lifecycle.clear();
+  }
+  async login(body: Credentials): Promise<boolean> {
+    this.clear('authenticating');
+    const stamp = this.identity;
+    try {
+      const value = pair(await this.api.login(body));
+      if (stamp !== this.identity) return false;
+      this.install(
+        { accessToken: value.accessToken, sessionId: value.sessionId, version: 0 },
+        value.refreshToken,
+      );
+      if (available()) {
+        const bus = new Cooperation(
+          crypto.randomUUID(),
+          () => this.expire(false),
+          async (version) => {
+            if (stamp !== this.identity || !this.lease || version > this.lease.version) return null;
+            if (version === this.lease.version && !(await this.refresh(this.generation())))
+              return null;
+            if (this.flight && !(await this.flight)) return null;
+            return stamp === this.identity ? (this.lease ?? null) : null;
+          },
+        );
+        this.bus = bus;
+        if (!(await bus.lead())) {
+          bus.close(false);
+          if (this.bus === bus) this.bus = undefined;
+        }
+      }
+      return stamp === this.identity && (await this.revalidate());
+    } catch (error) {
+      if (stamp === this.identity) this.clear('anonymous');
+      throw error;
+    }
+  }
+  async cooperate(epoch: string): Promise<boolean> {
+    if (!available() || !id(epoch)) return false;
+    this.clear('authenticating');
+    const stamp = this.identity;
+    const bus = new Cooperation(epoch, () => this.expire(false));
+    this.bus = bus;
+    const answer = await bus.request(-1);
+    if (stamp !== this.identity) return false;
+    if (!answer || !id(answer.sessionId)) {
+      this.expire(false);
+      return false;
+    }
+    this.install(answer);
+    // The server must validate the bearer, membership and matching session before display.
+    return this.revalidate();
+  }
+  refresh(generation: number): Promise<boolean> {
+    if (!this.lease) return Promise.resolve(false);
+    if (generation !== this.generation()) return Promise.resolve(true);
+    if (this.flight) return this.flight;
+    const stamp = this.identity;
+    const old = this.lease;
+    this.phase.set('refreshing');
+    const rotate = async () => {
+      try {
+        let next: Lease | null;
+        let secret: string | undefined;
+        if (this.credential) {
+          const result = pair(await this.api.refresh(this.credential));
+          next = {
+            accessToken: result.accessToken,
+            sessionId: result.sessionId,
+            version: old.version + 1,
+          };
+          secret = result.refreshToken;
+        } else next = (await this.bus?.request(old.version)) ?? null;
+        if (stamp !== this.identity) return false;
+        if (!next || next.sessionId !== old.sessionId || next.version <= old.version)
+          throw new Error('auth.uncertain');
+        this.install(next, secret);
+        return true;
+      } catch {
+        if (stamp === this.identity) this.expire();
+        return false;
+      }
+    };
+    this.flight = rotate().finally(() => {
+      if (stamp === this.identity) this.flight = undefined;
+    });
+    return this.flight;
+  }
+  revalidate(): Promise<boolean> {
+    if (!this.lease) return Promise.resolve(false);
+    if (this.checks) return this.checks;
+    const stamp = ++this.revision;
+    const session = this.lease.sessionId;
+    const previous = this.membership();
+    this.context.set({ kind: 'unknown' });
+    const read = async () => {
+      try {
+        const [profile, summary, locale] = await Promise.all([
+          this.api.profile(),
+          this.api.security(),
+          this.api.locale(),
+        ]);
+        if (stamp !== this.revision) return false;
+        if (
+          !id(profile.id) ||
+          summary.currentSession !== session ||
+          typeof summary.restricted !== 'boolean' ||
+          !locale ||
+          typeof locale !== 'object' ||
+          !('language' in locale) ||
+          !('zone' in locale) ||
+          (locale.language !== 'ar' && locale.language !== 'en') ||
+          typeof locale.zone !== 'string' ||
+          !locale.zone ||
+          locale.language !== profile.language ||
+          locale.zone !== profile.zone
+        )
+          throw new Error('auth.context');
+        this.i18n.account(locale.language, locale.zone);
+        let next: Membership;
+        if (summary.verified !== true) next = { kind: 'unverified' };
+        else if (summary.restricted) next = { kind: 'restricted' };
+        else if (profile.spaceId === null) next = { kind: 'unpaired', user: profile.id };
+        else {
+          if (!id(profile.spaceId)) throw new Error('space.missing');
+          const space = await this.api.space();
+          if (stamp !== this.revision) return false;
+          if (
+            space.id !== profile.spaceId ||
+            typeof space.active !== 'boolean' ||
+            !Array.isArray(space.partners) ||
+            !space.partners.includes(profile.id) ||
+            space.partners.length !== (space.active ? 2 : 1)
+          )
+            throw new Error('space.context');
+          next = {
+            kind: space.active ? 'active' : 'pending',
+            user: profile.id,
+            space: profile.spaceId,
+          };
+        }
+        if (
+          ('user' in previous && (!('user' in next) || next.user !== previous.user)) ||
+          ('space' in previous && (!('space' in next) || previous.space !== next.space)) ||
+          !('user' in next)
+        )
+          this.lifecycle.clear();
+        this.context.set(next);
+        return 'user' in next;
+      } catch (error) {
+        if (stamp === this.revision) {
+          this.context.set({ kind: status(error) === 0 ? 'offline' : 'unavailable' });
+          this.lifecycle.clear();
+        }
+        return false;
+      }
+    };
+    this.checks = read().finally(() => {
+      if (stamp === this.revision) this.checks = undefined;
+    });
+    return this.checks;
+  }
+  async logout() {
+    const result = this.lease
+      ? this.api.logout().then(
+          () => true,
+          () => false,
+        )
+      : Promise.resolve(false);
+    this.clear('anonymous');
+    return result;
+  }
+}

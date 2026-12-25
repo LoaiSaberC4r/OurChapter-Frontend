@@ -1,0 +1,25 @@
+header {
+  padding-block: var(--s4);
+  border-block-end: 1px solid var(--border);
+}
+main {
+  padding-block: var(--s6) var(--s12);
+}
+.samples {
+  margin-inline: auto;
+  width: 100%;
+  gap: var(--s6);
+}
+.mobile {
+  max-width: 24.375rem;
+}
+.tablet {
+  max-width: 48rem;
+}
+.toasts {
+  position: fixed;
+  inset-block-end: 1rem;
+  inset-inline-end: 1rem;
+  max-width: min(24rem, 90vw);
+  z-index: 5;
+}

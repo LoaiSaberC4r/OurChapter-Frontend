@@ -1,0 +1,37 @@
+:root {
+  --primary: #725448;
+  --secondary: #b4917b;
+  --accent: #d4a7a7;
+  --bg: #faf7f2;
+  --surface: #fff;
+  --text: #302923;
+  --muted: #786c63;
+  --border: #e6ded4;
+  --success: #287b59;
+  --warning: #9b651f;
+  --danger: #a73434;
+  --on-primary: #fff;
+  --hover: #604337;
+  --pressed: #493128;
+  --surface-alt: #f1ebe4;
+  --overlay: rgb(38 28 23 / 46%);
+  --control-outline: #88776d;
+  --disabled: #71665e;
+  --link: var(--primary);
+  --focus: #215e67;
+  --shadow: 0 1rem 3rem rgb(61 44 30 / 14%);
+  --motion: 160ms ease;
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s6: 1.5rem;
+  --s8: 2rem;
+  --s12: 3rem;
+  --r8: 0.5rem;
+  --r12: 0.75rem;
+  --r16: 1rem;
+  --r20: 1.25rem;
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --target: 2.75rem;
+}

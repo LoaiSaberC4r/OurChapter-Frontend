@@ -1,0 +1,72 @@
+import { inject } from '@angular/core';
+import { HttpErrorResponse, type HttpInterceptorFn } from '@angular/common/http';
+import { catchError, from, mergeMap, throwError, map } from 'rxjs';
+import { ApiUrl } from '@core/http/api-url';
+import { API_BASE } from '@core/config/config';
+import { ANONYMOUS, NO_RETRY, STREAM } from '@core/http/api-context';
+import { I18n } from '@core/i18n/i18n';
+import { Lifecycle } from './lifecycle';
+import { SessionCoordinator } from './session';
+
+export const authInterceptor: HttpInterceptorFn = (request, next) => {
+  const urls = inject(ApiUrl);
+  const headers = request.headers.delete('Authorization');
+  if (!urls.trusted(request.urlWithParams)) return next(request.clone({ headers }));
+  const session = inject(SessionCoordinator);
+  const lifecycle = inject(Lifecycle);
+  const epoch = lifecycle.epoch();
+  const generation = session.generation();
+  const suffix = new URL(request.url).pathname.slice(new URL(inject(API_BASE)).pathname.length);
+  const anonymous =
+    request.context.get(ANONYMOUS) ||
+    /^\/auth\/(?:register|login|refresh|(?:verify|reset)\/(?:request|confirm))\/?$/i.test(suffix);
+  const logout = request.url === urls.build('auth/logout');
+  const language = inject(I18n).locale();
+  function send(replay: boolean): ReturnType<typeof next> {
+    const token = anonymous ? null : session.accessToken();
+    const local = headers.set('Accept-Language', language);
+    const req = request.clone({
+      headers: token ? local.set('Authorization', 'Bearer ' + token) : local,
+      redirect: 'error',
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+    });
+    if (anonymous || !token || logout) return next(req);
+    return next(req).pipe(
+      map((event) => {
+        if (lifecycle.epoch() !== epoch) throw new Error('stale');
+        return event;
+      }),
+      catchError((error: unknown) => {
+        if (error instanceof HttpErrorResponse && lifecycle.epoch() === epoch) {
+          if (error.status === 403 || error.status === 404) session.deny();
+          if (error.status === 401) {
+            if (replay) {
+              session.expire();
+              return throwError(() => error);
+            }
+            // A credential challenge may itself be denied (e.g. wrong TOTP).
+            // Replaying a write, even with fresh credentials, is a caller decision.
+            if (
+              request.method !== 'GET' ||
+              request.context.get(NO_RETRY) ||
+              request.context.get(STREAM)
+            ) {
+              // A denied non-replayable operation must also release existing private views.
+              session.deny();
+              return throwError(() => error);
+            }
+            return from(session.refresh(generation)).pipe(
+              mergeMap((ok) =>
+                ok && epoch === lifecycle.epoch() ? send(true) : throwError(() => error),
+              ),
+            );
+          }
+        }
+        return throwError(() => error);
+      }),
+    );
+  }
+  return send(false);
+};

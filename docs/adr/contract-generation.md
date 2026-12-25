@@ -1,0 +1,18 @@
+# Contract generation and HTTP transport
+
+**Decision** — Use the pinned openapi-typescript generator in `scripts/generator/` with the Angular HttpClient adapter in `src/app/core/http/`. The code generator runs in its own locked npm project because openapi-typescript 7.13.0 declares a TypeScript 5 peer and the Angular app uses TypeScript 6. Build both from their lockfiles with `npm ci` and `npm ci --prefix scripts/generator`. No generator code enters the SPA.
+
+The reviewed backend commit is `17991c3192276b26a006a90cf02048cd43e83631`. The Git blob SHA-256 for docs/api/openapi-v1.json is `24deeccdb5efc4d7c8f35b6283f95b0c15e33f8ae5d6727206d33fbe22761803`. Windows checkout line-ending conversion gives a different binary hash. This repo preserves the canonical blob bytes. Source and inventory hashes are pinned in [baseline.json](../../contracts/baseline.json).
+
+The smoke generation produced 115 schema definitions and 203 callable operation types across 178 paths. In particular, Login requires email and password, optional remember stays optional despite its default, AuthPair has four required fields, Receipt.version is optional number or string, and Stream becomes Blob. Commands preserve civil date strings and offset timestamps. The backend has no stable operationId, so keys are method plus canonical path. Empty success maps to null. The two raw inputs are upload chunks and import bodies. Four protected streams return 200, 206 or 416, and the category SVG is delivered as bytes. Problem Details and custom Range and response headers come from the backend middleware, routes, integration guide and ProtectedDownload.cs. They are absent or partial in the schema. No schema was edited to insert them. The operation ledger's grants come from Operations.md. SignalR is a separate authenticated surface at /api/v1/live and is excluded from the REST total.
+
+A separate fetch client would introduce a second credential, teardown and retry path. A handwritten set of DTOs invites drift. Generating type definitions plus a thin map preserves exact parameter names, body requirements, and binary behavior while permitting one trusted HttpClient chain. Type information is insufficient for hostile input. Session, configuration, error, offset and range boundaries undergo explicit runtime checks.
+
+## Review and drift
+
+- `npm run contracts:generate` writes the generated TS pair and coverage CSV after checking the inventory and pinned hashes.
+- `npm run contracts:check` regenerates into a temporary directory, checks each byte against the repo, verifies per-operation grants and status, and tests drift classification. It uses local inputs only.
+- Fetch a trusted backend reference in a **separate disposable checkout**, verify the expected commit on the owner's master, run the documented OC_OPENAPI test there, and use `node scripts/contracts.mjs --compare ../OurChapter/docs/api/openapi-v1.json` or give the new test output path. A difference fails with added, removed and changed method/path names, changed component schemas, or metadata drift. This comparison ignores JSON formatting and retains meaningful array ordering.
+- For an approved refresh, inspect the implementation and generated inventory as well as the spec. Copy the exact two Git blobs from that commit into contracts, update baseline hashes and count, update grant/consumer mappings, tests and ADR evidence, regenerate, then inspect the changed CSV and generated declarations. Do not accept a new pin to silence a failure.
+
+The independent comparison during this task returned no semantic changes between the pinned specification and the verified backend working copy. It does not establish that every operation ran against a live database.

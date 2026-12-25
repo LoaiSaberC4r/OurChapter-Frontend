@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/LoaiSaberC4r/OurChapter",
+  "commit": "17991c3192276b26a006a90cf02048cd43e83631",
+  "files": {
+    "docs/api/openapi-v1.json": "24deeccdb5efc4d7c8f35b6283f95b0c15e33f8ae5d6727206d33fbe22761803",
+    "docs/api/Operations.md": "1f78cafc9dae1c16bc528a3b3d7cb88f11dcc464c57c3bbe1f28fd9f2011b977"
+  },
+  "operations": 203
+}

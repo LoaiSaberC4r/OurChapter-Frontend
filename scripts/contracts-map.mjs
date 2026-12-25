@@ -1,0 +1,114 @@
+// The operation inventory defines server grants. Only client journeys and phases are assigned here.
+const groups = {
+  account: ['M01', '/app/settings/security', 1],
+  locale: ['M22', '/', 1],
+  space: ['M02 M03', '/onboarding /app/settings/space', 1],
+  invitations: ['M02', '/onboarding /invite/:token', 1, 'UX-G01'],
+  catalog: ['M03 M04 M09', '/onboarding /app/books/:id/studio', 1],
+  memories: ['M05', '/app/memories', 2],
+  media: ['M06', '/app/media', 2],
+  tags: ['M05 M07', '/app/memories', 2],
+  search: ['M07', '/app/memories', 2],
+  categories: ['M04', '/app/categories', 2, 'UX-G04'],
+  books: ['M08', '/app/books', 3],
+  interactions: ['M11', '/app/memories/:id /app/books/:id/read', 2],
+  activity: ['M11', '/app/home', 2],
+  activities: ['M11', '/app/home', 2],
+  exports: ['M12 M21', '/app/exports/:id', 4, 'UX-G08'],
+  qr: ['M13', '/qr/:id', 4, 'UX-G08'],
+  journey: ['M14 M16', '/app/journey', 4],
+  capsules: ['M15', '/app/capsules', 4],
+  notifications: ['M17', '/app/notifications', 4],
+  deleted: ['M18', '/app/recovery', 4],
+  privacy: ['M19', '/app/settings/privacy', 4],
+  admin: ['M20', '/admin/*', 4],
+  support: ['M20', 'non-UI • member support route undecided', 4],
+  imports: ['M21', '/app/imports/:id', 4],
+  storage: ['M06 M21', '/app/settings/data', 4],
+};
+
+function journey(route) {
+  const [, , , group, resource, action] = route.split('/');
+  if (group === 'auth') {
+    return [
+      'M01',
+      ['logout', 'refresh'].includes(resource) ? 'non-UI • session lifecycle' : '/auth/' + resource,
+      1,
+    ];
+  }
+  if (group === 'account' && !resource) return ['M01 M22', '/app/settings/profile', 1];
+  if (group === 'books') {
+    if (resource === 'quick') return ['M08', '/app/books/quick', 3];
+    if (resource === 'automatic') return ['M07 M08', '/app/books/automatic/read', 3, 'UX-G03'];
+    if (resource === 'playback') return ['M10', '/app/books/:id/read', 3];
+    if (action === 'preview') return ['M12', '/app/books/:id/export', 4, 'UX-G06'];
+    if (action === 'revisions' || action === 'versions')
+      return ['M18', '/app/books/:id/versions', 3];
+    if (resource === '{id}')
+      return ['M08 M09', '/app/books/:id/studio', 3, action === 'canvas' ? 'UX-G06 UX-G07' : ''];
+  }
+  if (group === 'media' && !resource) return ['M06', '/app/media', 2, 'UX-G02'];
+  if (group === 'journey' && resource === '{mode}') return ['M14', '/app/journey', 4, 'UX-G05'];
+  if (group === 'memories' && !resource) return ['M05 M07', '/app/memories', 2, 'UX-G03'];
+  if (group === 'memories' && resource === '{id}') return ['M05', '/app/memories/:id', 2];
+  if (group === 'activities' && resource === 'export') return ['M21', '/app/settings/data', 4];
+  if (!groups[group]) throw new Error('Unmapped route ' + route);
+  return groups[group];
+}
+
+export function coverage(rows) {
+  const columns = [
+    'method',
+    'path',
+    'module',
+    'auth/grant',
+    'request',
+    'response/status',
+    'transport',
+    'generated symbol',
+    'UI consumer (future) or non-UI',
+    'phase',
+    'status',
+    'test',
+    'gap',
+    'operation UUID',
+    'version',
+    'pagination',
+    'termination',
+  ];
+  const csv = [columns];
+  for (const row of rows) {
+    const [module, screen, phase, gap = ''] = journey(row.path);
+    const { method, path, access, request, response, transport, name, fields, params } = row;
+    const workflow = /\/media\/uploads/.test(path)
+      ? 'upload'
+      : /\/exports|\/books\/\{id\}\/preview/.test(path)
+        ? 'publication'
+        : /\/generation\/jobs|\/bulk-operations|\/imports/.test(path)
+          ? 'job'
+          : '';
+    csv.push([
+      method,
+      path,
+      module,
+      access,
+      request,
+      response,
+      transport,
+      'ApiOperations[' + JSON.stringify(name) + ']',
+      screen,
+      'WP-02 / phase ' + phase,
+      'typed client ready; feature future',
+      'contracts:check ' + name,
+      gap,
+      fields.includes('operation') ? 'operation' : '',
+      fields.filter((p) => /version$/i.test(p)).join(' '),
+      params.filter((p) => /^(offset|limit|before|after)$/i.test(p)).join(' '),
+      workflow,
+    ]);
+  }
+  return (
+    csv.map((row) => row.map((v) => '"' + v.replaceAll('"', '""') + '"').join(',')).join('\n') +
+    '\n'
+  );
+}

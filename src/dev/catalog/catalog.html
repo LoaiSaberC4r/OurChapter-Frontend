@@ -1,0 +1,178 @@
+<header class="oc-container oc-row oc-between"><oc-identity /><oc-language /></header>
+<main class="oc-container oc-stack">
+  <oc-trail [label]="'navigation.trail' | t" [crumbs]="crumbs()" />
+  <div class="oc-stack">
+    <h1>{{ 'ui-catalog.title' | t }}</h1>
+    <p>{{ 'ui-catalog.notice' | t }}</p>
+  </div>
+  <nav class="oc-row" [attr.aria-label]="'ui-catalog.layouts' | t">
+    @for (route of routes; track route) {
+      <a ocLink variant="secondary" [routerLink]="['/dev/catalog', route]">{{
+        'ui-catalog.' + route | t
+      }}</a>
+    }
+  </nav>
+  <oc-segments
+    id="sample-width"
+    [options]="sizes()"
+    [label]="'ui-catalog.viewport' | t"
+    [(value)]="width"
+  />
+  <div
+    class="samples oc-stack"
+    [class.mobile]="width() === 'mobile'"
+    [class.tablet]="width() === 'tablet'"
+  >
+    <section class="oc-panel oc-stack">
+      <h2>{{ 'ui-catalog.actions' | t }}</h2>
+      <div class="oc-row">
+        <button ocButton (click)="dialog.open()">{{ 'ui-catalog.open' | t }}</button>
+        <button
+          ocButton
+          variant="secondary"
+          [iconLabel]="'ui-catalog.drawer' | t"
+          (click)="drawer.open()"
+        >
+          <svg lucidePanelRightOpen aria-hidden="true"></svg>
+        </button>
+        <button ocButton variant="ghost" (click)="sheet.open()">
+          {{ 'ui-catalog.sheet' | t }}
+        </button>
+        <button ocButton [blocked]="true">{{ 'ui-catalog.unavailable' | t }}</button>
+        <button ocButton [loading]="true">{{ 'ui-catalog.busy' | t }}</button>
+      </div>
+      <div class="oc-row">
+        <oc-menu
+          id="view-tip"
+          [label]="'ui-catalog.menu' | t"
+          [tooltip]="'ui-catalog.hint' | t"
+          [items]="fixture.views()"
+          (picked)="layout.set($event)"
+        />
+        <span role="status">{{ 'ui-catalog.' + layout() | t }}</span>
+      </div>
+      <oc-modal
+        #dialog
+        [heading]="'ui-catalog.confirm' | t"
+        [closeLabel]="'common.close' | t"
+        [confirmLabel]="'ui-catalog.confirm' | t"
+        [cancelLabel]="'common.cancel' | t"
+        (confirmed)="notify()"
+        ><p>{{ 'ui-catalog.notice' | t }}</p></oc-modal
+      >
+      <oc-modal
+        #drawer
+        variant="drawer"
+        [heading]="'ui-catalog.layouts' | t"
+        [closeLabel]="'common.close' | t"
+      >
+        @for (route of routes; track route) {
+          <a ocLink variant="secondary" [routerLink]="['/dev/catalog', route]">{{
+            'ui-catalog.' + route | t
+          }}</a>
+        }
+      </oc-modal>
+      <oc-modal
+        #sheet
+        variant="sheet"
+        [heading]="'ui-catalog.extra' | t"
+        [closeLabel]="'common.close' | t"
+      >
+        <oc-segments
+          id="sheet-choice"
+          [options]="fixture.views()"
+          [label]="'ui-catalog.menu' | t"
+          [(value)]="layout"
+      /></oc-modal>
+    </section>
+    <section class="oc-stack oc-panel">
+      <h2>{{ 'ui-catalog.forms' | t }}</h2>
+      <oc-sample-form />
+    </section>
+    <section class="oc-stack oc-panel">
+      <h2>{{ 'ui-catalog.filters' | t }}</h2>
+      <oc-gallery />
+      <h2>{{ 'ui-catalog.gallery' | t }}</h2>
+      <div class="oc-cluster">
+        <oc-card
+          kind="book"
+          [preview]="fixture.cards()[1]?.url ?? ''"
+          [alt]="'ui-catalog.secondAlt' | t"
+          [title]="'ui-catalog.shared' | t"
+          [meta]="'ui-catalog.version' | t: { version: 1 }"
+          [selected]="selected()"
+          [lockedLabel]="'ui-catalog.locked' | t"
+          (choose)="selected.set(!selected())"
+        />
+        <oc-card
+          kind="book"
+          [disabled]="true"
+          [title]="'ui-catalog.unavailable' | t"
+          [lockedLabel]="'ui-catalog.locked' | t"
+        />
+        <oc-card kind="book" [locked]="true" [title]="''" [lockedLabel]="'ui-catalog.locked' | t" />
+      </div>
+    </section>
+    <section class="oc-stack oc-panel">
+      <h2>{{ 'ui-catalog.feedback' | t }}</h2>
+      <oc-notice tone="warning">{{ 'ui-catalog.pending' | t }}</oc-notice>
+      <oc-notice tone="success">{{ 'ui-catalog.ready' | t }}</oc-notice>
+      <div class="oc-row">
+        <button ocButton variant="secondary" (click)="notify()">
+          {{ 'ui-catalog.inline' | t }}
+        </button>
+      </div>
+      <div class="oc-cluster">
+        <oc-state state="loading" [label]="'common.loading' | t" />
+        <oc-state state="empty" [label]="'ui-catalog.empty' | t" />
+        <oc-state state="unavailable" [label]="'common.unavailable' | t" />
+        <oc-state state="offline" [label]="'ui-catalog.offline' | t" />
+        <oc-state state="restricted" [label]="'ui-catalog.denied' | t" />
+        @if (failed()) {
+          <oc-state
+            state="error"
+            [label]="'ui-catalog.failed' | t"
+            [actionLabel]="'common.retry' | t"
+            (action)="failed.set(false)"
+          />
+        } @else {
+          <oc-state
+            state="empty"
+            [label]="'ui-catalog.empty' | t"
+            [actionLabel]="'ui-catalog.rerun' | t"
+            (action)="failed.set(true)"
+          />
+        }
+      </div>
+    </section>
+    <section class="oc-stack oc-panel">
+      <h2>{{ 'ui-catalog.files' | t }}</h2>
+      <oc-transfer-samples />
+    </section>
+    <section class="oc-stack oc-panel">
+      <h2>{{ 'ui-catalog.data' | t }}</h2>
+      <oc-job-table />
+    </section>
+    <section class="oc-stack oc-panel">
+      <h2>{{ 'ui-catalog.tools' | t }}</h2>
+      <div class="oc-row">
+        <a ocLink variant="primary" routerLink="/dev/catalog/studio">{{
+          'ui-catalog.studio' | t
+        }}</a>
+        <a ocLink variant="secondary" routerLink="/dev/catalog/reader">{{
+          'ui-catalog.reader' | t
+        }}</a>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="toasts oc-stack" aria-live="polite">
+  @for (notice of notifications.current(); track notice.key) {
+    <oc-notice
+      [tone]="notice.tone"
+      [dismissLabel]="'ui-catalog.dismiss' | t"
+      (dismiss)="notifications.dismiss(notice.key)"
+      >{{ notice.text | t }}</oc-notice
+    >
+  }
+</div>

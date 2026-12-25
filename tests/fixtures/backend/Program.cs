@@ -1,0 +1,168 @@
+using System.Diagnostics;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using OurChapter.Application;
+using OurChapter.Application.Accounts;
+using OurChapter.Application.Books;
+using OurChapter.Application.Library;
+using OurChapter.Domain;
+using OurChapter.Infrastructure;
+using OurChapter.Infrastructure.Email;
+using OurChapter.Infrastructure.Media;
+using OurChapter.Infrastructure.Persistence;
+
+if (args.Length != 2 || !OperatingSystem.IsWindows()) throw new InvalidOperationException("Pass disposable backend and frontend roots on Windows.");
+var hostDll = Path.Combine(args[0], "src", "OurChapter.Api", "bin", "Release", "net10.0", "OurChapter.Api.dll");
+if (!File.Exists(hostDll)) throw new InvalidOperationException("Build disposable OurChapter.sln first.");
+var id = Guid.NewGuid().ToString("N");
+var temp = Directory.CreateTempSubdirectory("oc-fixture-");
+var dbName = "OC_Frontend_" + id;
+var cs = $@"Server=.\SQLEXPRESS;Database={dbName};Integrated Security=True;Encrypt=Optional;Connect Timeout=15";
+var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+var origin = new Uri("http://127.0.0.1:5188/");
+var settings = new Dictionary<string, string?> {
+    ["ConnectionStrings:Database"] = cs, ["Security:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)),
+    ["Storage:Root"] = temp.CreateSubdirectory("storage").FullName, ["Keys:Path"] = temp.CreateSubdirectory("keys").FullName,
+    ["Backup:Root"] = temp.CreateSubdirectory("backup").FullName, ["Backup:Exchange"] = temp.CreateSubdirectory("exchange").FullName,
+    ["EmailOutbox:Enabled"] = "false", ["PublicOrigin"] = "https://example.test", ["Rendering:Browser"] = Environment.GetEnvironmentVariable("OC_BROWSER") ?? @"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    ["Cors:AllowedOrigins:0"] = "http://localhost:4200"
+};
+if (Environment.GetEnvironmentVariable("OC_MEDIA_WORKER_READY") == "1") {
+    settings["Scanner:Host"] = "127.0.0.1";
+    settings["Scanner:Port"] = "13311";
+}
+var config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+var services = new ServiceCollection();
+services.AddSingleton<IConfiguration>(config);
+services.AddLogging();
+services.AddBackend(config, worker: true);
+await using var provider = services.BuildServiceProvider();
+await using var root = provider.CreateAsyncScope();
+var db = root.ServiceProvider.GetRequiredService<OurChapterDbContext>();
+var files = root.ServiceProvider.GetRequiredService<IPrivateVolume>();
+using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = origin };
+var info = new ProcessStartInfo("dotnet") { WorkingDirectory = Path.GetDirectoryName(hostDll)!, UseShellExecute = false, CreateNoWindow = true };
+info.ArgumentList.Add(hostDll);
+info.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
+info.Environment["DOTNET_ENVIRONMENT"] = "Development";
+info.Environment["ASPNETCORE_URLS"] = origin.AbsoluteUri;
+foreach (var setting in settings) info.Environment[setting.Key.Replace(":", "__")] = setting.Value;
+using var server = new Process { StartInfo = info };
+info.RedirectStandardOutput = true;
+server.OutputDataReceived += (_, line) => {
+    var match = System.Text.RegularExpressions.Regex.Match(line.Data ?? "", @"Failure (\w+Exception) ([a-f0-9]{32})");
+    if (match.Success) Console.Error.WriteLine(match.Value);
+};
+var created = false;
+var launched = false;
+using var stop = new CancellationTokenSource();
+Task? pump = null;
+try {
+    if (await db.Database.CanConnectAsync()) throw new InvalidOperationException("Unexpected preexisting fixture database.");
+    created = true;
+    await db.Database.MigrateAsync();
+    db.Catalog.Add(CatalogItem.Create("category","Journey","رحلة",null));
+    await db.SaveChangesAsync();
+    launched = server.Start();
+    server.BeginOutputReadLine();
+    for (var attempt = 0; ; attempt++) {
+        if (server.HasExited || attempt > 100) throw new InvalidOperationException("Fixture API did not start.");
+        try { if ((await client.GetAsync("health/ready")).IsSuccessStatusCode) break; }
+        catch (HttpRequestException) { }
+        await Task.Delay(500);
+    }
+    if (server.HasExited) throw new InvalidOperationException("Fixture port in use.");
+    var regenerated = Environment.GetEnvironmentVariable("OC_OPENAPI");
+    if (!string.IsNullOrEmpty(regenerated))
+        await File.WriteAllBytesAsync(regenerated, await client.GetByteArrayAsync("openapi/v1.json"));
+    async Task<string> ProofText(string email) {
+        var item = await db.EmailOutboxMessages.AsNoTracking().Where(x=>x.RecipientEmail==email.ToUpperInvariant()).OrderByDescending(x=>x.CreatedOnUtc).FirstAsync();
+        return Envelope.For(provider.GetRequiredService<IDataProtectionProvider>(),item.IdempotencyKey,item.RecipientEmail).Unprotect(item.TextBody!).Split(' ').Last();
+    }
+    async Task<HttpResponseMessage> Post(string route,object data) {
+        var response=await client.PostAsJsonAsync("api/v1/"+route,data);
+        if(!response.IsSuccessStatusCode)throw new InvalidOperationException($"Fixture {route}: {(int)response.StatusCode}");
+        return response;
+    }
+    async Task<Guid> Create(string route,object data) => (await (await Post(route,data)).Content.ReadFromJsonAsync<Receipt>())!.Id;
+    string Email(string actor) => actor+"-"+id+"@example.test";
+    async Task<AuthPair> Enrol(string actor) {
+        var email = Email(actor);
+        await Post("auth/register",new Register(email,password));
+        await Post("auth/verify/confirm",new Proof(email,await ProofText(email)));
+        return (await (await Post("auth/login",new Login(email,password))).Content.ReadFromJsonAsync<AuthPair>())!;
+    }
+    void As(AuthPair value) => client.DefaultRequestHeaders.Authorization = new("Bearer",value.AccessToken);
+    async Task<Guid> SpaceFor(AuthPair value) {
+        As(value);
+        var profile=(await client.GetFromJsonAsync<Profile>("api/v1/account"))!;
+        // Trusted synthetic readiness fixture. No scanner or derivative success is inferred from seeding.
+        var bytes=Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAACXBIWXMAAAABAAAAAQBPJcTWAAAAIUlEQVR4nGP8y0AaYCFRPcOoBmIAC1GqkMCoBmIAyaEEAGgAATusqEGCAAAAAElFTkSuQmCC");
+        var asset=Asset.Start(profile.Id,null,"staged","image/png",bytes.Length,TimeProvider.System.GetUtcNow());
+        asset.Append(0,bytes.Length);
+        asset.Process(16,16,Convert.ToHexString(SHA256.HashData(bytes)));
+        db.Assets.Add(asset);
+        await db.SaveChangesAsync();
+        foreach(var variant in new[]{"original","preview","small","thumb"})await File.WriteAllBytesAsync(files.FilePath(asset.Id,variant),bytes);
+        await Create("space",new Personalize("Fixture",asset.Id));
+        return asset.Id;
+    }
+    var founder=await Enrol("founder");
+    var partner=await Enrol("partner");
+    var outsider=await Enrol("outsider");
+    await SpaceFor(outsider);
+    var media=await SpaceFor(founder);
+    await Post("invitations",new Invite(Email("partner")));
+    As(partner);
+    await Post("invitations/accept",new Answer(await ProofText(Email("partner"))));
+    As(founder);
+    var category=(await client.GetFromJsonAsync<CategoryView[]>("api/v1/categories"))!.First().Id;
+    var memory=await Create("memories",new MemoryContent("Fixture",new DateOnly(2026,4,1),[media],[category]));
+    var transportOnly=Environment.GetEnvironmentVariable("OC_LIVE_TRANSPORT_ONLY")=="1";
+    var book=Guid.Empty;
+    if (!transportOnly) {
+        var sheet=new Canvas(Guid.NewGuid(),1000,1000,[new Element(Guid.NewGuid(),"text",40,80,800,100,0,Text:"Chapter ذكرى",FontSize:34)]);
+        book=await Create("books",new NewBook(Guid.NewGuid(),new Design("Fixture",[sheet])));
+    }
+    Console.WriteLine($"Disposable seed {id}: book {book}, media {media}, memory {memory}");
+    pump=Task.Run(async ()=>{
+        while(!stop.IsCancellationRequested){
+            await using var scope=provider.CreateAsyncScope();
+            if(!await scope.ServiceProvider.GetRequiredService<JobPump>().Once(stop.Token))await Task.Delay(300,stop.Token);
+        }
+    });
+    var run=new ProcessStartInfo("node"){WorkingDirectory=args[1],UseShellExecute=false,CreateNoWindow=true};
+    foreach(var arg in new[]{"node_modules/playwright/cli.js","test","-c","playwright.live.config.ts"})run.ArgumentList.Add(arg);
+    if (transportOnly) run.ArgumentList.Add("transport.spec.ts");
+    run.Environment["OC_FIXTURE_ID"]=id;
+    run.Environment["OC_FIXTURE_PASSWORD"]=password;
+    run.Environment["OC_BOOK"]=book.ToString();
+    run.Environment["OC_MEMORY"]=memory.ToString();
+    run.Environment["OC_MEDIA"]=media.ToString();
+    run.RedirectStandardOutput=true;
+    run.RedirectStandardError=true;
+    using var tests=Process.Start(run)!;
+    void Report(object sender,DataReceivedEventArgs line) {
+        if (line.Data is not string message || message.Contains(password) || message.Contains("@example.test") || message.Contains("Bearer ",StringComparison.OrdinalIgnoreCase)) return;
+        if (System.Text.RegularExpressions.Regex.IsMatch(message,@"^\s*(Running |[✓✘×]|ok |x |[0-9]+[ )]|Error:|Expected:|Received:|Live |SignalR |Trace |Tests |.*\.spec\.ts:\d+:\d+ ›)"))
+            Console.WriteLine(message);
+    }
+    tests.OutputDataReceived+=Report;
+    tests.ErrorDataReceived+=Report;
+    tests.BeginOutputReadLine();
+    tests.BeginErrorReadLine();
+    await tests.WaitForExitAsync();
+    return tests.ExitCode;
+}
+finally {
+    stop.Cancel();
+    if(pump!=null)try{await pump;}catch(OperationCanceledException){}catch(Exception e){Console.Error.WriteLine("Worker failure "+e.GetType().Name);}
+    if(launched&&!server.HasExited){server.Kill(true);await server.WaitForExitAsync();}
+    if(created&&db.Database.GetDbConnection().Database==dbName)await db.Database.EnsureDeletedAsync();
+    if(temp.Parent?.FullName==Path.TrimEndingDirectorySeparator(Path.GetTempPath())&&temp.Name.StartsWith("oc-fixture-"))temp.Delete(true);
+}

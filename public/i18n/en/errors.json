@@ -1,0 +1,12 @@
+{
+  "unavailable": "This page is unavailable.",
+  "retry": "Try again",
+  "offline": "Check your connection and try again.",
+  "limit": "This file exceeds the allowed size.",
+  "conflict": "Your changes are still here. Review the current version before saving again.",
+  "session": "Please sign in again.",
+  "invalid": "Check the highlighted fields.",
+  "slow": "Please wait before trying again.",
+  "loading": "The language files could not be loaded.",
+  "failed": "Something went wrong. Try again."
+}

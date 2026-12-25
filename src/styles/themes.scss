@@ -1,0 +1,152 @@
+.oc-btn,
+.oc-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  border: 1px solid transparent;
+  border-radius: var(--r12);
+  padding: 0.55rem 1rem;
+  min-block-size: var(--target);
+  min-inline-size: var(--target);
+  font: 600 0.9375rem/1.4 var(--body);
+  text-decoration: none;
+  text-align: center;
+  transition:
+    background-color var(--motion),
+    color var(--motion);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.oc-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+.oc-btn:active:not(:disabled) {
+  background: var(--pressed);
+}
+.oc-btn.secondary,
+.oc-chip {
+  background: var(--surface);
+  border-color: var(--control-outline);
+  color: var(--primary);
+}
+.oc-btn.ghost {
+  background: transparent;
+  color: var(--primary);
+}
+.oc-btn:is(.ghost, .secondary):hover:not(:disabled),
+.oc-chip:hover:not(:disabled) {
+  background: var(--surface-alt);
+  color: var(--pressed);
+}
+.oc-btn.danger {
+  background: var(--danger);
+}
+.oc-btn.danger:hover:not(:disabled) {
+  background: #872729;
+}
+.oc-btn.icon {
+  padding: 0.5rem;
+}
+.oc-btn:disabled,
+.oc-chip:disabled {
+  background: var(--surface-alt);
+  border-color: var(--border);
+  color: var(--disabled);
+}
+.oc-chip {
+  border-radius: 2rem;
+}
+.oc-chip[aria-pressed='true'],
+.oc-chip[aria-selected='true'] {
+  color: white;
+  background: var(--primary);
+}
+.oc-input {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--target);
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--control-outline);
+  border-radius: var(--r8);
+  background: var(--surface);
+  color: var(--text);
+}
+.oc-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.oc-input:disabled {
+  background: var(--surface-alt);
+}
+.oc-input::placeholder {
+  color: var(--muted);
+}
+.oc-check {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  min-block-size: var(--target);
+  cursor: pointer;
+}
+.oc-check input {
+  accent-color: var(--primary);
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.oc-check input[role='switch'] {
+  appearance: none;
+  display: grid;
+  align-items: center;
+  width: 2.6rem;
+  height: 1.5rem;
+  border: 1px solid var(--control-outline);
+  border-radius: 2rem;
+  background: white;
+  padding: 0.15rem;
+}
+.oc-check input[role='switch']::before {
+  content: '';
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.oc-check input[role='switch']:checked {
+  background: var(--primary);
+}
+.oc-check input[role='switch']:checked::before {
+  justify-self: end;
+  background: white;
+}
+.oc-check input:disabled {
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  .oc-check input[role='switch'] {
+    appearance: auto;
+  }
+}
+.oc-btn[aria-busy='true']::before {
+  content: '';
+}
+.oc-spin,
+.oc-btn[aria-busy='true']::before {
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oc-spin,
+  .oc-btn[aria-busy='true']::before {
+    animation: oc-turn 0.8s linear infinite;
+  }
+}
+@keyframes oc-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

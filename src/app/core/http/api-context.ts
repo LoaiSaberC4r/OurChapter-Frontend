@@ -1,0 +1,6 @@
+import { HttpContextToken } from '@angular/common/http';
+
+export const ANONYMOUS = new HttpContextToken(() => false);
+export const NO_RETRY = new HttpContextToken(() => false);
+export const STREAM = new HttpContextToken(() => false);
+export const SKIP_NOTIFICATION = new HttpContextToken(() => false);

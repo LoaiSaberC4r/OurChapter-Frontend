@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.angular/
+playwright-report/
+test-results/
+coverage/
+.tmp/
+contracts/**
+src/app/generated/**
+docs/api/operation-coverage.csv
+package-lock.json
+scripts/generator/package-lock.json
+scripts/generator/node_modules/
+*.svg
+*.md

@@ -1,0 +1,35 @@
+@use '../../../styles/breakpoints' as bp;
+:host {
+  display: grid;
+  gap: 1rem;
+  align-content: center;
+  background: var(--bg);
+  padding: clamp(0.6rem, 2vw, 1.5rem);
+  overflow: auto;
+}
+nav {
+  justify-content: center;
+}
+.spread {
+  display: flex;
+  justify-content: center;
+  touch-action: pan-y pinch-zoom;
+}
+.page {
+  flex: 1;
+  min-width: 0;
+  max-width: 32rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  padding: clamp(1rem, 3vw, 3rem);
+  min-height: 55svh;
+}
+.second {
+  display: none;
+}
+@media (min-width: bp.$desktop) {
+  .second {
+    display: block;
+    border-inline-start: 1px solid var(--border);
+  }
+}

@@ -1,0 +1,51 @@
+@use '../../../styles/breakpoints' as bp;
+.studio {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--surface);
+}
+header,
+.panels,
+aside {
+  padding: var(--s3);
+  overflow: auto;
+}
+header,
+.panels {
+  max-height: 32dvh;
+}
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 0;
+}
+aside {
+  display: none;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
+  background: var(--surface-alt);
+  padding: var(--s4);
+}
+@media (min-width: bp.$desktop) {
+  .body {
+    grid-template-columns: 12rem minmax(0, 1fr) 17rem;
+  }
+  aside {
+    display: grid;
+    gap: var(--s4);
+    align-content: start;
+  }
+  .panels {
+    display: none;
+  }
+}
+@media (min-width: bp.$wide) {
+  .body {
+    grid-template-columns: 16rem minmax(0, 1fr) 21rem;
+  }
+}

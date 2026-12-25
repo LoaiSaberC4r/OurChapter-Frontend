@@ -1,0 +1,143 @@
+<div class="example oc-row oc-between">
+  <a routerLink="/dev/catalog" class="oc-btn ghost">{{ 'ui-catalog.return' | t }}</a>
+  <p>{{ 'ui-catalog.notice' | t }}</p>
+  @if (route !== 'auth') {
+    <button type="button" class="oc-btn secondary" (click)="restricted.set(!restricted())">
+      {{ (restricted() ? 'ui-catalog.restore' : 'ui-catalog.noAccess') | t }}
+    </button>
+  }
+</div>
+@switch (route) {
+  @case ('auth') {
+    <oc-auth-shell><oc-sample-form /></oc-auth-shell>
+  }
+  @case ('admin') {
+    <oc-admin-shell [access]="access()" [items]="fixture.menu" grant="jobs.manage">
+      <ng-template
+        ><div class="oc-stack">
+          <h1>{{ 'admin-shell.title' | t }}</h1>
+          <oc-job-table /></div
+      ></ng-template>
+    </oc-admin-shell>
+  }
+  @case ('studio') {
+    <oc-studio-shell [access]="access()">
+      <ng-template #toolbar
+        ><oc-toolbar
+          [label]="'ui-catalog.orientation' | t"
+          [items]="fixture.orientations()"
+          [selected]="orientation()"
+          (action)="orientation.set($event)"
+      /></ng-template>
+      <ng-template #rail
+        ><div class="rail">
+          @for (item of fixture.cards(); track item.url) {
+            <button
+              type="button"
+              class="oc-btn"
+              [class.secondary]="item.index !== page()"
+              (click)="page.set(item.index)"
+            >
+              {{ 'ui-catalog.page' | t: { number: item.index + 1 } }}
+            </button>
+          }
+        </div></ng-template
+      >
+      <ng-template #canvas>
+        @if (active(); as card) {
+          <div
+            class="sheet"
+            [style.width.%]="zoom()"
+            [style.aspect-ratio]="orientation() === 'portrait' ? '3/4' : '4/3'"
+          >
+            @for (layer of order(); track layer) {
+              @if (layer === 'photo') {
+                <img [src]="card.url" [alt]="card.alt" />
+              } @else {
+                <h2>{{ card.caption }}</h2>
+              }
+            }
+          </div>
+        }
+      </ng-template>
+      <ng-template #inspector>
+        <oc-inspector
+          [label]="'studio-shell.tools' | t"
+          [fields]="fields()"
+          (edited)="zoom.set($event.value)"
+        />
+        <oc-layers
+          [label]="'studio-shell.layers' | t"
+          [up]="'ui-catalog.up' | t"
+          [down]="'ui-catalog.down' | t"
+          [items]="items()"
+          (moved)="order.set(order().slice().reverse())"
+        />
+      </ng-template>
+    </oc-studio-shell>
+  }
+  @case ('reader') {
+    <oc-reader-shell
+      [access]="access()"
+      [hasPrevious]="page() > 0"
+      [hasNext]="page() + 1 < fixture.cards().length"
+      [progress]="'ui-catalog.page' | t: { number: page() + 1 }"
+      (page)="turn($event)"
+      (denied)="failed.set(true)"
+    >
+      <ng-template #first>
+        @if (active(); as item) {
+          <h2>{{ item.caption }}</h2>
+          <figure><img [src]="item.url" [alt]="item.alt" /></figure>
+          <p>{{ fixture.language.civil(item.date) }}</p>
+        }
+      </ng-template>
+      <ng-template #second>
+        @if (fixture.cards()[page() + 1]; as item) {
+          <h2>{{ item.caption }}</h2>
+          <figure><img [src]="item.url" [alt]="item.alt" /></figure>
+        } @else {
+          <p>{{ 'ui-catalog.shared' | t }}</p>
+        }
+      </ng-template>
+      <ng-template #controls>
+        @if (failed()) {
+          <p role="alert">{{ 'ui-catalog.failedFull' | t }}</p>
+        }
+      </ng-template>
+    </oc-reader-shell>
+  }
+  @default {
+    <oc-workspace-shell [access]="access()" [items]="fixture.menu">
+      <ng-template>
+        <div class="oc-stack">
+          @switch (route) {
+            @case ('create') {
+              <h1>{{ 'ui-catalog.files' | t }}</h1>
+              <oc-transfer-samples />
+            }
+            @case ('books') {
+              <h1>{{ 'navigation.books' | t }}</h1>
+              <a class="book" routerLink="/dev/catalog/reader">{{ 'ui-catalog.reader' | t }}</a>
+              <div class="book">
+                <oc-card
+                  kind="book"
+                  [title]="'ui-catalog.shared' | t"
+                  [preview]="fixture.cards()[0]?.url ?? ''"
+                  [lockedLabel]="'ui-catalog.locked' | t"
+                  [disabled]="true"
+                />
+              </div>
+            }
+            @default {
+              <h1>
+                {{ (route === 'workspace' ? 'workspace-shell.title' : 'navigation.memories') | t }}
+              </h1>
+              <oc-gallery />
+            }
+          }
+        </div>
+      </ng-template>
+    </oc-workspace-shell>
+  }
+}

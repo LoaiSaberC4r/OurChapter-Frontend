@@ -1,0 +1,420 @@
+<header class="bar">
+  <div>
+    <small>{{ (id === null ? 'proof.local' : 'proof.connectedProof') | t }}</small>
+    <h1>{{ 'proof.title' | t }}</h1>
+  </div>
+  <div class="controls">
+    @if (id === null) {
+      <button type="button" data-test="sample" (click)="load('sample')">
+        {{ 'proof.sample' | t }}
+      </button>
+      <button type="button" data-test="dense" (click)="load('dense')">
+        {{ 'proof.dense' | t }}
+      </button>
+    }
+    <button type="button" data-test="language" (click)="i18n.toggle()">
+      {{ 'proof.language' | t }}
+    </button>
+  </div>
+</header>
+@if (book.failure() || book.save()?.state() === 'denied') {
+  <p role="alert">{{ 'proof.denied' | t }}</p>
+} @else if (design(); as d) {
+  @if (book.save(); as saver) {
+    <section
+      class="collab"
+      aria-live="polite"
+      [attr.data-live]="book.live.state()"
+      [attr.data-save]="saver.state()"
+      [attr.data-head]="saver.head()?.version"
+      [attr.data-people]="book.live.people()"
+    >
+      <span data-test="live-state">{{ 'proof.' + book.live.state() | t }}</span>
+      <span data-test="save-state">{{ 'proof.' + saver.state() | t }}</span>
+      <span data-test="version">{{
+        'proof.revision' | t: { value: saver.head()?.version ?? 0 }
+      }}</span>
+      @if (book.live.people(); as count) {
+        <span data-test="people">{{ 'proof.people' | t: { value: count } }}</span>
+      } @else {
+        <span>{{ 'proof.presenceChanged' | t }}</span>
+      }
+      @if (book.live.unread() !== null) {
+        <span>{{ 'proof.unread' | t: { value: book.live.unread() ?? 0 } }}</span>
+      }
+      <button type="button" data-test="reconnect" (click)="book.connect()">
+        {{ 'proof.reconnect' | t }}
+      </button>
+      @if (book.live.state() === 'connected') {
+        <button type="button" data-test="disconnect" (click)="book.live.stop()">
+          {{ 'proof.disconnect' | t }}
+        </button>
+      }
+      @if (saver.head()?.final) {
+        <span>{{ 'proof.final' | t }}</span>
+      }
+      @if (saver.state() === 'failed' || (saver.state() === 'conflict' && !saver.remote())) {
+        <button type="button" (click)="saver.review()">{{ 'proof.review' | t }}</button>
+      }
+    </section>
+    @if (saver.remote(); as remote) {
+      <section class="conflict" role="alert">
+        <h2>{{ 'proof.conflict' | t }}</h2>
+        <p>{{ 'proof.reviewDetail' | t: { value: remote.version } }}</p>
+        <div class="compare">
+          <div>
+            <strong>{{ 'proof.localDraft' | t }}</strong>
+            <pre dir="auto">{{ compare(d) }}</pre>
+          </div>
+          <div>
+            <strong>{{ 'proof.remoteDraft' | t }}</strong>
+            <pre dir="auto">{{ compare(remote.design) }}</pre>
+          </div>
+        </div>
+        <button type="button" data-test="discard" (click)="resolve('discard')">
+          {{ 'proof.discard' | t }}
+        </button>
+        @if (
+          !remote.final && remote.design.size === d.size && remote.design.landscape === d.landscape
+        ) {
+          <button type="button" data-test="keep" (click)="resolve('keep')">
+            {{ 'proof.keep' | t }}
+          </button>
+        }
+      </section>
+    }
+  }
+  <div class="tools controls">
+    @if (id === null) {
+      <button
+        type="button"
+        data-test="undo"
+        [disabled]="!previous().length"
+        (click)="history(false)"
+      >
+        {{ 'proof.undo' | t }}
+      </button>
+      <button type="button" data-test="redo" [disabled]="!next().length" (click)="history(true)">
+        {{ 'proof.redo' | t }}
+      </button>
+    }
+    @for (kind of kinds; track kind) {
+      @if (kind !== 'photo' || id === null || hasPhoto()) {
+        <button type="button" [attr.data-add]="kind" [disabled]="locked()" (click)="add(kind)">
+          {{ 'proof.add' | t }} {{ 'proof.' + kind | t }}
+        </button>
+      }
+    }
+    <button type="button" data-test="roundtrip" (click)="validate()">
+      {{ 'proof.check' | t }}
+    </button>
+    <button
+      class="inspect"
+      type="button"
+      (click)="inspect.set(!inspect())"
+      [attr.aria-expanded]="inspect()"
+    >
+      {{ 'proof.inspector' | t }}
+    </button>
+  </div>
+  @if (invalid()) {
+    <p role="alert">{{ 'proof.invalid' | t }}</p>
+  }
+  @if (feedback()) {
+    <p role="status" data-test="feedback">{{ 'proof.' + feedback() | t }}</p>
+  }
+  <main class="workbench">
+    <aside class="rail" [attr.aria-label]="'proof.pages' | t">
+      <h2>{{ 'proof.pages' | t }}</h2>
+      <div class="page-list">
+        @for (index of pages(); track index) {
+          <button
+            type="button"
+            [attr.aria-label]="'proof.pageNumber' | t: { value: index + 1 }"
+            [attr.aria-current]="index === pageIndex() ? 'page' : null"
+            (click)="go(index)"
+          >
+            {{ i18n.number(index + 1) }}
+          </button>
+        }
+      </div>
+      <label class="jump"
+        >{{ 'proof.jump' | t
+        }}<input
+          #jump
+          type="number"
+          min="1"
+          [max]="d.pages.length"
+          [value]="pageIndex() + 1"
+          (change)="go(jump.valueAsNumber - 1)"
+      /></label>
+      <span>{{ 'proof.total' | t: { value: d.pages.length } }}</span>
+    </aside>
+    <section class="canvas" [attr.aria-label]="'proof.canvas' | t">
+      <div
+        class="viewport"
+        data-test="viewport"
+        (pointerdown)="begin($event)"
+        (pointermove)="move($event)"
+        (pointerup)="end($event)"
+        (pointercancel)="end($event)"
+        (lostpointercapture)="end($event)"
+      >
+        @if (projection(); as v) {
+          <div
+            #paper
+            class="paper"
+            dir="ltr"
+            data-test="paper"
+            [style.aspect-ratio]="v.width + '/' + v.height"
+            [style.--ratio]="v.width / v.height"
+            [style.background]="page()?.background ?? '#ffffff'"
+            [style.transform]="
+              'translate(' +
+              transform().x +
+              'px,' +
+              transform().y +
+              'px) scale(' +
+              transform().zoom +
+              ')'
+            "
+          >
+            @for (item of view(); track item.e.id) {
+              @let e = item.e;
+              <button
+                type="button"
+                dir="auto"
+                class="art"
+                [attr.data-art]="e.id"
+                [attr.data-kind]="e.kind"
+                [attr.aria-label]="'proof.' + e.kind | t"
+                [attr.aria-pressed]="selected()?.id === e.id"
+                [style.left.%]="item.x"
+                [style.top.%]="item.y"
+                [style.width.%]="item.width"
+                [style.height.%]="item.height"
+                [style.transform]="'rotate(' + e.rotation + 'deg)'"
+                [style.color]="e.color ?? '#111111'"
+                [style.fontFamily]="e.font ?? 'sans-serif'"
+                [style.fontSize]="item.size"
+                [style.fontWeight]="e.bold ? 'bold' : 'normal'"
+                [style.fontStyle]="e.italic ? 'italic' : 'normal'"
+                [style.textAlign]="e.alignment"
+                [class.invalid]="!item.valid"
+                [class.neutral]="!e.print"
+                (click)="select(e.id)"
+                (keydown)="key($event, e)"
+              >
+                @if (pathFor(e); as path) {
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                    <path [attr.d]="path" fill="currentColor" fill-rule="evenodd" />
+                  </svg>
+                }
+                @if (item.url) {
+                  <img [src]="item.url" alt="" draggable="false" />
+                } @else if (
+                  e.kind === 'photo' ||
+                  e.kind === 'video' ||
+                  e.kind === 'qr' ||
+                  e.kind === 'placeholder'
+                ) {
+                  <span>{{ 'proof.unavailable' | t }}</span>
+                } @else if (literal(e); as text) {
+                  <span dir="auto">{{ text }}</span>
+                }
+              </button>
+            }
+          </div>
+        }
+      </div>
+      <div class="controls zoom">
+        <button
+          type="button"
+          data-test="pan"
+          [attr.aria-pressed]="moving()"
+          (click)="moving.set(!moving())"
+        >
+          {{ 'proof.pan' | t }}
+        </button>
+        <button type="button" (click)="zoom(0.8)" [attr.aria-label]="'proof.zoomOut' | t">
+          {{ 'proof.minus' | t }}
+        </button>
+        <button type="button" (click)="resetView()" [attr.aria-label]="'proof.reset' | t">
+          {{ 'proof.zoom' | t: { value: percent() } }}
+        </button>
+        <button
+          type="button"
+          data-test="zoom"
+          (click)="zoom(1.25)"
+          [attr.aria-label]="'proof.zoomIn' | t"
+        >
+          {{ 'proof.plus' | t }}
+        </button>
+      </div>
+    </section>
+    <aside class="properties" [class.open]="inspect()" [attr.aria-label]="'proof.inspector' | t">
+      <div class="oc-row oc-between">
+        <h2>{{ 'proof.inspector' | t }}</h2>
+        <button type="button" class="inspect" (click)="inspect.set(false)">
+          {{ 'proof.close' | t }}
+        </button>
+      </div>
+      @if (id === null) {
+        <div class="controls">
+          @for (size of sizes; track size) {
+            <button
+              type="button"
+              [attr.data-size]="size"
+              [attr.aria-pressed]="size === d.size"
+              (click)="setSize(size, d.landscape)"
+            >
+              {{ 'proof.' + size | t }}
+            </button>
+          }
+          <button
+            type="button"
+            [attr.aria-pressed]="d.landscape"
+            (click)="setSize(d.size, !d.landscape)"
+          >
+            {{ 'proof.landscape' | t }}
+          </button>
+        </div>
+      }
+      @if (selected(); as e) {
+        <fieldset [disabled]="locked()">
+          <legend>{{ 'proof.' + e.kind | t }}</legend>
+          @if (e.kind === 'text' || e.kind === 'date') {
+            <label
+              >{{ 'proof.content' | t
+              }}<textarea
+                #word
+                data-test="caption"
+                dir="auto"
+                maxlength="20000"
+                [value]="e.text ?? ''"
+                (input)="update({ text: word.value })"
+              ></textarea>
+            </label>
+            <div class="controls">
+              @for (a of alignments; track a) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="e.alignment === a"
+                  (click)="update({ alignment: a })"
+                >
+                  {{ 'proof.' + a | t }}
+                </button>
+              }
+              <button
+                type="button"
+                [attr.aria-pressed]="e.bold"
+                (click)="update({ bold: !e.bold })"
+              >
+                {{ 'proof.bold' | t }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="e.italic"
+                (click)="update({ italic: !e.italic })"
+              >
+                {{ 'proof.italic' | t }}
+              </button>
+            </div>
+            <label
+              >{{ 'proof.font' | t
+              }}<select #font (change)="setFont(font.value)">
+                @for (f of fonts; track f) {
+                  <option [value]="f" [selected]="(e.font ?? 'sans-serif') === f">
+                    {{ 'proof.' + f | t }}
+                  </option>
+                }
+              </select></label
+            >
+          }
+          <div class="fields">
+            @for (field of fields; track field) {
+              <label
+                >{{ 'proof.' + field | t
+                }}<input
+                  #numeric
+                  [attr.data-field]="field"
+                  type="number"
+                  [value]="e[field]"
+                  (change)="change(field, numeric.valueAsNumber)"
+              /></label>
+            }
+            <label
+              >{{ 'proof.color' | t
+              }}<input
+                type="color"
+                #color
+                [value]="e.color ?? '#111111'"
+                (change)="update({ color: color.value })"
+            /></label>
+          </div>
+          <div class="controls">
+            <button type="button" (click)="moveLayer(1)">{{ 'proof.raise' | t }}</button>
+            <button type="button" (click)="moveLayer(-1)">{{ 'proof.lower' | t }}</button>
+          </div>
+        </fieldset>
+      }
+      <h2>{{ 'proof.layers' | t }}</h2>
+      <div class="layers">
+        @for (e of items(); track e.id) {
+          <button
+            type="button"
+            [attr.aria-pressed]="e.id === selected()?.id"
+            (click)="select(e.id)"
+          >
+            {{ i18n.number(e.layer) }} · {{ 'proof.' + e.kind | t }}
+          </button>
+        }
+      </div>
+    </aside>
+  </main>
+  <section class="playback controls" [attr.aria-label]="'proof.playback' | t">
+    <strong>{{ 'proof.playback' | t }}</strong>
+    <button
+      type="button"
+      data-test="bed"
+      [attr.aria-pressed]="playing() === 'bed'"
+      (click)="play('bed')"
+    >
+      {{ 'proof.bed' | t }}
+    </button>
+    <button
+      type="button"
+      data-test="clip"
+      [attr.aria-pressed]="playing() === 'page'"
+      (click)="play('page')"
+    >
+      {{ 'proof.clip' | t }}
+    </button>
+    <button
+      type="button"
+      data-test="motion"
+      [attr.aria-pressed]="playing() === 'video'"
+      (click)="video(movie)"
+    >
+      {{ 'proof.video' | t }}
+    </button>
+    <button type="button" data-test="silence" (click)="stopAudio()">
+      {{ 'proof.silence' | t }}
+    </button>
+    <video
+      #movie
+      poster="studio-coast.svg"
+      src="studio-motion.webm"
+      preload="none"
+      muted
+      playsinline
+      width="128"
+      height="72"
+      [attr.aria-label]="'proof.video' | t"
+      (ended)="videoEnded(movie)"
+    ></video>
+    <small>{{ 'proof.gesture' | t }}</small>
+  </section>
+} @else {
+  <p role="status">{{ 'proof.loading' | t }}</p>
+}

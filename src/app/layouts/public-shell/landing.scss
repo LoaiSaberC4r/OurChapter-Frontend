@@ -1,0 +1,91 @@
+@use '../../../styles/breakpoints' as bp;
+.spread {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+  min-block-size: clamp(32rem, 78svh, 52rem);
+  padding-block: var(--s8);
+}
+.story {
+  padding-inline-start: clamp(0rem, 2vw, 1.5rem);
+}
+h1 {
+  font-size: clamp(2.1rem, 4.35vw, 3.75rem);
+  letter-spacing: -0.045em;
+  line-height: 1.18;
+}
+h1:lang(ar) {
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+h1 span {
+  display: block;
+  color: var(--primary);
+}
+p {
+  font-size: clamp(1rem, 1.42vw, 1.1875rem);
+  line-height: 1.8;
+  color: #5d5149;
+  max-inline-size: 38ch;
+  margin-block: var(--s6);
+}
+details {
+  max-inline-size: 27rem;
+}
+summary {
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  min-block-size: var(--target);
+  gap: var(--s2);
+  color: var(--primary);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.24rem;
+}
+details[open] svg:last-child {
+  transform: rotate(180deg);
+}
+details p {
+  font-size: 1rem;
+  margin-block: var(--s2) 0;
+}
+img {
+  inline-size: 100%;
+  height: auto;
+}
+@media (max-width: 50rem) {
+  .spread {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+    min-block-size: 0;
+    gap: var(--s2);
+    padding-block: clamp(1.5rem, 6vw, 3rem);
+  }
+  .story {
+    padding: 0;
+  }
+  h1 {
+    font-size: clamp(2.25rem, 8vw, 3rem);
+  }
+  p,
+  summary,
+  details {
+    margin-inline: auto;
+  }
+  p {
+    margin-block: var(--s4) var(--s2);
+  }
+  img {
+    max-inline-size: 30rem;
+  }
+}

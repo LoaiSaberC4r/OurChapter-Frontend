@@ -1,0 +1,7 @@
+# Editorial presentation and shell isolation
+
+The Appendix A palette, script-specific type and logical layout define the visual system. Angular standalone views own accessible interactions. Native buttons, forms, dialogs, fullscreen support and table markup retain platform behavior. CDK supplies focus containment and keyboard menus. Small, local SVG illustrations communicate the book concept without production photographs of real people, sample accounts or remote requests. The dev-only catalog uses three original synthetic drawings.
+
+An imported dashboard theme would impose unrelated navigation, density and typography. Hand-rolled keyboard overlays would duplicate tested browser and CDK behavior. A shared stateful widget library would also risk coupling presentation to tenant data. Instead, typed inputs and outputs carry already authorized labels, grants, local object URLs and callbacks. Catalog fixtures and test-only routes stay under src/dev. Menus use registered routes with a separate operator scope. Editors pass templates for protected slots so denial destroys their view trees.
+
+Use [the component checklist](../ui-ux/design-system.md) when changing a primitive. Validate both languages, directional arrows, touch targets, focus order and return, keyboard alternatives, narrow reflow and reduced motion. The original HTML prototype must be compared separately if supplied. These components implement the written design baseline.

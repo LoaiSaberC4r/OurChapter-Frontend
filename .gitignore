@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.angular/
+.vscode/
+.idea/
+coverage/
+test-results/
+playwright-report/
+.tmp/
+.env*
+!.env.example
+*.log
+*.key
+*.pfx
+*.pem
+.DS_Store
+Thumbs.db

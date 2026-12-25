@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 615" fill="none">
+ <defs>
+  <linearGradient id="sunset" x2="0" y2="1"><stop stop-color="#b3c4b7"/><stop offset=".49" stop-color="#edd0b5"/><stop offset="1" stop-color="#eeaf87"/></linearGradient>
+  <linearGradient id="sea" x2=".3" y2="1"><stop stop-color="#7faaa1"/><stop offset="1" stop-color="#447f7a"/></linearGradient>
+  <linearGradient id="edge"><stop stop-color="#fff9ed" stop-opacity="0"/><stop offset=".72" stop-color="#725240" stop-opacity=".05"/><stop offset=".98" stop-color="#5a3828" stop-opacity=".24"/><stop offset="1" stop-color="#fff7ee" stop-opacity=".25"/></linearGradient>
+  <linearGradient id="fold"><stop stop-color="#694f40" stop-opacity=".24"/><stop offset=".2" stop-color="#fff9ed" stop-opacity="0"/><stop offset="1" stop-color="#6e4321" stop-opacity=".01"/></linearGradient>
+  <filter id="shadow" x="-.3" y="-.3" width="1.6" height="1.8"><feGaussianBlur stdDeviation="16"/></filter>
+  <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence baseFrequency=".65" numOctaves="3" type="fractalNoise" seed="87" stitchTiles="stitch"/>
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer><feFuncA type="linear" slope=".25"/></feComponentTransfer>
+    <feBlend in="SourceGraphic" mode="multiply"/>
+  </filter>
+  <pattern id="ripples" width="92" height="25" patternUnits="userSpaceOnUse">
+    <path d="M10 3h23m8 0h12m5 3h28M20 16h25m4 0h8m5 4h9M4 12h8m62 1h10" stroke="#ffebcc" stroke-opacity=".38" stroke-linecap="round" stroke-width="1.8"/>
+  </pattern>
+  <g id="pine">
+   <path d="M0 1Q-2-44 2-102Q6-40 4 1" fill="#493e2a"/>
+   <path d="M0-130Q11-97 10-70L15-26Q-2-13-12-25L-8-80Q-7-110 0-130" fill="#324e40"/>
+   <path d="M0-130Q-8-82-3-27L-12-25L-8-80Q-7-110 0-130" fill="#54735b"/>
+  </g>
+  <g id="villa">
+   <path fill="#f8e6cb" d="M0 0h52v43H0z"/><path fill="#bc957e" d="M52 0h33v43H52z"/>
+   <path d="M-6 2 13-16h50L90 2Z" fill="#b66144"/><path d="M61-16H12L-5 2h59z" fill="#d27858"/>
+   <path d="M10 10h8v12h-8zm21 0h8v12h-8zM19 29h11v14H19zm42-18h8v10h-8z" fill="#465b51"/>
+  </g>
+  <g id="twig">
+   <path d="M0 0Q-2-79 57-180" stroke="#626c52" stroke-width="2"/>
+   <path d="M6-44Q-22-59-22-105-7-98 6-44M9-63Q39-101 61-94 42-74 9-63M19-89Q1-127 11-145 26-119 19-89M30-119Q55-150 83-144 68-128 30-119M43-147Q28-179 37-198 52-169 43-147M51-169Q63-198 85-205 81-186 51-169" fill="#7d8a66"/>
+  </g>
+ </defs>
+ <g transform="rotate(-8 380 310)">
+  <path d="M90 138Q256 100 390 157Q540 114 694 145V538Q517 525 390 559Q238 520 75 535Z" fill="#513524" opacity=".30" filter="url(#shadow)"/>
+  <path d="M62 114Q222 84 380 128Q548 83 699 115V509Q520 489 380 535Q225 493 62 509Z" fill="#8a5142" stroke="#693f31" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M72 116Q220 80 380 125Q547 79 689 115V499Q511 485 380 524Q251 483 72 499Z" fill="#d8bba1" stroke="#c69879" stroke-width="2"/>
+  <path d="M79 112Q222 75 380 117Q548 75 681 112V493Q521 474 380 517Q244 477 79 493Z" fill="#eee1c9"/>
+  <path d="M85 107Q235 72 380 117Q541 73 674 107V486Q550 459 380 511Q244 470 85 486Z" fill="#f8e8d2" stroke="#dfc7ac" stroke-width="2"/>
+  <path d="M91 92Q253 57 380 112L380 509Q224 450 91 480Z" fill="#fffaf0"/>
+  <path d="M380 112Q526 55 669 93V480Q517 449 380 509Z" fill="#fff7e8"/>
+  <g transform="translate(121 132) rotate(1 114 125)">
+   <svg width="223" height="277" viewBox="0 0 223 277" overflow="hidden">
+    <path fill="url(#sunset)" d="M0 0H223V277H0z"/>
+    <circle cx="146" cy="84" r="29" fill="#fff1c8"/>
+    <path d="M-2 111Q51 64 106 118Q133 131 212 95L229 108V158H-2" fill="#bc9b85"/>
+    <path d="M0 90Q39 83 65 117T158 139L159 166H0" fill="#8a8777"/>
+    <path d="M0 128H223V277H0Z" fill="url(#sea)"/>
+    <path d="M0 128H223V277H0Z" fill="url(#ripples)"/>
+    <path d="M127 130H169L159 135H137ZM124 139H165L147 144H135ZM129 151H148L169 154H134Z" fill="#f4ce9c"/>
+    <path d="M0 105 42 117 74 143 117 152 116 157 58 159 39 164 0 166" fill="#4d695c"/>
+    <path d="M0 169 36 155 56 167 82 170 91 188 61 196 58 213 25 218 12 260 0 261Z" fill="#ad6950"/>
+    <path d="M0 177 40 158 53 172 23 189 0 197Z" fill="#d7946e"/>
+    <use href="#pine" transform="translate(19 153) scale(.65)"/><use href="#pine" transform="translate(36 159) scale(.48)"/>
+    <use href="#villa" transform="translate(18 139) scale(.52)"/>
+    <path d="M185 144q-2 22-17 30h17zM189 152v22h10z" fill="#fff4d8"/><path d="M166 177h35l-7 4h-22z" fill="#534031"/>
+    <path d="M120 277Q160 228 187 229L206 212 223 207V277" fill="#e9ba89"/>
+    <path d="M0 238Q43 184 88 220T164 250Q195 234 223 226V277H0" fill="#67865c"/>
+    <path d="M0 253Q11 232 41 237L71 252Q107 230 151 270L180 255 223 267V277H0Z" fill="#294d42"/>
+    <path d="M50 58q7-3 11 4 2-9 12-9m6-17q5-2 8 3 2-7 8-7" stroke="#665b4b" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M0 0H223V277H0z" filter="url(#grain)" opacity=".42"/>
+   </svg>
+  </g>
+  <g transform="translate(422 126) rotate(-1 100 100)">
+   <svg width="202" height="168" overflow="hidden">
+    <path fill="#d8c9b4" d="M0 0H202V168H0z"/>
+    <path d="M0 52Q23 27 62 62T151 51L202 17V168H0" fill="#9da688"/>
+    <path d="M0 65 54 79 115 66 160 88 202 80V168H0Z" fill="#708466"/>
+    <path d="M0 123Q120 81 202 98V168H0Z" fill="#dcad72"/>
+    <path d="M64 169Q107 137 94 129T102 103Q121 98 151 90Q116 105 114 112T130 137Q136 146 117 169" fill="#f8e5bf"/>
+    <use href="#pine" transform="translate(152 104) scale(.68)"/><use href="#pine" transform="translate(168 101) scale(.45)"/>
+    <use href="#pine" transform="translate(50 95) scale(.4)"/><use href="#villa" transform="translate(66 62) scale(.79)"/>
+    <path d="M0 147Q30 130 62 141L27 168H0ZM135 168Q149 141 202 122V168" fill="#7e8550"/>
+    <path d="M0 0H202V168H0z" filter="url(#grain)" opacity=".42"/>
+   </svg>
+  </g>
+  <path d="M91 92Q253 57 380 112L380 509Q224 450 91 480Z" fill="url(#edge)"/>
+  <path d="M380 112Q526 55 669 93V480Q517 449 380 509Z" fill="url(#fold)"/>
+  <path d="M390 504Q412 535 426 573L438 553 460 559Q442 516 418 495" fill="#b2654d"/>
+  <path d="M433 361Q486 336 537 338M433 377Q501 347 602 357M432 394Q507 355 600 372M432 410Q469 388 526 386" stroke="#c8a88b" stroke-width="2.4" stroke-linecap="round"/>
+  <use href="#twig" transform="translate(602 470) rotate(11)scale(.97)"/>
+  <path d="M92 95Q241 62 378 115M385 114Q516 62 665 93" stroke="#fff" stroke-opacity=".72" stroke-width="2"/>
+ </g>
+ <use href="#twig" transform="translate(56 269) rotate(-33) scale(.64)"/>
+ <use href="#twig" transform="translate(698 454) rotate(188) scale(.68)"/>
+</svg>
