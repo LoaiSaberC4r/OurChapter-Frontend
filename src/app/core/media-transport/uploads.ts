@@ -79,6 +79,12 @@ export class UploadTask {
     this.unregister = lifecycle.register(() => this.dispose());
   }
 
+  get uploadId() {
+    return this.id;
+  }
+  get duplicateOf() {
+    return this.duplicate;
+  }
   get assetId() {
     return this.state() === 'duplicate'
       ? this.duplicate
@@ -91,6 +97,15 @@ export class UploadTask {
   }
   get canCancel() {
     return !!this.id && ['paused', 'uploading'].includes(this.state());
+  }
+  get canPause() {
+    return this.state() === 'uploading';
+  }
+  get canResume() {
+    return this.state() === 'paused' && !this.busy();
+  }
+  get canCheck() {
+    return this.state() === 'processing' && !this.busy();
   }
 
   validating() {
@@ -308,6 +323,10 @@ export class UploadTask {
 export class Uploads {
   private readonly api = inject(ApiClient);
   private readonly lifecycle = inject(Lifecycle);
+
+  onAccessLoss(release: () => void): () => void {
+    return this.lifecycle.register(release);
+  }
 
   select(selections: readonly Selection[], chunkBytes = CHUNK_BYTES) {
     if (!Number.isInteger(chunkBytes) || chunkBytes <= 0 || chunkBytes > CHUNK_BYTES)

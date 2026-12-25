@@ -87,9 +87,14 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
                 {{ 'workspace.partnersCount' | t: { count: current.partners.length } }}
               </span>
             </oc-couple-header>
-            <a routerLink="/app/settings/space" class="oc-btn secondary">
-              {{ 'workspace.editSpace' | t }}
-            </a>
+            <div class="oc-row">
+              <a routerLink="/app/media" class="oc-btn secondary" data-testid="dashboard-open-media">
+                {{ 'workspace.openMediaLibrary' | t }}
+              </a>
+              <a routerLink="/app/settings/space" class="oc-btn secondary">
+                {{ 'workspace.editSpace' | t }}
+              </a>
+            </div>
           </div>
 
           <div class="overview-grid">

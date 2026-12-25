@@ -1,8 +1,11 @@
 export {
+  MEDIA_ACCEPT,
+  MEDIA_MAX_BATCH,
   MediaDomain,
   PHOTO_ACCEPT,
   PHOTO_MAX_BYTES,
   UPLOAD_CHUNK_BYTES,
+  VOICE_MAX_SECONDS,
   validatePhotoFile,
   type PhotoCheckpoint,
   type PhotoScope,
@@ -10,3 +13,48 @@ export {
   type PrivateMediaHandle,
 } from './media-facade';
 export { PhotoUploadController, type UploadUiStatus } from './photo-controller';
+export {
+  MediaUploadManager,
+  type ManagedUploadEntry,
+  type ManagedUploadStatus,
+} from './upload-manager';
+export {
+  encodeWavPcm,
+  VoiceRecorderController,
+  voiceRecordingSupported,
+  type VoiceRecorderError,
+  type VoiceRecorderState,
+  type VoiceRecordingResult,
+} from './voice-recorder';
+export {
+  validateExternalMediaUrl,
+  type ExternalMediaLinkResult,
+  type ExternalMediaProvider,
+} from './external-links';
+export {
+  assetHasDimensions,
+  extensionForMime,
+  formatBytes,
+  formatDuration,
+  nullableNumeric,
+  numeric,
+  shortAssetCode,
+  toMediaAssetRef,
+  type DeletedMediaItem,
+  type MediaAsset,
+  type MediaAssetRef,
+  type MediaDependencies,
+  type MediaDetailsSnapshot,
+  type MediaFilterKind,
+  type MediaGroupInput,
+  type MediaListPage,
+  type MediaListQuery,
+  type MediaMatch,
+  type MediaMetadata,
+  type MediaPickerConfig,
+  type MediaProposedGroup,
+  type MediaQualityInfo,
+  type MediaReceipt,
+  type MediaSort,
+  type MediaWarning,
+} from './media-models';

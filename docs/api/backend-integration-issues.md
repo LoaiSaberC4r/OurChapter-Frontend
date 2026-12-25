@@ -117,3 +117,17 @@ This ledger records confirmed backend limitations and contract constraints obser
 - **Safe frontend behavior**: For `enable` and `codes`, present the returned 10 one-time recovery codes immediately with Copy and local `.txt` Download actions while suppressing follow-up API calls; on user confirmation ("I have saved my codes — Sign in again") or navigation away, wipe codes from memory, clear local session state (`clearForReauth`), broadcast cross-tab logout, and redirect to `/auth/login`. For `password`, `disable`, `recover-factor`, and `email/confirm`, clear local session immediately and redirect to `/auth/login` with a localized confirmation banner.
 - **Recommended backend remediation**: None required; immediate session revocation on credential/factor change is a strong security posture once handled explicitly by the client.
 - **Current implementation status**: Implemented and verified.
+
+---
+
+## BII-006 · Media Library Server-Side Querying & Deleted Media Recovery Metadata (Phase 02 / `OC-BE-006`)
+
+- **Classification**: Missing backend capability (resolved in `OC-BE-006` on branch `codex/oc-be-006-media-integration-fixes`, commit `efae1ead4185ad02b094355b30946265b976e64c`)
+- **Affected frontend feature**: Phase 02 Media Library & Media Management (`/app/media`, `MediaPickerDialogComponent`, `RecentlyDeletedPanelComponent`)
+- **Endpoints**: `GET /api/v1/media`, `GET /api/v1/deleted`
+- **Resolution**:
+  - Extended `GET /api/v1/media` backward-compatibly with optional `limit`, `kind` (`photo`, `video`, `audio`, `voice`, `attachment`), `voice`, `scope`, `search`, `from`, `until`, and `sort` (`newest`, `oldest`, `captured-desc`, `captured-asc`, `size-desc`, `size-asc`, `duration-desc`) query parameters and projected existing `Asset.Created` onto `AssetInfo` (zero database migrations, single SQL query, tenant isolation preserved).
+  - Extended `GET /api/v1/deleted` backward-compatibly with optional `kind` filter and projected `ProposedBy`, `Requester`, and LEFT JOIN deleted-media metadata (`Mime`, `MediaKind`, `Size`, `Voice`) onto `DeletedItem` (zero N+1 queries, zero migrations) so Recently Deleted distinguishes proposer vs approving partner and displays human-readable media context without exposing deleted bytes.
+- **Preserved Phase 02 / Phase 03 boundaries**:
+  - `POST /api/v1/media/grouping/preview` is integrated in Media Library for photo cluster preview; `POST /api/v1/media/grouping/accept` creates a full `Memory` (requiring title, date, categories, and primary photo) and is preserved as a typed `MediaDomain.prepareAcceptGrouping` boundary for the upcoming Memories module.
+  - Standalone external media-link storage does not exist in the backend (`Memory.Links` belongs to Memories); `validateExternalMediaUrl` enforces HTTPS-only, no-userinfo, visible-player, and no-audio-extraction rules without inventing standalone link persistence.

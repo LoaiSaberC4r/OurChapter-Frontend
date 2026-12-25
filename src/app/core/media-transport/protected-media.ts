@@ -2,10 +2,11 @@ import { HttpHeaders, type HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Lifecycle } from '@core/auth/lifecycle';
 import { ApiClient } from '@core/http/api-client';
-import { map, type Observable } from 'rxjs';
+import { firstValueFrom, map, Observable, Subject, takeUntil } from 'rxjs';
 import { TYPES } from './upload-rules';
 
 export type Mode = 'preview' | 'original' | 'playback';
+export type PreviewSize = 'small' | 'preview';
 export interface ByteRange {
   start: number;
   end: number;
@@ -64,8 +65,17 @@ export class ProtectedMedia {
   private readonly lifecycle = inject(Lifecycle);
   private readonly api = inject(ApiClient);
 
-  read(id: string, mode: Mode, range?: ByteRange): Observable<MediaPart> {
+  epoch(): number {
+    return this.lifecycle.epoch();
+  }
+
+  onAccessLoss(release: () => void): () => void {
+    return this.lifecycle.register(release);
+  }
+
+  read(id: string, mode: Mode, range?: ByteRange, size?: PreviewSize): Observable<MediaPart> {
     if (!['preview', 'original', 'playback'].includes(mode)) throw new Error('Invalid media mode');
+    if (size && mode !== 'preview') throw new Error('Preview size requires preview mode');
     if (
       range &&
       (!Number.isSafeInteger(range.start) ||
@@ -79,10 +89,12 @@ export class ProtectedMedia {
     const headers = range
       ? new HttpHeaders({ Range: 'bytes=' + range.start + '-' + range.end })
       : undefined;
+    const query =
+      mode === 'preview' && size ? { size } : ({ [mode]: true } as Record<string, boolean>);
     return this.api
       .response('GET /api/v1/media/{id}', {
         path: { id },
-        query: { [mode]: true },
+        query,
         headers,
         maxBytes: range ? range.end - range.start + 1 : 8_000_000,
       })
@@ -92,6 +104,80 @@ export class ProtectedMedia {
           return validatePart(response, mode, range);
         }),
       );
+  }
+
+  // Reads larger playback derivatives or original downloads via bounded sequential range chunks.
+  readBounded(
+    id: string,
+    mode: Extract<Mode, 'original' | 'playback'>,
+    options?: {
+      chunkBytes?: number;
+      maxTotalBytes?: number;
+      onProgress?: (loaded: number, total: number) => void;
+    },
+  ): Observable<MediaPart> {
+    const chunkBytes = Math.min(4_194_304, Math.max(65_536, options?.chunkBytes ?? 2_097_152));
+    const maxTotalBytes = options?.maxTotalBytes ?? 150_000_000;
+    return new Observable<MediaPart>((subscriber) => {
+      const epoch = this.lifecycle.epoch();
+      const cancel$ = new Subject<void>();
+      let stopped = false;
+      const stop = () => {
+        if (stopped) return;
+        stopped = true;
+        cancel$.next();
+        cancel$.complete();
+      };
+      const unregister = this.lifecycle.register(stop);
+      void (async () => {
+        try {
+          const chunks: Blob[] = [];
+          let offset = 0;
+          let total: number | undefined;
+          let mime = '';
+          while (!stopped) {
+            if (epoch !== this.lifecycle.epoch()) throw new Error('Expired media authorization');
+            const part = await firstValueFrom(
+              this.read(id, mode, { start: offset, end: offset + chunkBytes - 1 }).pipe(
+                takeUntil(cancel$),
+              ),
+            );
+            if (stopped) return;
+            if (part.total > maxTotalBytes) throw new RangeError('Media exceeds download budget');
+            if (total !== undefined && (part.total !== total || part.mime !== mime)) {
+              throw new Error('Inconsistent media stream');
+            }
+            total = part.total;
+            mime = part.mime;
+            chunks.push(part.blob);
+            offset = part.end + 1;
+            options?.onProgress?.(offset, total);
+            if (offset >= total) break;
+          }
+          if (stopped) return;
+          const combined = new Blob(chunks, { type: mime });
+          if (total === undefined || combined.size !== total) {
+            throw new Error('Incomplete media response');
+          }
+          subscriber.next({
+            blob: combined,
+            mime,
+            start: 0,
+            end: combined.size - 1,
+            total: combined.size,
+          });
+          subscriber.complete();
+        } catch (error) {
+          if (!stopped) subscriber.error(error);
+        } finally {
+          unregister();
+        }
+      })();
+      return () => {
+        stop();
+        unregister();
+      };
+    });
   }
 
   objectUrl(blob: Blob | MediaSource): PrivateUrl {

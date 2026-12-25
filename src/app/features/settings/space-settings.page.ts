@@ -30,9 +30,11 @@ import {
   MediaDomain,
   PHOTO_ACCEPT,
   PhotoUploadController,
+  type MediaAssetRef,
   type PrivateMediaHandle,
 } from '@domains/media/index';
 import { PartnerInvitationPanel } from '@features/invitations/index';
+import { MediaPickerDialogComponent } from '@features/media/index';
 import { Field, type Option } from '@shared/forms/fields';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
@@ -56,6 +58,7 @@ import { SettingsNav } from './settings-nav';
     StateView,
     Modal,
     PhotoUploader,
+    MediaPickerDialogComponent,
     PartnerInvitationPanel,
     SettingsNav,
   ],
@@ -174,6 +177,32 @@ import { SettingsNav } from './settings-nav';
             <div class="oc-stack photo-section">
               <h3>{{ 'settings.spacePhotoTitle' | t }}</h3>
               <small class="oc-metadata">{{ 'settings.spacePhotoHelp' | t }}</small>
+              <div class="oc-row">
+                <button
+                  ocButton
+                  variant="secondary"
+                  data-testid="space-photo-library-btn"
+                  [blocked]="uploader.inProgress() || saving()"
+                  (click)="openPhotoLibraryPicker()"
+                >
+                  {{ 'settings.spacePhotoChooseLibrary' | t }}
+                </button>
+                @if (pickedPhotoId()) {
+                  <button
+                    ocButton
+                    variant="ghost"
+                    data-testid="space-photo-clear-picked"
+                    (click)="clearPickedPhoto()"
+                  >
+                    {{ 'settings.spacePhotoClearSelection' | t }}
+                  </button>
+                }
+              </div>
+              @if (pickedPhotoId()) {
+                <oc-notice tone="info" data-testid="space-photo-picked-notice">
+                  {{ 'settings.spacePhotoSelectedFromLibrary' | t }}
+                </oc-notice>
+              }
               <oc-photo-uploader
                 [preview]="activePreviewUrl()"
                 [previewAlt]="'workspace.couplePhotoAlt' | t"
@@ -359,6 +388,13 @@ import { SettingsNav } from './settings-nav';
         <oc-partner-invitation-panel [active]="current.active" (membershipChanged)="loadSpace()" />
       }
 
+      <oc-media-picker-dialog
+        #photoPicker
+        mode="single"
+        [allowedTypes]="['photo']"
+        (confirmed)="onLibraryPhotoPicked($event)"
+      />
+
       <oc-modal
         #unsavedModal
         [heading]="'settings.unsavedConfirmTitle' | t"
@@ -452,6 +488,7 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly unsavedModal = viewChild.required<Modal>('unsavedModal');
+  protected readonly photoPicker = viewChild.required<MediaPickerDialogComponent>('photoPicker');
   protected readonly accept = PHOTO_ACCEPT;
   protected readonly uploader = new PhotoUploadController(this.media);
 
@@ -466,14 +503,18 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
     readonly server: SpaceDetailsModel;
     readonly diffs: readonly SpaceFieldDifference[];
   } | null>(null);
+  protected readonly pickedPhotoId = signal<string | null>(null);
 
   private readonly savedPhotoUrl = signal('');
+  private readonly pickedPhotoUrl = signal('');
   private savedPhotoHandle?: PrivateMediaHandle;
   private savedPhotoSub?: Subscription;
+  private pickedPhotoHandle?: PrivateMediaHandle;
+  private pickedPhotoSub?: Subscription;
   private leaveResolver?: (allow: boolean) => void;
 
   protected readonly activePreviewUrl = computed(
-    () => this.uploader.previewUrl() || this.savedPhotoUrl(),
+    () => this.pickedPhotoUrl() || this.uploader.previewUrl() || this.savedPhotoUrl(),
   );
 
   protected readonly form = new FormGroup({
@@ -541,6 +582,7 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
     this.serverSpace.set(space);
     this.conflictState.set(null);
     this.uploader.reset();
+    this.clearPickedPhoto();
     this.form.reset({
       name: space.name ?? '',
       story: space.story ?? '',
@@ -571,6 +613,9 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
   protected hasUnsavedChanges(): boolean {
     const baseline = this.serverSpace();
     if (!baseline) return false;
+    if (this.pickedPhotoId() && this.pickedPhotoId() !== baseline.photoId) {
+      return true;
+    }
     if (this.uploader.readyAssetId() && this.uploader.readyAssetId() !== baseline.photoId) {
       return true;
     }
@@ -602,8 +647,37 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
 
   protected onFilePicked(files: readonly File[]) {
     this.statusMessage.set('');
+    this.clearPickedPhoto();
     // PUT /api/v1/space requires a ready shared photo in the current space.
     this.uploader.pick(files, 'shared');
+  }
+
+  protected openPhotoLibraryPicker() {
+    const currentId = this.pickedPhotoId() ?? this.serverSpace()?.photoId;
+    this.photoPicker().open(currentId ? [currentId] : []);
+  }
+
+  protected onLibraryPhotoPicked(selected: readonly MediaAssetRef[]) {
+    const ref = selected[0];
+    if (!ref) return;
+    this.statusMessage.set('');
+    this.uploader.reset();
+    this.releasePickedPhoto();
+    this.pickedPhotoId.set(ref.id);
+    this.pickedPhotoSub = this.media.loadPreview(ref.id).subscribe({
+      next: (handle) => {
+        this.pickedPhotoHandle = handle;
+        this.pickedPhotoUrl.set(handle.url);
+      },
+      error: () => {
+        this.pickedPhotoUrl.set('');
+      },
+    });
+  }
+
+  protected clearPickedPhoto() {
+    this.releasePickedPhoto();
+    this.pickedPhotoId.set(null);
   }
 
   protected numberOf(value: number | string): number {
@@ -744,7 +818,7 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
   private buildPayload(current: SpaceDetailsModel, version: number): PersonalizePayload {
     return {
       name: this.form.controls.name.value.trim(),
-      photo: this.uploader.readyAssetId() ?? current.photoId,
+      photo: this.pickedPhotoId() ?? this.uploader.readyAssetId() ?? current.photoId,
       since: this.form.controls.since.value.trim() || null,
       engagement: this.form.controls.engagement.value.trim() || null,
       wedding: this.form.controls.wedding.value.trim() || null,
@@ -813,6 +887,14 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
     this.statusMessage.set('');
   }
 
+  private releasePickedPhoto() {
+    this.pickedPhotoSub?.unsubscribe();
+    this.pickedPhotoSub = undefined;
+    this.pickedPhotoHandle?.release();
+    this.pickedPhotoHandle = undefined;
+    this.pickedPhotoUrl.set('');
+  }
+
   private releaseSavedPhoto() {
     this.savedPhotoSub?.unsubscribe();
     this.savedPhotoSub = undefined;
@@ -823,6 +905,7 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
 
   ngOnDestroy() {
     this.uploader.dispose();
+    this.releasePickedPhoto();
     this.releaseSavedPhoto();
   }
 }

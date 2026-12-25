@@ -267,7 +267,7 @@ test.describe('Phase 01 Real Backend E2E Acceptance', () => {
       await pageB.getByTestId('invite-accept').click();
       await expect(pageB.getByRole('alert').first()).toBeVisible();
 
-      // E2E-07: Send new invitation -> B rejects -> cannot reuse rejected token
+      // E2E-07: Send new invitation -> B rejects -> refresh founder state -> cannot reuse rejected token
       await pageA.getByTestId('invite-email').fill(emailB);
       await pageA.getByTestId('invite-send').click();
       await expect(pageA.locator('oc-partner-invitation-panel')).toContainText(/Invitation sent/i);
@@ -276,6 +276,10 @@ test.describe('Phase 01 Real Backend E2E Acceptance', () => {
       await pageB.getByTestId('invite-reject').click();
       await pageB.locator('dialog[open] button.danger').click();
       await expect(pageB.locator('oc-invite-landing-page')).toContainText(/declined/i);
+
+      // Revalidate founder's invitation state after partner rejection before sending another invitation
+      await pageA.getByTestId('dashboard-refresh').click();
+      await expect(pageA.getByTestId('invite-email')).toBeVisible({ timeout: 15_000 });
 
       // E2E-07: Send -> expire -> expired token fails -> resend invalidates old -> B accepts fresh token
       await pageA.getByTestId('invite-email').fill(emailB);
@@ -457,12 +461,13 @@ test.describe('Phase 01 Real Backend E2E Acceptance', () => {
       await page.getByTestId('finish-recovery-codes').click();
       await expect(page).toHaveURL(/\/auth\/login$/);
 
-      // Login without 2FA fails neutrally
-      await uiLogin(page, email, initialPassword);
+      // Wrong password still fails neutrally without disclosing 2FA status
+      await uiLogin(page, email, 'WrongSecPassword!2026');
+      await expect(page).toHaveURL(/\/auth\/login$/);
       await expect(page.getByRole('alert').first()).toBeVisible();
 
-      // Continue to /auth/2fa and authenticate with valid TOTP
-      await page.getByTestId('login-to-2fa').click();
+      // Valid primary credentials on a 2FA-enabled account navigate automatically to /auth/2fa
+      await uiLogin(page, email, initialPassword);
       await expect(page).toHaveURL(/\/auth\/2fa$/);
       await page.getByTestId('twofa-code').fill(computeTotp(rawSecret));
       await page.getByTestId('twofa-submit').click();

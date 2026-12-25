@@ -111,6 +111,7 @@ export function audit() {
         'onboarding',
         'workspace',
         'settings',
+        'media',
       ],
     ],
     ['src/dev/assets/i18n', ['ui-catalog', 'proof', 'transport']],

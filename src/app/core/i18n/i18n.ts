@@ -22,6 +22,7 @@ export const namespaces = [
   'onboarding',
   'workspace',
   'settings',
+  'media',
 ] as const;
 type Namespace = (typeof namespaces)[number] | 'ui-catalog' | 'proof' | 'transport';
 export type MessageKey = `${Namespace}.${string}`;
