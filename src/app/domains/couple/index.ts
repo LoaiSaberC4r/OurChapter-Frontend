@@ -5,6 +5,7 @@ export {
   hasPublishedDefaultCategories,
   publishedSpaceThemes,
   type CatalogItemModel,
+  type PendingInvitationModel,
   type PersonalizePayload,
   type ReceiptModel,
   type SpaceDetailsModel,

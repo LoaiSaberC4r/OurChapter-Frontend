@@ -1,6 +1,6 @@
 import { HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, type Observable } from 'rxjs';
 import { ApiClient, type ApiInput } from '@core/http/api-client';
 import { HANDLE_DENIAL } from '@core/http/api-context';
 import type { components } from '@generated/api';
@@ -9,6 +9,7 @@ export type PersonalizePayload = ApiInput<'POST /api/v1/space'>['body'];
 export type SpaceDetailsModel = components['schemas']['SpaceDetails'];
 export type CatalogItemModel = components['schemas']['CatalogView'];
 export type ReceiptModel = components['schemas']['Receipt'];
+export type PendingInvitationModel = components['schemas']['PendingInvitation'];
 
 export type SpaceDiffField =
   | 'name'
@@ -89,6 +90,10 @@ export class CoupleDomain {
 
   updateSpace(body: PersonalizePayload) {
     return firstValueFrom(this.api.request('PUT /api/v1/space', { body }));
+  }
+
+  pendingInvitation(): Observable<PendingInvitationModel> {
+    return this.api.request('GET /api/v1/invitations');
   }
 
   sendInvitation(email: string) {

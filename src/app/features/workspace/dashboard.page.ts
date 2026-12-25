@@ -16,6 +16,7 @@ import { SessionCoordinator } from '@core/auth/session';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { MediaDomain, type PrivateMediaHandle } from '@domains/media/index';
 import {
+  bookCoverMediaId,
   WorkspaceDomain,
   type BookSummaryModel,
   type JourneyStatsModel,
@@ -237,24 +238,26 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
         } @else if (books().length) {
           <div class="oc-cluster">
             @for (book of books(); track book.id) {
-              <article class="oc-panel oc-stack book-card">
-                <div class="oc-row oc-between">
-                  <bdi class="oc-title">{{ book.title }}</bdi>
+              <oc-card
+                kind="book"
+                [title]="book.title"
+                [meta]="bookMeta(book)"
+                [alt]="bookCoverAlt(book)"
+                [preview]="previewFor(bookCoverId(book))"
+                [lockedLabel]="'workspace.recentBooksLocked' | t"
+                [disabled]="true"
+              >
+                <div class="book-meta-row">
                   <span class="badge" [class.active]="book.final">
                     {{
                       (book.final ? 'workspace.bookStatusFinal' : 'workspace.bookStatusDraft') | t
                     }}
                   </span>
-                </div>
-                <small class="oc-metadata">
-                  {{ 'workspace.bookVersion' | t: { version: numberOf(book.version) } }}
-                </small>
-                @if (bookTimestamp(book); as stamp) {
                   <small class="oc-metadata">
-                    {{ 'workspace.bookUpdated' | t: { date: stamp } }}
+                    {{ 'workspace.bookVersion' | t: { version: numberOf(book.version) } }}
                   </small>
-                }
-              </article>
+                </div>
+              </oc-card>
             }
           </div>
         } @else {
@@ -322,8 +325,12 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
       gap: var(--s3);
     }
-    .book-card {
+    .book-meta-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
       gap: var(--s2);
+      padding-block-start: var(--s1);
     }
     .phase-note {
       background: var(--surface-alt);
@@ -361,7 +368,9 @@ export class DashboardPage implements OnInit, OnDestroy {
 
   private readonly photoUrls = signal<Readonly<Record<string, string>>>({});
   private readonly mediaHandles = new Map<string, PrivateMediaHandle>();
+  private readonly pendingMediaIds = new Set<string>();
   private readonly subs = new Set<Subscription>();
+  private onThisDayLoading = false;
   private couplePhotoHandle?: PrivateMediaHandle;
   private couplePhotoSub?: Subscription;
   private loadedCouplePhotoId = '';
@@ -445,14 +454,19 @@ export class DashboardPage implements OnInit, OnDestroy {
     });
     this.track(sub);
 
+    this.onThisDayLoading = true;
     const todaySub = this.workspace.journeyDiscover('today', 0).subscribe({
       next: (items) => {
         const bounded = items.slice(0, 4);
         this.onThisDay.set(bounded);
-        this.ensurePreviews(bounded);
+        this.onThisDayLoading = false;
+        this.ensurePreviewIds(bounded.map((item) => item.primary));
+        this.pruneUnusedMedia();
       },
       error: () => {
         this.onThisDay.set([]);
+        this.onThisDayLoading = false;
+        this.pruneUnusedMedia();
       },
     });
     this.track(todaySub);
@@ -466,12 +480,14 @@ export class DashboardPage implements OnInit, OnDestroy {
         const items = page.items.slice(0, 6);
         this.memories.set(items);
         this.memoriesLoading.set(false);
-        this.ensurePreviews(items);
+        this.ensurePreviewIds(items.map((item) => item.primary));
+        this.pruneUnusedMedia();
       },
       error: () => {
         this.memories.set([]);
         this.memoriesError.set(true);
         this.memoriesLoading.set(false);
+        this.pruneUnusedMedia();
       },
     });
     this.track(sub);
@@ -482,13 +498,17 @@ export class DashboardPage implements OnInit, OnDestroy {
     this.booksError.set(false);
     const sub = this.workspace.recentBooks().subscribe({
       next: (items) => {
-        this.books.set(items.slice(0, 4));
+        const bounded = items.slice(0, 4);
+        this.books.set(bounded);
         this.booksLoading.set(false);
+        this.ensurePreviewIds(bounded.map((book) => bookCoverMediaId(book)));
+        this.pruneUnusedMedia();
       },
       error: () => {
         this.books.set([]);
         this.booksError.set(true);
         this.booksLoading.set(false);
+        this.pruneUnusedMedia();
       },
     });
     this.track(sub);
@@ -513,8 +533,21 @@ export class DashboardPage implements OnInit, OnDestroy {
     return this.i18n.t('workspace.recentMemoriesPhotoAlt', { title: item.title });
   }
 
-  protected previewFor(assetId: string): string {
-    return this.photoUrls()[assetId] ?? '';
+  protected previewFor(assetId: string | null | undefined): string {
+    return assetId ? (this.photoUrls()[assetId] ?? '') : '';
+  }
+
+  protected bookCoverId(book: BookSummaryModel): string | null {
+    return bookCoverMediaId(book);
+  }
+
+  protected bookCoverAlt(book: BookSummaryModel): string {
+    return this.i18n.t('workspace.recentBooksCoverAlt', { title: book.title });
+  }
+
+  protected bookMeta(book: BookSummaryModel): string {
+    const stamp = this.bookTimestamp(book);
+    return stamp ? this.i18n.t('workspace.bookUpdated', { date: stamp }) : '';
   }
 
   protected bookTimestamp(book: BookSummaryModel): string {
@@ -544,20 +577,55 @@ export class DashboardPage implements OnInit, OnDestroy {
     return '';
   }
 
-  private ensurePreviews(cards: readonly MemoryCardModel[]) {
-    for (const card of cards) {
-      if (!card.primary || this.mediaHandles.has(card.primary)) continue;
-      const assetId = card.primary;
+  private ensurePreviewIds(assetIds: readonly (string | null | undefined)[]) {
+    for (const assetId of assetIds) {
+      if (!assetId || this.mediaHandles.has(assetId) || this.pendingMediaIds.has(assetId)) {
+        continue;
+      }
+      this.pendingMediaIds.add(assetId);
       const sub = this.media.loadPreview(assetId).subscribe({
         next: (handle) => {
+          this.pendingMediaIds.delete(assetId);
+          this.mediaHandles.get(assetId)?.release();
           this.mediaHandles.set(assetId, handle);
           this.photoUrls.update((current) => ({ ...current, [assetId]: handle.url }));
         },
         error: () => {
+          this.pendingMediaIds.delete(assetId);
           /* Card displays neutral fallback icon when media is unavailable. */
         },
       });
       this.track(sub);
+    }
+  }
+
+  private pruneUnusedMedia() {
+    if (this.onThisDayLoading || this.memoriesLoading() || this.booksLoading()) return;
+    const activeIds = new Set<string>();
+    for (const item of this.onThisDay()) {
+      if (item.primary) activeIds.add(item.primary);
+    }
+    for (const item of this.memories()) {
+      if (item.primary) activeIds.add(item.primary);
+    }
+    for (const book of this.books()) {
+      const coverId = bookCoverMediaId(book);
+      if (coverId) activeIds.add(coverId);
+    }
+    let changed = false;
+    for (const [assetId, handle] of this.mediaHandles.entries()) {
+      if (!activeIds.has(assetId)) {
+        handle.release();
+        this.mediaHandles.delete(assetId);
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.photoUrls.set(
+        Object.fromEntries(
+          Array.from(this.mediaHandles.entries(), ([id, handle]) => [id, handle.url]),
+        ),
+      );
     }
   }
 
@@ -579,6 +647,7 @@ export class DashboardPage implements OnInit, OnDestroy {
     this.releaseCouplePhoto();
     for (const sub of this.subs) sub.unsubscribe();
     this.subs.clear();
+    this.pendingMediaIds.clear();
     for (const handle of this.mediaHandles.values()) handle.release();
     this.mediaHandles.clear();
     this.photoUrls.set({});

@@ -50,6 +50,7 @@ export interface PendingLoginHandoff {
   readonly remember: boolean;
   readonly device: string;
   readonly returnUrl: string;
+  readonly challenged?: boolean;
 }
 
 export type AccountProfile = components['schemas']['Profile'];

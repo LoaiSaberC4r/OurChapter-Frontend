@@ -3,7 +3,7 @@ const groups = {
   account: ['M01', '/app/settings/security', 1],
   locale: ['M22', '/', 1],
   space: ['M02 M03', '/onboarding /app/settings/space', 1],
-  invitations: ['M02', '/onboarding /invite/:token', 1, 'UX-G01'],
+  invitations: ['M02', '/onboarding /invite/:token', 1],
   catalog: ['M03 M04 M09', '/onboarding /app/books/:id/studio', 1],
   memories: ['M05', '/app/memories', 2],
   media: ['M06', '/app/media', 2],

@@ -8,6 +8,12 @@ export type MemoryCardModel = components['schemas']['MemoryCard'];
 export type MemoryPageModel = components['schemas']['PageOfMemoryCard'];
 export type BookSummaryModel = components['schemas']['BookInfo'];
 
+export function bookCoverMediaId(book: BookSummaryModel): string | null {
+  return typeof book.coverMediaId === 'string' && book.coverMediaId.trim()
+    ? book.coverMediaId
+    : null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class WorkspaceDomain {
   private readonly api = inject(ApiClient);
