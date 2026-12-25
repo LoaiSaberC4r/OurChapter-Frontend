@@ -32,6 +32,9 @@ p {
 details {
   max-inline-size: 27rem;
 }
+.cta-row {
+  margin-block-end: var(--s4);
+}
 summary {
   width: fit-content;
   display: flex;
@@ -84,6 +87,9 @@ img {
   }
   p {
     margin-block: var(--s4) var(--s2);
+  }
+  .cta-row {
+    justify-content: center;
   }
   img {
     max-inline-size: 30rem;

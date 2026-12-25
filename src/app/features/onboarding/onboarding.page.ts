@@ -1,0 +1,796 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { SessionCoordinator } from '@core/auth/session';
+import { applyFieldErrors, fallbackErrorKey, mapApiError } from '@core/http/api-error';
+import { I18n, TranslatePipe } from '@core/i18n/i18n';
+import {
+  catalogLabel,
+  CoupleDomain,
+  hasPublishedDefaultCategories,
+  publishedSpaceThemes,
+  type CatalogItemModel,
+  type PersonalizePayload,
+} from '@domains/couple/index';
+import { MediaDomain, PHOTO_ACCEPT, PhotoUploadController } from '@domains/media/index';
+import { PartnerInvitationPanel } from '@features/invitations/index';
+import { Field, type Option } from '@shared/forms/fields';
+import { Button } from '@shared/ui/buttons';
+import { NoticeView, StateView } from '@shared/ui/feedback';
+import { PhotoUploader } from '@shared/ui/photo-uploader';
+import { Stepper, type StepItem } from '@shared/ui/stepper';
+import {
+  civilDateValidator,
+  hexColorValidator,
+  trimmedTextValidator,
+} from '@shared/utils/validators';
+
+@Component({
+  selector: 'oc-onboarding-page',
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    TranslatePipe,
+    Field,
+    Button,
+    NoticeView,
+    StateView,
+    PhotoUploader,
+    Stepper,
+    PartnerInvitationPanel,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section class="onboarding-shell oc-stack" aria-labelledby="onboarding-heading">
+      <div class="oc-row oc-between header-bar">
+        <div class="oc-stack heading-group">
+          <h1 id="onboarding-heading">{{ 'onboarding.title' | t }}</h1>
+          <p class="lead">{{ 'onboarding.subtitle' | t }}</p>
+        </div>
+        <div class="oc-row">
+          <a routerLink="/app/settings/profile" class="oc-btn ghost">{{
+            'onboarding.manageProfile' | t
+          }}</a>
+          <a routerLink="/app/settings/security" class="oc-btn ghost">{{
+            'onboarding.manageSecurity' | t
+          }}</a>
+          <button type="button" class="oc-btn secondary" (click)="signOut()">
+            {{ 'onboarding.signOut' | t }}
+          </button>
+        </div>
+      </div>
+
+      @if (created()) {
+        <div class="oc-panel oc-stack" data-testid="onboarding-success">
+          <oc-notice tone="success">{{ 'onboarding.createdTitle' | t }}</oc-notice>
+          <p>{{ 'onboarding.createdBody' | t }}</p>
+          <div class="oc-row">
+            <a routerLink="/app/home" class="oc-btn" data-testid="onboarding-enter-workspace">
+              {{ 'onboarding.enterWorkspace' | t }}
+            </a>
+          </div>
+        </div>
+        <oc-partner-invitation-panel [active]="false" />
+      } @else {
+        <oc-stepper
+          [steps]="steps()"
+          [current]="step()"
+          [ariaLabel]="'onboarding.stepperLabel' | t"
+        />
+
+        @if (catalogLoading()) {
+          <oc-state state="loading" [label]="'common.loading' | t" />
+        }
+
+        @if (catalogLoadError()) {
+          <oc-notice tone="warning">
+            <div class="oc-row oc-between">
+              <span>{{ 'onboarding.catalogLoadFailed' | t }}</span>
+              <button type="button" class="oc-btn secondary" (click)="loadCatalog()">
+                {{ 'common.retry' | t }}
+              </button>
+            </div>
+          </oc-notice>
+        }
+
+        @if (!catalogLoading() && !catalogLoadError() && !hasDefaultCategories()) {
+          <oc-notice tone="warning">{{ 'onboarding.catalogUnavailable' | t }}</oc-notice>
+        }
+
+        @if (submitError()) {
+          <oc-notice tone="danger">{{ submitError() }}</oc-notice>
+        }
+
+        <div class="oc-panel oc-stack">
+          @switch (step()) {
+            @case (0) {
+              <div class="oc-stack">
+                <h2>{{ 'onboarding.welcomeTitle' | t }}</h2>
+                <p class="lead">{{ 'onboarding.welcomeBody' | t }}</p>
+
+                <oc-field
+                  id="onboarding-name"
+                  type="text"
+                  testId="onboarding-name"
+                  [label]="'onboarding.nameLabel' | t"
+                  [hint]="'onboarding.nameHint' | t"
+                  [help]="'onboarding.nameHelp' | t"
+                  [control]="form.controls.name"
+                  [required]="true"
+                  [maxLength]="120"
+                  [error]="nameError()"
+                />
+
+                <oc-field
+                  id="onboarding-story"
+                  type="textarea"
+                  testId="onboarding-story"
+                  [rows]="5"
+                  [label]="'onboarding.storyLabel' | t"
+                  [hint]="'onboarding.storyHint' | t"
+                  [help]="'onboarding.storyHelp' | t"
+                  [control]="form.controls.story"
+                  [maxLength]="20000"
+                  [error]="storyError()"
+                />
+
+                <small class="oc-metadata">{{ 'onboarding.haveInviteHint' | t }}</small>
+              </div>
+            }
+
+            @case (1) {
+              <div class="oc-stack">
+                <h2>{{ 'onboarding.photoTitle' | t }}</h2>
+                <p class="lead">{{ 'onboarding.photoBody' | t }}</p>
+
+                <oc-photo-uploader
+                  [preview]="uploader.previewUrl()"
+                  [previewAlt]="'onboarding.photoAlt' | t"
+                  [emptyLabel]="'onboarding.photoEmpty' | t"
+                  [pickerLabel]="'onboarding.photoPicker' | t"
+                  [accept]="accept"
+                  [hint]="'onboarding.photoHint' | t"
+                  [fileName]="uploader.fileName()"
+                  [status]="uploader.status()"
+                  [statusLabel]="uploadStatusLabel()"
+                  [percent]="uploader.percent()"
+                  [errorText]="uploadErrorText()"
+                  [canCancel]="uploader.canCancel()"
+                  [canRetry]="uploader.canRetry()"
+                  [pauseLabel]="'onboarding.photoPause' | t"
+                  [resumeLabel]="'onboarding.photoResume' | t"
+                  [cancelLabel]="'onboarding.photoCancel' | t"
+                  [retryLabel]="'onboarding.photoRetry' | t"
+                  [checkLabel]="'onboarding.photoCheck' | t"
+                  (filePicked)="onFilePicked($event)"
+                  (pauseUpload)="uploader.pause()"
+                  (resumeUpload)="uploader.resume()"
+                  (cancelUpload)="uploader.cancel()"
+                  (retryUpload)="uploader.retry()"
+                  (checkStatus)="uploader.check()"
+                />
+              </div>
+            }
+
+            @case (2) {
+              <div class="oc-stack">
+                <h2>{{ 'onboarding.detailsTitle' | t }}</h2>
+                <p class="lead">{{ 'onboarding.detailsBody' | t }}</p>
+
+                <div class="dates-grid">
+                  <div class="date-item oc-stack">
+                    <oc-field
+                      id="onboarding-since"
+                      type="date"
+                      testId="onboarding-since"
+                      [label]="'onboarding.sinceLabel' | t"
+                      [control]="form.controls.since"
+                      [error]="dateError(form.controls.since)"
+                    />
+                    @if (form.controls.since.value) {
+                      <button
+                        type="button"
+                        class="oc-btn ghost clear-btn"
+                        (click)="form.controls.since.setValue('')"
+                      >
+                        {{ 'onboarding.clearDate' | t }}
+                      </button>
+                    }
+                  </div>
+
+                  <div class="date-item oc-stack">
+                    <oc-field
+                      id="onboarding-engagement"
+                      type="date"
+                      testId="onboarding-engagement"
+                      [label]="'onboarding.engagementLabel' | t"
+                      [control]="form.controls.engagement"
+                      [error]="dateError(form.controls.engagement)"
+                    />
+                    @if (form.controls.engagement.value) {
+                      <button
+                        type="button"
+                        class="oc-btn ghost clear-btn"
+                        (click)="form.controls.engagement.setValue('')"
+                      >
+                        {{ 'onboarding.clearDate' | t }}
+                      </button>
+                    }
+                  </div>
+
+                  <div class="date-item oc-stack">
+                    <oc-field
+                      id="onboarding-wedding"
+                      type="date"
+                      testId="onboarding-wedding"
+                      [label]="'onboarding.weddingLabel' | t"
+                      [control]="form.controls.wedding"
+                      [error]="dateError(form.controls.wedding)"
+                    />
+                    @if (form.controls.wedding.value) {
+                      <button
+                        type="button"
+                        class="oc-btn ghost clear-btn"
+                        (click)="form.controls.wedding.setValue('')"
+                      >
+                        {{ 'onboarding.clearDate' | t }}
+                      </button>
+                    }
+                  </div>
+
+                  <div class="date-item oc-stack">
+                    <oc-field
+                      id="onboarding-special"
+                      type="date"
+                      testId="onboarding-special"
+                      [label]="'onboarding.specialDateLabel' | t"
+                      [control]="form.controls.specialDate"
+                      [error]="dateError(form.controls.specialDate)"
+                    />
+                    @if (form.controls.specialDate.value) {
+                      <button
+                        type="button"
+                        class="oc-btn ghost clear-btn"
+                        (click)="form.controls.specialDate.setValue('')"
+                      >
+                        {{ 'onboarding.clearDate' | t }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                @if (themeOptions().length > 1) {
+                  <oc-field
+                    id="onboarding-theme"
+                    type="select"
+                    testId="onboarding-theme"
+                    [label]="'onboarding.themeLabel' | t"
+                    [control]="form.controls.theme"
+                    [options]="themeOptions()"
+                  />
+                } @else {
+                  <small class="oc-metadata">{{ 'onboarding.themeCatalogEmpty' | t }}</small>
+                }
+
+                <div class="oc-row color-row">
+                  <oc-field
+                    id="onboarding-color"
+                    type="text"
+                    dir="ltr"
+                    testId="onboarding-color"
+                    [label]="'onboarding.colorLabel' | t"
+                    [help]="'onboarding.colorHelp' | t"
+                    [control]="form.controls.color"
+                    [maxLength]="7"
+                    [error]="colorError()"
+                  />
+                  <input
+                    type="color"
+                    class="swatch"
+                    [attr.aria-label]="'onboarding.colorLabel' | t"
+                    [value]="swatchColor()"
+                    (input)="onColorPick($event)"
+                  />
+                  @if (form.controls.color.value) {
+                    <button
+                      type="button"
+                      class="oc-btn ghost"
+                      (click)="form.controls.color.setValue('')"
+                    >
+                      {{ 'onboarding.clearColor' | t }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+
+            @case (3) {
+              <div class="oc-stack">
+                <h2>{{ 'onboarding.reviewTitle' | t }}</h2>
+                <p class="lead">{{ 'onboarding.reviewBody' | t }}</p>
+
+                <dl class="review-list oc-stack">
+                  <div class="review-row">
+                    <dt>{{ 'onboarding.reviewName' | t }}</dt>
+                    <dd>
+                      <bdi>{{ form.controls.name.value.trim() }}</bdi>
+                    </dd>
+                  </div>
+                  <div class="review-row">
+                    <dt>{{ 'onboarding.reviewPhoto' | t }}</dt>
+                    <dd>{{ 'onboarding.reviewPhotoReady' | t }}</dd>
+                  </div>
+                  <div class="review-row">
+                    <dt>{{ 'onboarding.reviewDates' | t }}</dt>
+                    <dd>
+                      @if (recordedDates().length) {
+                        <ul class="date-summary">
+                          @for (entry of recordedDates(); track entry.label) {
+                            <li>
+                              {{ entry.label }}: <bdi>{{ entry.formatted }}</bdi>
+                            </li>
+                          }
+                        </ul>
+                      } @else {
+                        {{ 'onboarding.reviewNoDates' | t }}
+                      }
+                    </dd>
+                  </div>
+                  <div class="review-row">
+                    <dt>{{ 'onboarding.reviewStory' | t }}</dt>
+                    <dd>
+                      @if (form.controls.story.value.trim()) {
+                        <bdi>{{ form.controls.story.value.trim() }}</bdi>
+                      } @else {
+                        {{ 'onboarding.reviewNoStory' | t }}
+                      }
+                    </dd>
+                  </div>
+                  <div class="review-row">
+                    <dt>{{ 'onboarding.reviewTheme' | t }}</dt>
+                    <dd>{{ selectedThemeLabel() }}</dd>
+                  </div>
+                  @if (form.controls.color.value.trim()) {
+                    <div class="review-row">
+                      <dt>{{ 'onboarding.reviewColor' | t }}</dt>
+                      <dd>
+                        <span
+                          class="color-dot"
+                          [style.background]="form.controls.color.value.trim()"
+                        ></span>
+                        <code dir="ltr">{{ form.controls.color.value.trim() }}</code>
+                      </dd>
+                    </div>
+                  }
+                </dl>
+              </div>
+            }
+          }
+
+          <div class="oc-row oc-between step-actions">
+            @if (step() > 0) {
+              <button
+                ocButton
+                variant="secondary"
+                data-testid="onboarding-back"
+                [blocked]="submitting()"
+                (click)="previousStep()"
+              >
+                {{ 'onboarding.back' | t }}
+              </button>
+            } @else {
+              <span></span>
+            }
+
+            @if (step() < 3) {
+              <button
+                ocButton
+                data-testid="onboarding-next"
+                [blocked]="step() === 1 && !uploader.readyAssetId()"
+                (click)="nextStep()"
+              >
+                {{ 'onboarding.next' | t }}
+              </button>
+            } @else {
+              <button
+                ocButton
+                data-testid="onboarding-create"
+                [loading]="submitting()"
+                [blocked]="!uploader.readyAssetId()"
+                (click)="createSpace()"
+              >
+                {{ (submitting() ? 'onboarding.creating' : 'onboarding.createSubmit') | t }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </section>
+  `,
+  styles: `
+    .onboarding-shell {
+      max-inline-size: 48rem;
+      margin-inline: auto;
+    }
+    .heading-group {
+      gap: var(--s2);
+    }
+    .lead {
+      color: var(--muted);
+    }
+    .dates-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+      gap: var(--s4);
+    }
+    .date-item {
+      gap: var(--s1);
+    }
+    .clear-btn {
+      justify-self: start;
+      min-block-size: 2.25rem;
+      padding-inline: var(--s2);
+    }
+    .color-row {
+      align-items: end;
+    }
+    .swatch {
+      inline-size: var(--target);
+      block-size: var(--target);
+      border: 1px solid var(--control-outline);
+      border-radius: var(--r8);
+      padding: 0.2rem;
+      background: var(--surface);
+      cursor: pointer;
+    }
+    .review-list {
+      gap: var(--s3);
+    }
+    .review-row {
+      display: grid;
+      gap: var(--s1);
+      padding-block-end: var(--s3);
+      border-block-end: 1px solid var(--border);
+    }
+    .review-row dt {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .date-summary {
+      list-style: none;
+      padding: 0;
+      display: grid;
+      gap: var(--s1);
+    }
+    .color-dot {
+      display: inline-block;
+      inline-size: 0.9rem;
+      block-size: 0.9rem;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      vertical-align: middle;
+      margin-inline-end: var(--s2);
+    }
+    .step-actions {
+      padding-block-start: var(--s4);
+      border-block-start: 1px solid var(--border);
+    }
+  `,
+})
+export class OnboardingPage implements OnInit, OnDestroy {
+  private readonly couple = inject(CoupleDomain);
+  private readonly media = inject(MediaDomain);
+  private readonly session = inject(SessionCoordinator);
+  private readonly i18n = inject(I18n);
+  private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  protected readonly accept = PHOTO_ACCEPT;
+  protected readonly uploader = new PhotoUploadController(this.media);
+  protected readonly step = signal(0);
+  protected readonly created = signal(false);
+  protected readonly submitting = signal(false);
+  protected readonly submitError = signal('');
+
+  protected readonly catalogLoading = signal(true);
+  protected readonly catalogLoadError = signal(false);
+  private readonly catalogItems = signal<readonly CatalogItemModel[]>([]);
+
+  protected readonly hasDefaultCategories = computed(() =>
+    hasPublishedDefaultCategories(this.catalogItems()),
+  );
+
+  protected readonly steps = computed<readonly StepItem[]>(() => [
+    { id: 'identity', label: this.i18n.t('onboarding.stepIdentity') },
+    { id: 'photo', label: this.i18n.t('onboarding.stepPhoto') },
+    { id: 'details', label: this.i18n.t('onboarding.stepDetails') },
+    { id: 'review', label: this.i18n.t('onboarding.stepReview') },
+  ]);
+
+  protected readonly form = new FormGroup({
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [trimmedTextValidator(120, true)],
+    }),
+    story: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.maxLength(20000)],
+    }),
+    since: new FormControl('', { nonNullable: true, validators: [civilDateValidator()] }),
+    engagement: new FormControl('', { nonNullable: true, validators: [civilDateValidator()] }),
+    wedding: new FormControl('', { nonNullable: true, validators: [civilDateValidator()] }),
+    specialDate: new FormControl('', { nonNullable: true, validators: [civilDateValidator()] }),
+    theme: new FormControl('', { nonNullable: true }),
+    color: new FormControl('', { nonNullable: true, validators: [hexColorValidator()] }),
+  });
+
+  protected readonly themeOptions = computed<readonly Option[]>(() => {
+    const locale = this.i18n.locale();
+    const published = publishedSpaceThemes(this.catalogItems()).map((item) => ({
+      value: item.english,
+      label: catalogLabel(item, locale),
+    }));
+    return [{ value: '', label: this.i18n.t('onboarding.themeDefault') }, ...published];
+  });
+
+  async ngOnInit() {
+    await this.loadCatalog();
+  }
+
+  protected async loadCatalog() {
+    this.catalogLoading.set(true);
+    this.catalogLoadError.set(false);
+    try {
+      const items = await this.couple.getCatalog();
+      this.catalogItems.set(items);
+    } catch {
+      this.catalogLoadError.set(true);
+    } finally {
+      this.catalogLoading.set(false);
+    }
+  }
+
+  protected onFilePicked(files: readonly File[]) {
+    this.submitError.set('');
+    this.uploader.pick(files, 'staged');
+  }
+
+  protected uploadStatusLabel(): string {
+    switch (this.uploader.status()) {
+      case 'selected':
+        return this.i18n.t('onboarding.photoStatusSelected');
+      case 'validating':
+        return this.i18n.t('onboarding.photoStatusValidating');
+      case 'initializing':
+        return this.i18n.t('onboarding.photoStatusInitializing');
+      case 'uploading':
+        return this.i18n.t('onboarding.photoStatusUploading', {
+          percent: this.uploader.percent() ?? 0,
+        });
+      case 'paused':
+        return this.i18n.t('onboarding.photoStatusPaused');
+      case 'processing':
+        return this.i18n.t('onboarding.photoStatusProcessing');
+      case 'ready':
+        return this.i18n.t('onboarding.photoStatusReady');
+      case 'duplicate':
+        return this.i18n.t('onboarding.photoStatusDuplicate');
+      case 'failed':
+        return this.i18n.t('onboarding.photoStatusFailed');
+      case 'cancelled':
+        return this.i18n.t('onboarding.photoStatusCancelled');
+      case 'denied':
+        return this.i18n.t('onboarding.photoStatusDenied');
+      default:
+        return '';
+    }
+  }
+
+  protected uploadErrorText(): string {
+    const code = this.uploader.errorCode();
+    if (!code) return '';
+    switch (code) {
+      case 'media.unsupported':
+        return this.i18n.t('onboarding.photoUnsupported');
+      case 'media.limit':
+        return this.i18n.t('onboarding.photoTooLarge');
+      case 'media.quarantined':
+        return this.i18n.t('onboarding.photoQuarantined');
+      case 'media.corrupt':
+      case 'media.signature':
+        return this.i18n.t('onboarding.photoCorrupt');
+      case 'media.pixels':
+        return this.i18n.t('onboarding.photoPixels');
+      default:
+        return this.i18n.t('onboarding.photoStatusFailed');
+    }
+  }
+
+  protected nameError(): string {
+    const control = this.form.controls.name;
+    if (!control.touched && !control.dirty) return '';
+    if (control.hasError('required')) return this.i18n.t('onboarding.validationNameRequired');
+    if (control.hasError('maxLength')) return this.i18n.t('onboarding.validationNameMax');
+    return '';
+  }
+
+  protected storyError(): string {
+    const control = this.form.controls.story;
+    if (!control.touched && !control.dirty) return '';
+    if (control.hasError('maxlength')) return this.i18n.t('onboarding.validationStoryMax');
+    return '';
+  }
+
+  protected dateError(control: FormControl<string>): string {
+    if (!control.touched && !control.dirty) return '';
+    return control.hasError('civilDate') ? this.i18n.t('onboarding.validationDateInvalid') : '';
+  }
+
+  protected colorError(): string {
+    const control = this.form.controls.color;
+    if (!control.touched && !control.dirty) return '';
+    return control.hasError('hexColor') ? this.i18n.t('onboarding.validationColorInvalid') : '';
+  }
+
+  protected swatchColor(): string {
+    const value = this.form.controls.color.value.trim();
+    return /^#[0-9a-fA-F]{6}$/.test(value) ? value : '#725448';
+  }
+
+  protected onColorPick(event: Event) {
+    const target = event.target;
+    if (target instanceof HTMLInputElement) {
+      this.form.controls.color.setValue(target.value.toUpperCase());
+      this.form.controls.color.markAsDirty();
+    }
+  }
+
+  protected recordedDates() {
+    const pairs: readonly [string, string][] = [
+      [this.i18n.t('onboarding.sinceLabel'), this.form.controls.since.value.trim()],
+      [this.i18n.t('onboarding.engagementLabel'), this.form.controls.engagement.value.trim()],
+      [this.i18n.t('onboarding.weddingLabel'), this.form.controls.wedding.value.trim()],
+      [this.i18n.t('onboarding.specialDateLabel'), this.form.controls.specialDate.value.trim()],
+    ];
+    return pairs
+      .filter(([, value]) => !!value)
+      .map(([label, value]) => ({
+        label,
+        formatted: this.formatSafeCivil(value),
+      }));
+  }
+
+  protected selectedThemeLabel(): string {
+    const current = this.form.controls.theme.value;
+    return (
+      this.themeOptions().find((opt) => opt.value === current)?.label ??
+      this.i18n.t('onboarding.themeDefault')
+    );
+  }
+
+  private formatSafeCivil(value: string): string {
+    try {
+      return this.i18n.civil(value);
+    } catch {
+      return value;
+    }
+  }
+
+  protected previousStep() {
+    this.submitError.set('');
+    this.step.update((s) => Math.max(0, s - 1));
+  }
+
+  protected nextStep() {
+    this.submitError.set('');
+    const current = this.step();
+    if (current === 0) {
+      this.form.controls.name.markAsTouched();
+      this.form.controls.story.markAsTouched();
+      if (this.form.controls.name.invalid || this.form.controls.story.invalid) {
+        this.focusInvalid();
+        return;
+      }
+    } else if (current === 1) {
+      if (!this.uploader.readyAssetId()) {
+        this.submitError.set(this.i18n.t('onboarding.photoRequired'));
+        return;
+      }
+    } else if (current === 2) {
+      for (const key of ['since', 'engagement', 'wedding', 'specialDate', 'color'] as const) {
+        this.form.controls[key].markAsTouched();
+      }
+      if (
+        this.form.controls.since.invalid ||
+        this.form.controls.engagement.invalid ||
+        this.form.controls.wedding.invalid ||
+        this.form.controls.specialDate.invalid ||
+        this.form.controls.color.invalid
+      ) {
+        this.focusInvalid();
+        return;
+      }
+    }
+    this.step.set(Math.min(3, current + 1));
+  }
+
+  protected async createSpace() {
+    if (this.submitting()) return;
+    this.submitError.set('');
+    const photo = this.uploader.readyAssetId();
+    if (!photo) {
+      this.submitError.set(this.i18n.t('onboarding.photoRequired'));
+      return;
+    }
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.focusInvalid();
+      return;
+    }
+    this.submitting.set(true);
+    const payload: PersonalizePayload = {
+      name: this.form.controls.name.value.trim(),
+      photo,
+      since: this.form.controls.since.value.trim() || null,
+      engagement: this.form.controls.engagement.value.trim() || null,
+      wedding: this.form.controls.wedding.value.trim() || null,
+      specialDate: this.form.controls.specialDate.value.trim() || null,
+      story: this.form.controls.story.value.trim() || null,
+      theme: this.form.controls.theme.value.trim() || null,
+      color: this.form.controls.color.value.trim() || null,
+      version: 0,
+    };
+    try {
+      await this.couple.createSpace(payload);
+      const refreshed = await this.session.revalidate();
+      if (!refreshed) {
+        await this.router.navigate(['/unavailable']);
+        return;
+      }
+      this.created.set(true);
+    } catch (error) {
+      const mapped = mapApiError(error);
+      if (mapped.code === 'space.exists') {
+        const refreshed = await this.session.revalidate();
+        const kind = this.session.membership().kind;
+        if (refreshed && (kind === 'pending' || kind === 'active')) {
+          await this.router.navigate(['/app/home']);
+          return;
+        }
+      }
+      const summary = applyFieldErrors(this.form, mapped);
+      this.submitError.set(
+        mapped.code === 'catalog.unavailable'
+          ? this.i18n.t('onboarding.catalogUnavailable')
+          : (summary[0] ?? mapped.title ?? this.i18n.t(fallbackErrorKey(mapped))),
+      );
+    } finally {
+      this.submitting.set(false);
+    }
+  }
+
+  protected async signOut() {
+    this.uploader.dispose();
+    await this.session.logout();
+    this.session.setBanner('signed-out');
+    await this.router.navigate(['/auth/login']);
+  }
+
+  private focusInvalid() {
+    this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }
+
+  ngOnDestroy() {
+    this.uploader.dispose();
+  }
+}

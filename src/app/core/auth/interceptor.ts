@@ -3,10 +3,18 @@ import { HttpErrorResponse, type HttpInterceptorFn } from '@angular/common/http'
 import { catchError, from, mergeMap, throwError, map } from 'rxjs';
 import { ApiUrl } from '@core/http/api-url';
 import { API_BASE } from '@core/config/config';
-import { ANONYMOUS, NO_RETRY, STREAM } from '@core/http/api-context';
+import { ANONYMOUS, HANDLE_DENIAL, NO_RETRY, STREAM } from '@core/http/api-context';
 import { I18n } from '@core/i18n/i18n';
 import { Lifecycle } from './lifecycle';
 import { SessionCoordinator } from './session';
+
+function problemCode(error: HttpErrorResponse): string | undefined {
+  const body: unknown = error.error;
+  if (body && typeof body === 'object' && 'code' in body && typeof body.code === 'string') {
+    return body.code;
+  }
+  return undefined;
+}
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const urls = inject(ApiUrl);
@@ -21,6 +29,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     request.context.get(ANONYMOUS) ||
     /^\/auth\/(?:register|login|refresh|(?:verify|reset)\/(?:request|confirm))\/?$/i.test(suffix);
   const logout = request.url === urls.build('auth/logout');
+  const handleDenial = request.context.get(HANDLE_DENIAL);
   const language = inject(I18n).locale();
   function send(replay: boolean): ReturnType<typeof next> {
     const token = anonymous ? null : session.accessToken();
@@ -40,19 +49,26 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       }),
       catchError((error: unknown) => {
         if (error instanceof HttpErrorResponse && lifecycle.epoch() === epoch) {
-          if (error.status === 403 || error.status === 404) session.deny();
+          if ((error.status === 403 || error.status === 404) && !handleDenial) session.deny();
           if (error.status === 401) {
             if (replay) {
               session.expire();
               return throwError(() => error);
             }
-            // A credential challenge may itself be denied (e.g. wrong TOTP).
+            // A credential challenge may itself be denied (e.g. wrong current password or TOTP).
             // Replaying a write, even with fresh credentials, is a caller decision.
             if (
               request.method !== 'GET' ||
               request.context.get(NO_RETRY) ||
               request.context.get(STREAM)
             ) {
+              if (handleDenial && problemCode(error) === 'auth.denied') {
+                return throwError(() => error);
+              }
+              if (handleDenial && problemCode(error) === 'http.401') {
+                session.expire();
+                return throwError(() => error);
+              }
               // A denied non-replayable operation must also release existing private views.
               session.deny();
               return throwError(() => error);

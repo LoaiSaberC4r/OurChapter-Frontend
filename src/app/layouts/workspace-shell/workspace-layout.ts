@@ -1,0 +1,218 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  OnDestroy,
+  signal,
+} from '@angular/core';
+import { Router, RouterOutlet } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { SessionCoordinator } from '@core/auth/session';
+import { I18n, TranslatePipe } from '@core/i18n/i18n';
+import { MediaDomain, type PrivateMediaHandle } from '@domains/media/index';
+import type { Option } from '@shared/forms/fields';
+import { StateView } from '@shared/ui/feedback';
+import {
+  accountProjection,
+  memberProjection,
+  type NavigationItem,
+  type ShellAccess,
+} from '../access';
+import { WorkspaceShell } from './workspace-shell';
+
+const MEMBER_ITEMS: readonly NavigationItem[] = [
+  { path: '/app/home', label: 'navigation.home', scope: 'member', primary: true },
+  { path: '/app/settings/space', label: 'navigation.space', scope: 'member', primary: true },
+  { path: '/app/settings/profile', label: 'navigation.profile', scope: 'account', primary: true },
+  { path: '/app/settings/security', label: 'navigation.security', scope: 'account', primary: true },
+];
+
+const UNPAIRED_ITEMS: readonly NavigationItem[] = [
+  { path: '/onboarding', label: 'navigation.onboarding', scope: 'account', primary: true },
+  { path: '/app/settings/profile', label: 'navigation.profile', scope: 'account', primary: true },
+  { path: '/app/settings/security', label: 'navigation.security', scope: 'account', primary: true },
+];
+
+@Component({
+  selector: 'oc-workspace-layout',
+  imports: [RouterOutlet, TranslatePipe, WorkspaceShell, StateView],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (bootstrap() === 'recoverable-failure') {
+      <main id="main" tabindex="-1" class="oc-container recovery">
+        <oc-state
+          state="offline"
+          [label]="'workspace.recoverableError' | t"
+          [actionLabel]="'common.retry' | t"
+          (action)="retryBootstrap()"
+        />
+      </main>
+    } @else {
+      <oc-workspace-shell
+        [access]="access()"
+        [items]="navItems()"
+        [avatarPreview]="photoUrl()"
+        [avatarAlt]="'workspace.couplePhotoAlt' | t"
+        [statusBadge]="statusBadge()"
+        [accountLabel]="accountLabel()"
+        [accountActions]="accountActions()"
+        [signOutLabel]="'workspace.signOut' | t"
+        (accountAction)="onAccountAction($event)"
+        (signOut)="onSignOut()"
+      >
+        <ng-template>
+          <router-outlet />
+        </ng-template>
+      </oc-workspace-shell>
+    }
+  `,
+  styles: `
+    .recovery {
+      padding-block: var(--s12);
+      max-inline-size: 36rem;
+    }
+  `,
+})
+export class WorkspaceLayout implements OnDestroy {
+  private readonly session = inject(SessionCoordinator);
+  private readonly media = inject(MediaDomain);
+  private readonly i18n = inject(I18n);
+  private readonly router = inject(Router);
+
+  protected readonly bootstrap = this.session.bootstrapState;
+  protected readonly photoUrl = signal('');
+  private photoHandle?: PrivateMediaHandle;
+  private photoSub?: Subscription;
+  private loadedPhotoId = '';
+
+  protected readonly access = computed<ShellAccess>(() => {
+    if (!this.session.accessToken()) return { kind: 'hidden' };
+    const membership = this.session.membership();
+    const space = this.session.space();
+    const account = this.session.account();
+    if (space && (membership.kind === 'active' || membership.kind === 'pending')) {
+      return memberProjection(membership, space);
+    }
+    if (account && membership.kind === 'unpaired') {
+      return accountProjection(membership, account);
+    }
+    // Keep the validated shell mounted during in-place revalidation (snapshots are cleared immediately on denial/logout/error).
+    if (membership.kind === 'unknown' && account) {
+      if (space && account.spaceId === space.id) {
+        return memberProjection(
+          { kind: space.active ? 'active' : 'pending', user: account.id, space: space.id },
+          space,
+        );
+      }
+      if (account.spaceId === null) {
+        return accountProjection({ kind: 'unpaired', user: account.id }, account);
+      }
+    }
+    return { kind: 'hidden' };
+  });
+
+  protected readonly navItems = computed<readonly NavigationItem[]>(() =>
+    this.access().kind === 'member' ? MEMBER_ITEMS : UNPAIRED_ITEMS,
+  );
+
+  protected readonly statusBadge = computed(() => {
+    const current = this.access();
+    if (current.kind !== 'member') return '';
+    return current.membership === 'active'
+      ? this.i18n.t('workspace.statusActive')
+      : this.i18n.t('workspace.statusPending');
+  });
+
+  protected readonly accountLabel = computed(() => {
+    const acc = this.session.account();
+    if (!acc) return '';
+    const display = acc.displayName?.trim();
+    return display || acc.email;
+  });
+
+  protected readonly accountActions = computed<readonly Option[]>(() => {
+    const items: Option[] = [
+      { value: 'profile', label: this.i18n.t('workspace.accountSettings') },
+      { value: 'security', label: this.i18n.t('workspace.securitySettings') },
+    ];
+    if (this.access().kind === 'member') {
+      items.push({ value: 'space', label: this.i18n.t('workspace.spaceSettings') });
+    }
+    items.push({ value: 'signout', label: this.i18n.t('workspace.signOut') });
+    return items;
+  });
+
+  constructor() {
+    effect(() => {
+      const current = this.access();
+      const space = this.session.space();
+      const targetId = current.kind === 'member' && space ? space.photoId : '';
+      if (!targetId) {
+        this.releasePhoto();
+        return;
+      }
+      if (targetId === this.loadedPhotoId) return;
+      this.releasePhoto();
+      this.loadedPhotoId = targetId;
+      this.photoSub = this.media.loadPreview(targetId).subscribe({
+        next: (handle) => {
+          this.photoHandle = handle;
+          this.photoUrl.set(handle.url);
+        },
+        error: () => {
+          this.photoUrl.set('');
+        },
+      });
+    });
+
+    // If session expires while inside the workspace (for example cross-tab logout), navigate to login.
+    effect(() => {
+      if (this.session.state() === 'reauth-required') {
+        void this.router.navigate(['/auth/login'], { queryParams: { reason: 'expired' } });
+      }
+    });
+  }
+
+  protected async retryBootstrap() {
+    await this.session.revalidate();
+  }
+
+  protected onAccountAction(action: string) {
+    switch (action) {
+      case 'profile':
+        void this.router.navigate(['/app/settings/profile']);
+        break;
+      case 'security':
+        void this.router.navigate(['/app/settings/security']);
+        break;
+      case 'space':
+        void this.router.navigate(['/app/settings/space']);
+        break;
+      case 'signout':
+        void this.onSignOut();
+        break;
+    }
+  }
+
+  protected async onSignOut() {
+    this.releasePhoto();
+    await this.session.logout();
+    this.session.setBanner('signed-out');
+    await this.router.navigate(['/auth/login']);
+  }
+
+  private releasePhoto() {
+    this.photoSub?.unsubscribe();
+    this.photoSub = undefined;
+    this.photoHandle?.release();
+    this.photoHandle = undefined;
+    this.loadedPhotoId = '';
+    this.photoUrl.set('');
+  }
+
+  ngOnDestroy() {
+    this.releasePhoto();
+  }
+}

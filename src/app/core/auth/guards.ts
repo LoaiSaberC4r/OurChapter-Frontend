@@ -1,10 +1,11 @@
 import { inject } from '@angular/core';
-import { Router, type CanActivateFn } from '@angular/router';
+import { Router, type CanActivateFn, type CanDeactivateFn } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '@core/http/api-client';
 import type { MessageKey } from '@core/i18n/i18n';
 import { SessionCoordinator, type Membership } from './session';
 import { Lifecycle } from './lifecycle';
+
 const grantReads = {
   'platform.read': 'GET /api/v1/admin/statistics',
   'catalog.manage': 'GET /api/v1/admin/catalog',
@@ -19,15 +20,22 @@ const grantReads = {
   'support.manage': 'GET /api/v1/admin/support',
   'backup.manage': 'GET /api/v1/admin/backups',
 } as const;
-type Access =
-  | { kind: 'public' | 'auth' | 'unpaired' | 'member' }
+
+export type Access =
+  | { kind: 'public' | 'guest' | 'auth' | 'unpaired' | 'member' }
   | { kind: 'admin'; grant: keyof typeof grantReads };
+
 export type RouteInfo = {
   access: Access;
   label: MessageKey;
   breadcrumb: MessageKey;
   title: MessageKey;
 };
+
+export interface HasUnsavedChanges {
+  canDeactivate(): boolean | Promise<boolean>;
+}
+
 export function safeReturn(value: string | null): string {
   if (!value || value.length > 512 || !/^\/(?!\/)[a-zA-Z0-9/_-]*(?:[?#].*)?$/.test(value))
     return '/';
@@ -36,9 +44,11 @@ export function safeReturn(value: string | null): string {
     return '/';
   return path;
 }
+
 export function allowed(kind: Access['kind'], context: Membership) {
   switch (kind) {
     case 'public':
+    case 'guest':
       return true;
     case 'member':
       return context.kind === 'pending' || context.kind === 'active';
@@ -50,7 +60,22 @@ export function allowed(kind: Access['kind'], context: Membership) {
       return false;
   }
 }
-export const authorize: CanActivateFn = async (route) => {
+
+export function defaultAuthenticatedRoute(context: Membership): string {
+  if (context.kind === 'pending' || context.kind === 'active') return '/app/home';
+  if (context.kind === 'unpaired') return '/onboarding';
+  return '/unavailable';
+}
+
+function loginRedirect(router: Router, session: SessionCoordinator, url: string) {
+  const safe = safeReturn(url);
+  const queryParams: Record<string, string> = {};
+  if (safe !== '/') queryParams['returnUrl'] = safe;
+  if (session.state() === 'reauth-required') queryParams['reason'] = 'expired';
+  return router.createUrlTree(['/auth/login'], { queryParams });
+}
+
+export const authorize: CanActivateFn = async (route, state) => {
   const router = inject(Router);
   const session = inject(SessionCoordinator);
   const api = inject(ApiClient);
@@ -59,8 +84,36 @@ export const authorize: CanActivateFn = async (route) => {
   const unavailable = router.parseUrl('/unavailable');
   if (!access) return unavailable;
   if (access.kind === 'public') return true;
-  if (!(await session.revalidate())) return unavailable;
-  if (access.kind !== 'admin') return allowed(access.kind, session.membership()) || unavailable;
+  if (access.kind === 'guest') {
+    if (!session.accessToken()) return true;
+    if (session.membership().kind === 'unknown') await session.revalidate();
+    const member = session.membership();
+    if ('user' in member) return router.parseUrl(defaultAuthenticatedRoute(member));
+    return true;
+  }
+  if (!session.accessToken()) {
+    if (access.kind === 'admin') return unavailable;
+    return loginRedirect(router, session, state?.url ?? '/');
+  }
+  if (!(await session.revalidate())) {
+    if (access.kind === 'admin') return unavailable;
+    if (!session.accessToken()) return loginRedirect(router, session, state?.url ?? '/');
+    return unavailable;
+  }
+  const membership = session.membership();
+  if (access.kind === 'member') {
+    if (membership.kind === 'pending' || membership.kind === 'active') return true;
+    if (membership.kind === 'unpaired') return router.parseUrl('/onboarding');
+    return unavailable;
+  }
+  if (access.kind === 'unpaired') {
+    if (membership.kind === 'unpaired') return true;
+    if (membership.kind === 'pending' || membership.kind === 'active')
+      return router.parseUrl('/app/home');
+    return unavailable;
+  }
+  if (access.kind === 'auth') return allowed('auth', membership) || unavailable;
+  if (access.kind !== 'admin') return unavailable;
   // Permissions are read from the server on every check. The JWT contains no grants.
   const epoch = life.epoch();
   try {
@@ -72,3 +125,6 @@ export const authorize: CanActivateFn = async (route) => {
     return unavailable;
   }
 };
+
+export const unsavedChangesGuard: CanDeactivateFn<HasUnsavedChanges> = (component) =>
+  component?.canDeactivate ? component.canDeactivate() : true;

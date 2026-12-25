@@ -1,22 +1,65 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { computed, Injectable, inject, signal } from '@angular/core';
 import { I18n } from '@core/i18n/i18n';
+import type { ApiOutput } from '@core/http/api-client';
+import type { components } from '@generated/api';
 import { AuthApi, type Credentials } from './auth-api';
 import { Lifecycle } from './lifecycle';
 import { available, Cooperation, type Lease } from './cooperation';
 
-type AuthState =
+export type AuthState =
   | 'initializing'
   | 'anonymous'
   | 'authenticating'
   | 'authenticated'
   | 'refreshing'
   | 'reauth-required';
+
 export type Membership =
   | { kind: 'unknown' | 'unavailable' | 'restricted' | 'offline' | 'unverified' }
   | { kind: 'unpaired'; user: string }
   | { kind: 'pending' | 'active'; user: string; space: string };
+
+export type BootstrapState =
+  | 'initializing'
+  | 'anonymous'
+  | 'membership-unresolved'
+  | 'unpaired'
+  | 'pending-founder'
+  | 'active-member'
+  | 'access-unavailable'
+  | 'session-expired'
+  | 'recoverable-failure';
+
+export type SessionBanner =
+  | 'verified'
+  | 'password-reset'
+  | 'password-changed'
+  | 'email-changed'
+  | 'totp-enabled'
+  | 'totp-disabled'
+  | 'codes-regenerated'
+  | 'factor-recovered'
+  | 'sessions-revoked'
+  | 'session-expired'
+  | 'signed-out'
+  | 'invitation-accepted';
+
+export interface PendingLoginHandoff {
+  readonly email: string;
+  readonly password: string;
+  readonly remember: boolean;
+  readonly device: string;
+  readonly returnUrl: string;
+}
+
+export type AccountProfile = components['schemas']['Profile'];
+export type AccountSecurity = components['schemas']['SecuritySummary'];
+export type SpaceDetails = components['schemas']['SpaceDetails'];
+export type LocaleSnapshot = ApiOutput<'GET /api/v1/locale'>;
+
 const id = (v: unknown): v is string =>
   typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v);
+
 function pair(value: unknown) {
   if (
     !value ||
@@ -41,20 +84,78 @@ function pair(value: unknown) {
     refreshToken: value.refreshToken,
   };
 }
+
 function status(error: unknown) {
   return error && typeof error === 'object' && 'status' in error ? error.status : undefined;
 }
+
 @Injectable({ providedIn: 'root' })
 export class SessionCoordinator {
   private readonly api = inject(AuthApi);
   private readonly lifecycle = inject(Lifecycle);
   private readonly i18n = inject(I18n);
+
   private readonly phase = signal<AuthState>('initializing');
   readonly state = this.phase.asReadonly();
+
   private readonly context = signal<Membership>({ kind: 'unknown' });
   readonly membership = this.context.asReadonly();
+
   private readonly serial = signal(0);
   readonly generation = this.serial.asReadonly();
+
+  private readonly accountSnapshot = signal<AccountProfile | null>(null);
+  readonly account = this.accountSnapshot.asReadonly();
+
+  private readonly securitySnapshot = signal<AccountSecurity | null>(null);
+  readonly security = this.securitySnapshot.asReadonly();
+
+  private readonly spaceSnapshot = signal<SpaceDetails | null>(null);
+  readonly space = this.spaceSnapshot.asReadonly();
+
+  private readonly localeSnapshot = signal<LocaleSnapshot | null>(null);
+  readonly localeInfo = this.localeSnapshot.asReadonly();
+
+  private readonly activeSessionId = signal<string | null>(null);
+  readonly sessionId = this.activeSessionId.asReadonly();
+
+  private readonly bannerState = signal<SessionBanner | null>(null);
+  readonly banner = this.bannerState.asReadonly();
+
+  // Strictly ephemeral in-memory handoffs; never persisted to browser storage.
+  private readonly loginHandoffState = signal<PendingLoginHandoff | null>(null);
+  readonly loginHandoff = this.loginHandoffState.asReadonly();
+
+  private readonly pendingInviteState = signal<string | null>(null);
+  readonly pendingInvite = this.pendingInviteState.asReadonly();
+
+  private readonly pendingEmailState = signal('');
+  readonly pendingEmail = this.pendingEmailState.asReadonly();
+
+  readonly bootstrapState = computed<BootstrapState>(() => {
+    const auth = this.phase();
+    if (auth === 'initializing' || auth === 'authenticating') return 'initializing';
+    if (auth === 'anonymous') return 'anonymous';
+    if (auth === 'reauth-required') return 'session-expired';
+    const member = this.context();
+    switch (member.kind) {
+      case 'unknown':
+        return 'membership-unresolved';
+      case 'unpaired':
+        return 'unpaired';
+      case 'pending':
+        return 'pending-founder';
+      case 'active':
+        return 'active-member';
+      case 'offline':
+        return 'recoverable-failure';
+      case 'restricted':
+      case 'unverified':
+      case 'unavailable':
+        return 'access-unavailable';
+    }
+  });
+
   private identity = 0;
   private revision = 0;
   private lease?: Lease;
@@ -62,21 +163,69 @@ export class SessionCoordinator {
   private bus?: Cooperation;
   private flight?: Promise<boolean>;
   private checks?: Promise<boolean>;
+
   constructor() {
     this.phase.set('anonymous');
   }
+
   accessToken() {
     return this.lease?.accessToken ?? null;
   }
+
   cooperationId() {
     return this.bus?.epoch ?? null;
   }
+
+  setBanner(value: SessionBanner | null) {
+    this.bannerState.set(value);
+  }
+
+  consumeBanner(): SessionBanner | null {
+    const current = this.bannerState();
+    this.bannerState.set(null);
+    return current;
+  }
+
+  setLoginHandoff(value: PendingLoginHandoff) {
+    this.loginHandoffState.set({ ...value });
+  }
+
+  clearLoginHandoff() {
+    this.loginHandoffState.set(null);
+  }
+
+  setPendingInvite(token: string) {
+    const trimmed = token.trim();
+    this.pendingInviteState.set(trimmed && trimmed.length <= 128 ? trimmed : null);
+  }
+
+  clearPendingInvite() {
+    this.pendingInviteState.set(null);
+  }
+
+  setPendingEmail(email: string) {
+    this.pendingEmailState.set(email.trim());
+  }
+
+  clearPendingEmail() {
+    this.pendingEmailState.set('');
+  }
+
+  private clearSnapshots() {
+    this.accountSnapshot.set(null);
+    this.securitySnapshot.set(null);
+    this.spaceSnapshot.set(null);
+    this.localeSnapshot.set(null);
+  }
+
   private install(lease: Lease, credential?: string) {
     this.lease = lease;
     this.credential = credential;
+    this.activeSessionId.set(lease.sessionId);
     this.serial.update((n) => n + 1);
     this.phase.set('authenticated');
   }
+
   private clear(state: AuthState, notify = true) {
     this.identity++;
     this.revision++;
@@ -86,21 +235,33 @@ export class SessionCoordinator {
     this.credential = undefined;
     this.flight = undefined;
     this.checks = undefined;
+    this.activeSessionId.set(null);
+    this.loginHandoffState.set(null);
+    this.clearSnapshots();
     this.serial.update((n) => n + 1);
     this.phase.set(state);
     this.context.set({ kind: 'unknown' });
     this.i18n.reset();
     this.lifecycle.clear();
   }
+
   expire(notify = true) {
     this.clear('reauth-required', notify);
   }
+
+  clearForReauth(banner: SessionBanner, notify = true) {
+    this.clear('reauth-required', notify);
+    this.bannerState.set(banner);
+  }
+
   deny() {
     this.revision++;
     this.checks = undefined;
+    this.clearSnapshots();
     this.context.set({ kind: 'unavailable' });
     this.lifecycle.clear();
   }
+
   async login(body: Credentials): Promise<boolean> {
     this.clear('authenticating');
     const stamp = this.identity;
@@ -135,6 +296,7 @@ export class SessionCoordinator {
       throw error;
     }
   }
+
   async cooperate(epoch: string): Promise<boolean> {
     if (!available() || !id(epoch)) return false;
     this.clear('authenticating');
@@ -151,6 +313,7 @@ export class SessionCoordinator {
     // The server must validate the bearer, membership and matching session before display.
     return this.revalidate();
   }
+
   refresh(generation: number): Promise<boolean> {
     if (!this.lease) return Promise.resolve(false);
     if (generation !== this.generation()) return Promise.resolve(true);
@@ -186,6 +349,7 @@ export class SessionCoordinator {
     });
     return this.flight;
   }
+
   revalidate(): Promise<boolean> {
     if (!this.lease) return Promise.resolve(false);
     if (this.checks) return this.checks;
@@ -218,6 +382,7 @@ export class SessionCoordinator {
           throw new Error('auth.context');
         this.i18n.account(locale.language, locale.zone);
         let next: Membership;
+        let spaceDetails: SpaceDetails | null = null;
         if (summary.verified !== true) next = { kind: 'unverified' };
         else if (summary.restricted) next = { kind: 'restricted' };
         else if (profile.spaceId === null) next = { kind: 'unpaired', user: profile.id };
@@ -233,6 +398,7 @@ export class SessionCoordinator {
             space.partners.length !== (space.active ? 2 : 1)
           )
             throw new Error('space.context');
+          spaceDetails = space;
           next = {
             kind: space.active ? 'active' : 'pending',
             user: profile.id,
@@ -245,10 +411,19 @@ export class SessionCoordinator {
           !('user' in next)
         )
           this.lifecycle.clear();
+        if ('user' in next) {
+          this.accountSnapshot.set(profile);
+          this.securitySnapshot.set(summary);
+          this.localeSnapshot.set(locale);
+          this.spaceSnapshot.set(spaceDetails);
+        } else {
+          this.clearSnapshots();
+        }
         this.context.set(next);
         return 'user' in next;
       } catch (error) {
         if (stamp === this.revision) {
+          this.clearSnapshots();
           this.context.set({ kind: status(error) === 0 ? 'offline' : 'unavailable' });
           this.lifecycle.clear();
         }
@@ -260,6 +435,7 @@ export class SessionCoordinator {
     });
     return this.checks;
   }
+
   async logout() {
     const result = this.lease
       ? this.api.logout().then(
@@ -267,6 +443,8 @@ export class SessionCoordinator {
           () => false,
         )
       : Promise.resolve(false);
+    this.pendingInviteState.set(null);
+    this.pendingEmailState.set('');
     this.clear('anonymous');
     return result;
   }

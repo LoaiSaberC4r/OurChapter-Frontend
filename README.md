@@ -1,6 +1,6 @@
 # OurChapter frontend
 
-Angular foundation for a private, bilingual space for two. The production entry contains the public editorial cover and neutral unavailable page. Working examples, synthetic data and the live integration harness are development-only. The [verification report](docs/verification/OC-FE-MASTER-001.md) distinguishes the foundation from proofs and future product screens.
+Angular application for a private, bilingual space for two. Phase 01 delivers the production identity, couple onboarding, partner invitation, workspace dashboard, and account/security/space settings journeys (`/auth/*`, `/onboarding`, `/invite/:token`, `/app/home`, `/app/settings/*`) alongside the public cover and neutral unavailable recovery page. Working examples, synthetic data, and the live integration harness remain development-only. See [Phase 01 execution](docs/development/OC-FE-MASTER-002.md), [Phase 01 verification](docs/verification/OC-FE-MASTER-002.md), and the [Phase 0 foundation record](docs/verification/OC-FE-MASTER-001.md).
 
 ## Start locally
 
@@ -29,6 +29,7 @@ npm run verify
 npm run test:production
 npm run test:accessibility
 npm run screenshots
+node scripts/screenshots-phase01.mjs
 npm run screenshots:zoom
 npm audit
 npm audit --prefix scripts/generator
@@ -66,8 +67,10 @@ Serve index, config, dictionaries and all private responses with no-store. Only 
 
 ## Handoff
 
+- [Phase 01 execution report](docs/development/OC-FE-MASTER-002.md), [API integration matrix](docs/api/phase-01-integration-matrix.md), and [verification ledger](docs/verification/OC-FE-MASTER-002.md)
+- [Backend integration issues](docs/api/backend-integration-issues.md) and [integration decisions](docs/api/integration-gaps.md)
 - [Architecture and ADRs](docs/architecture.md)
 - [Modern Editorial catalog](docs/ui-ux/design-system.md) and [interaction states](docs/ui-ux/interaction-states.md)
-- [Screen inventory](docs/ui-ux/screen-inventory.md) and [integration decisions](docs/api/integration-gaps.md)
+- [Screen inventory](docs/ui-ux/screen-inventory.md)
 - [Private media](docs/api/transport.md) and [Studio proof](docs/pocs/studio.md)
 - [Contributor rules](AGENTS.md)

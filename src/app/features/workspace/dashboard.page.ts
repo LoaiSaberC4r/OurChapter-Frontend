@@ -1,0 +1,591 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { LucideBookOpen, LucideCalendar, LucideRefreshCw, LucideSparkles } from '@lucide/angular';
+import { Subscription } from 'rxjs';
+import { Lifecycle } from '@core/auth/lifecycle';
+import { SessionCoordinator } from '@core/auth/session';
+import { I18n, TranslatePipe } from '@core/i18n/i18n';
+import { MediaDomain, type PrivateMediaHandle } from '@domains/media/index';
+import {
+  WorkspaceDomain,
+  type BookSummaryModel,
+  type JourneyStatsModel,
+  type MemoryCardModel,
+} from '@domains/workspace/index';
+import { PartnerInvitationPanel } from '@features/invitations/index';
+import { Button } from '@shared/ui/buttons';
+import { CoupleHeader, PhotoCard, Stat } from '@shared/ui/cards';
+import { NoticeView, StateView } from '@shared/ui/feedback';
+
+@Component({
+  selector: 'oc-dashboard-page',
+  imports: [
+    RouterLink,
+    TranslatePipe,
+    LucideBookOpen,
+    LucideCalendar,
+    LucideRefreshCw,
+    LucideSparkles,
+    Button,
+    CoupleHeader,
+    PhotoCard,
+    Stat,
+    NoticeView,
+    StateView,
+    PartnerInvitationPanel,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="dashboard oc-stack">
+      <div class="oc-row oc-between">
+        <h1>{{ 'workspace.homeTitle' | t }}</h1>
+        <button
+          ocButton
+          variant="secondary"
+          data-testid="dashboard-refresh"
+          [loading]="refreshing()"
+          (click)="refreshAll()"
+        >
+          <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
+          {{ (refreshing() ? 'workspace.refreshing' : 'workspace.refresh') | t }}
+        </button>
+      </div>
+
+      @if (welcomeBanner()) {
+        <oc-notice
+          tone="success"
+          [dismissLabel]="'common.close' | t"
+          (dismiss)="welcomeBanner.set('')"
+        >
+          {{ welcomeBanner() }}
+        </oc-notice>
+      }
+
+      @if (space(); as current) {
+        <section
+          class="oc-panel oc-stack couple-hero"
+          [style.border-inline-start-color]="current.color || null"
+          aria-labelledby="couple-overview-heading"
+          data-testid="couple-overview"
+        >
+          <div class="oc-row oc-between hero-top">
+            <oc-couple-header [heading]="current.name" [preview]="couplePhotoUrl()">
+              <span class="badge" [class.active]="current.active" data-testid="membership-badge">
+                {{ (current.active ? 'workspace.statusActive' : 'workspace.statusPending') | t }}
+              </span>
+              <span class="oc-metadata">
+                {{ 'workspace.partnersCount' | t: { count: current.partners.length } }}
+              </span>
+            </oc-couple-header>
+            <a routerLink="/app/settings/space" class="oc-btn secondary">
+              {{ 'workspace.editSpace' | t }}
+            </a>
+          </div>
+
+          <div class="overview-grid">
+            <div class="oc-stack story-block">
+              <h2 id="couple-overview-heading" class="section-sub">
+                {{ 'workspace.storyHeading' | t }}
+              </h2>
+              @if (current.story) {
+                <p class="story-text">
+                  <bdi>{{ current.story }}</bdi>
+                </p>
+              } @else {
+                <p class="oc-metadata">{{ 'workspace.storyEmpty' | t }}</p>
+              }
+            </div>
+
+            <div class="oc-stack dates-block">
+              <h2 class="section-sub oc-row">
+                <svg lucideCalendar [size]="18" aria-hidden="true"></svg>
+                {{ 'workspace.datesHeading' | t }}
+              </h2>
+              @if (recordedDates().length) {
+                <dl class="dates-list">
+                  @for (item of recordedDates(); track item.label) {
+                    <div class="date-row">
+                      <dt>{{ item.label }}</dt>
+                      <dd>
+                        <bdi>{{ item.formatted }}</bdi>
+                      </dd>
+                    </div>
+                  }
+                </dl>
+              } @else {
+                <p class="oc-metadata">{{ 'workspace.datesEmpty' | t }}</p>
+              }
+            </div>
+          </div>
+        </section>
+
+        @if (!current.active) {
+          <oc-partner-invitation-panel [active]="false" (membershipChanged)="refreshAll()" />
+        }
+      }
+
+      <section class="oc-stack" aria-labelledby="journey-heading" data-testid="journey-section">
+        <h2 id="journey-heading" class="oc-row">
+          <svg lucideSparkles [size]="20" aria-hidden="true"></svg>
+          {{ 'workspace.journeyTitle' | t }}
+        </h2>
+
+        @if (journeyLoading()) {
+          <oc-state state="loading" [label]="'common.loading' | t" />
+        } @else if (journeyError()) {
+          <oc-state
+            state="error"
+            [label]="'workspace.journeyUnavailable' | t"
+            [actionLabel]="'workspace.retrySection' | t"
+            (action)="loadJourney()"
+          />
+        } @else if (stats(); as s) {
+          <div class="stats-grid">
+            @if (s.days !== null && s.days !== undefined) {
+              <oc-stat [label]="'workspace.statDays' | t" [value]="formatNumber(s.days)" />
+            }
+            <oc-stat [label]="'workspace.statMemories' | t" [value]="formatNumber(s.memories)" />
+            <oc-stat [label]="'workspace.statPhotos' | t" [value]="formatNumber(s.photos)" />
+            <oc-stat [label]="'workspace.statBooks' | t" [value]="formatNumber(s.books)" />
+            <oc-stat [label]="'workspace.statLocations' | t" [value]="formatNumber(s.locations)" />
+            <oc-stat
+              [label]="'workspace.statSpecialDates' | t"
+              [value]="formatNumber(s.specialDates)"
+            />
+          </div>
+
+          <div class="oc-panel oc-stack">
+            <h3>{{ 'workspace.onThisDayTitle' | t }}</h3>
+            @if (onThisDay().length) {
+              <div class="oc-cluster">
+                @for (item of onThisDay(); track item.id) {
+                  <oc-card
+                    kind="memory"
+                    [title]="item.title"
+                    [meta]="memoryMeta(item)"
+                    [alt]="memoryAlt(item)"
+                    [preview]="previewFor(item.primary)"
+                    [lockedLabel]="'workspace.recentMemoriesLocked' | t"
+                    [disabled]="true"
+                  />
+                }
+              </div>
+            } @else {
+              <p class="oc-metadata">{{ 'workspace.onThisDayEmpty' | t }}</p>
+            }
+          </div>
+        }
+      </section>
+
+      <section
+        class="oc-stack"
+        aria-labelledby="recent-memories-heading"
+        data-testid="memories-section"
+      >
+        <h2 id="recent-memories-heading">{{ 'workspace.recentMemoriesTitle' | t }}</h2>
+        @if (memoriesLoading()) {
+          <oc-state state="loading" [label]="'common.loading' | t" />
+        } @else if (memoriesError()) {
+          <oc-state
+            state="error"
+            [label]="'workspace.recentMemoriesUnavailable' | t"
+            [actionLabel]="'workspace.retrySection' | t"
+            (action)="loadMemories()"
+          />
+        } @else if (memories().length) {
+          <div class="oc-cluster">
+            @for (item of memories(); track item.id) {
+              <oc-card
+                kind="memory"
+                [title]="item.title"
+                [meta]="memoryMeta(item)"
+                [alt]="memoryAlt(item)"
+                [preview]="previewFor(item.primary)"
+                [lockedLabel]="'workspace.recentMemoriesLocked' | t"
+                [disabled]="true"
+              />
+            }
+          </div>
+        } @else {
+          <oc-state state="empty" [label]="'workspace.recentMemoriesEmpty' | t" />
+        }
+      </section>
+
+      <section class="oc-stack" aria-labelledby="recent-books-heading" data-testid="books-section">
+        <h2 id="recent-books-heading" class="oc-row">
+          <svg lucideBookOpen [size]="20" aria-hidden="true"></svg>
+          {{ 'workspace.recentBooksTitle' | t }}
+        </h2>
+        @if (booksLoading()) {
+          <oc-state state="loading" [label]="'common.loading' | t" />
+        } @else if (booksError()) {
+          <oc-state
+            state="error"
+            [label]="'workspace.recentBooksUnavailable' | t"
+            [actionLabel]="'workspace.retrySection' | t"
+            (action)="loadBooks()"
+          />
+        } @else if (books().length) {
+          <div class="oc-cluster">
+            @for (book of books(); track book.id) {
+              <article class="oc-panel oc-stack book-card">
+                <div class="oc-row oc-between">
+                  <bdi class="oc-title">{{ book.title }}</bdi>
+                  <span class="badge" [class.active]="book.final">
+                    {{
+                      (book.final ? 'workspace.bookStatusFinal' : 'workspace.bookStatusDraft') | t
+                    }}
+                  </span>
+                </div>
+                <small class="oc-metadata">
+                  {{ 'workspace.bookVersion' | t: { version: numberOf(book.version) } }}
+                </small>
+                @if (bookTimestamp(book); as stamp) {
+                  <small class="oc-metadata">
+                    {{ 'workspace.bookUpdated' | t: { date: stamp } }}
+                  </small>
+                }
+              </article>
+            }
+          </div>
+        } @else {
+          <oc-state state="empty" [label]="'workspace.recentBooksEmpty' | t" />
+        }
+      </section>
+
+      <aside class="oc-panel phase-note oc-stack">
+        <h3>{{ 'workspace.phaseInfoTitle' | t }}</h3>
+        <p class="oc-metadata">{{ 'workspace.phaseInfoBody' | t }}</p>
+      </aside>
+    </div>
+  `,
+  styles: `
+    .couple-hero {
+      border-inline-start-width: 0.35rem;
+    }
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+      gap: var(--s6);
+      padding-block-start: var(--s3);
+      border-block-start: 1px solid var(--border);
+    }
+    .section-sub {
+      font-size: 1.125rem;
+    }
+    .story-text {
+      white-space: pre-wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.15rem 0.65rem;
+      border-radius: 2rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--warning);
+      color: var(--warning);
+      margin-inline-end: var(--s2);
+    }
+    .badge.active {
+      border-color: var(--success);
+      color: var(--success);
+    }
+    .dates-list {
+      display: grid;
+      gap: var(--s2);
+    }
+    .date-row {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--s3);
+      flex-wrap: wrap;
+      padding-block-end: var(--s2);
+      border-block-end: 1px solid var(--border);
+    }
+    .date-row dt {
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+      gap: var(--s3);
+    }
+    .book-card {
+      gap: var(--s2);
+    }
+    .phase-note {
+      background: var(--surface-alt);
+      gap: var(--s2);
+    }
+    .phase-note p {
+      color: var(--text);
+    }
+  `,
+})
+export class DashboardPage implements OnInit, OnDestroy {
+  private readonly session = inject(SessionCoordinator);
+  private readonly workspace = inject(WorkspaceDomain);
+  private readonly media = inject(MediaDomain);
+  private readonly lifecycle = inject(Lifecycle);
+  private readonly i18n = inject(I18n);
+
+  protected readonly space = this.session.space;
+  protected readonly welcomeBanner = signal(this.consumeWelcomeBanner());
+  protected readonly refreshing = signal(false);
+
+  protected readonly couplePhotoUrl = signal('');
+  protected readonly journeyLoading = signal(true);
+  protected readonly journeyError = signal(false);
+  protected readonly stats = signal<JourneyStatsModel | null>(null);
+  protected readonly onThisDay = signal<readonly MemoryCardModel[]>([]);
+
+  protected readonly memoriesLoading = signal(true);
+  protected readonly memoriesError = signal(false);
+  protected readonly memories = signal<readonly MemoryCardModel[]>([]);
+
+  protected readonly booksLoading = signal(true);
+  protected readonly booksError = signal(false);
+  protected readonly books = signal<readonly BookSummaryModel[]>([]);
+
+  private readonly photoUrls = signal<Readonly<Record<string, string>>>({});
+  private readonly mediaHandles = new Map<string, PrivateMediaHandle>();
+  private readonly subs = new Set<Subscription>();
+  private couplePhotoHandle?: PrivateMediaHandle;
+  private couplePhotoSub?: Subscription;
+  private loadedCouplePhotoId = '';
+  private unregisterLifecycle?: () => void;
+
+  protected readonly recordedDates = computed(() => {
+    const current = this.space();
+    if (!current) return [];
+    const pairs: readonly [string, string | null][] = [
+      [this.i18n.t('workspace.sinceLabel'), current.since],
+      [this.i18n.t('workspace.engagementLabel'), current.engagement],
+      [this.i18n.t('workspace.weddingLabel'), current.wedding],
+      [this.i18n.t('workspace.specialDateLabel'), current.specialDate],
+    ];
+    return pairs
+      .filter((entry): entry is [string, string] => !!entry[1])
+      .map(([label, value]) => ({
+        label,
+        formatted: this.formatCivil(value),
+      }));
+  });
+
+  constructor() {
+    this.unregisterLifecycle = this.lifecycle.register(() => this.clearAllMedia());
+    effect(() => {
+      const current = this.space();
+      const targetId = current?.photoId ?? '';
+      if (!targetId) {
+        this.releaseCouplePhoto();
+        return;
+      }
+      if (targetId === this.loadedCouplePhotoId) return;
+      this.releaseCouplePhoto();
+      this.loadedCouplePhotoId = targetId;
+      this.couplePhotoSub = this.media.loadPreview(targetId).subscribe({
+        next: (handle) => {
+          this.couplePhotoHandle = handle;
+          this.couplePhotoUrl.set(handle.url);
+        },
+        error: () => {
+          this.couplePhotoUrl.set('');
+        },
+      });
+    });
+  }
+
+  ngOnInit() {
+    this.loadSections();
+  }
+
+  protected async refreshAll() {
+    if (this.refreshing()) return;
+    this.refreshing.set(true);
+    try {
+      await this.session.revalidate();
+      this.loadSections();
+    } finally {
+      this.refreshing.set(false);
+    }
+  }
+
+  private loadSections() {
+    this.loadJourney();
+    this.loadMemories();
+    this.loadBooks();
+  }
+
+  protected loadJourney() {
+    this.journeyLoading.set(true);
+    this.journeyError.set(false);
+    const sub = this.workspace.journeyStats().subscribe({
+      next: (result) => {
+        this.stats.set(result);
+        this.journeyLoading.set(false);
+      },
+      error: () => {
+        this.stats.set(null);
+        this.journeyError.set(true);
+        this.journeyLoading.set(false);
+      },
+    });
+    this.track(sub);
+
+    const todaySub = this.workspace.journeyDiscover('today', 0).subscribe({
+      next: (items) => {
+        const bounded = items.slice(0, 4);
+        this.onThisDay.set(bounded);
+        this.ensurePreviews(bounded);
+      },
+      error: () => {
+        this.onThisDay.set([]);
+      },
+    });
+    this.track(todaySub);
+  }
+
+  protected loadMemories() {
+    this.memoriesLoading.set(true);
+    this.memoriesError.set(false);
+    const sub = this.workspace.recentMemories(6).subscribe({
+      next: (page) => {
+        const items = page.items.slice(0, 6);
+        this.memories.set(items);
+        this.memoriesLoading.set(false);
+        this.ensurePreviews(items);
+      },
+      error: () => {
+        this.memories.set([]);
+        this.memoriesError.set(true);
+        this.memoriesLoading.set(false);
+      },
+    });
+    this.track(sub);
+  }
+
+  protected loadBooks() {
+    this.booksLoading.set(true);
+    this.booksError.set(false);
+    const sub = this.workspace.recentBooks().subscribe({
+      next: (items) => {
+        this.books.set(items.slice(0, 4));
+        this.booksLoading.set(false);
+      },
+      error: () => {
+        this.books.set([]);
+        this.booksError.set(true);
+        this.booksLoading.set(false);
+      },
+    });
+    this.track(sub);
+  }
+
+  protected formatNumber(value: number | string): string {
+    const n = Number(value);
+    return Number.isFinite(n) ? this.i18n.number(n) : String(value);
+  }
+
+  protected numberOf(value: number | string): number {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  protected memoryMeta(item: MemoryCardModel): string {
+    const date = this.formatCivil(item.date);
+    return item.location ? `${date} · ${item.location}` : date;
+  }
+
+  protected memoryAlt(item: MemoryCardModel): string {
+    return this.i18n.t('workspace.recentMemoriesPhotoAlt', { title: item.title });
+  }
+
+  protected previewFor(assetId: string): string {
+    return this.photoUrls()[assetId] ?? '';
+  }
+
+  protected bookTimestamp(book: BookSummaryModel): string {
+    const raw = book.updated ?? book.created;
+    if (!raw) return '';
+    try {
+      return this.i18n.instant(raw);
+    } catch {
+      return '';
+    }
+  }
+
+  private formatCivil(value: string): string {
+    try {
+      return this.i18n.civil(value);
+    } catch {
+      return value;
+    }
+  }
+
+  private consumeWelcomeBanner(): string {
+    const banner = this.session.banner();
+    if (banner === 'invitation-accepted') {
+      this.session.consumeBanner();
+      return this.i18n.t('auth.bannerInvitationAccepted');
+    }
+    return '';
+  }
+
+  private ensurePreviews(cards: readonly MemoryCardModel[]) {
+    for (const card of cards) {
+      if (!card.primary || this.mediaHandles.has(card.primary)) continue;
+      const assetId = card.primary;
+      const sub = this.media.loadPreview(assetId).subscribe({
+        next: (handle) => {
+          this.mediaHandles.set(assetId, handle);
+          this.photoUrls.update((current) => ({ ...current, [assetId]: handle.url }));
+        },
+        error: () => {
+          /* Card displays neutral fallback icon when media is unavailable. */
+        },
+      });
+      this.track(sub);
+    }
+  }
+
+  private track(sub: Subscription) {
+    this.subs.add(sub);
+    sub.add(() => this.subs.delete(sub));
+  }
+
+  private releaseCouplePhoto() {
+    this.couplePhotoSub?.unsubscribe();
+    this.couplePhotoSub = undefined;
+    this.couplePhotoHandle?.release();
+    this.couplePhotoHandle = undefined;
+    this.loadedCouplePhotoId = '';
+    this.couplePhotoUrl.set('');
+  }
+
+  private clearAllMedia() {
+    this.releaseCouplePhoto();
+    for (const sub of this.subs) sub.unsubscribe();
+    this.subs.clear();
+    for (const handle of this.mediaHandles.values()) handle.release();
+    this.mediaHandles.clear();
+    this.photoUrls.set({});
+  }
+
+  ngOnDestroy() {
+    this.unregisterLifecycle?.();
+    this.clearAllMedia();
+  }
+}

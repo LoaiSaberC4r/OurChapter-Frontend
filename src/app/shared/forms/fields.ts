@@ -28,9 +28,12 @@ export interface Option {
           [formControl]="control()"
           [readOnly]="readOnly()"
           [required]="required()"
+          [attr.maxlength]="maxLength()"
           [attr.aria-invalid]="!!error()"
           [attr.aria-describedby]="description()"
-          [rows]="3"
+          [attr.data-testid]="testId() || null"
+          [rows]="rows()"
+          [placeholder]="hint()"
           dir="auto"
         ></textarea>
       }
@@ -42,6 +45,7 @@ export interface Option {
           [required]="required()"
           [attr.aria-invalid]="!!error()"
           [attr.aria-describedby]="description()"
+          [attr.data-testid]="testId() || null"
         >
           @for (option of options(); track option.value) {
             <option [value]="option.value" [disabled]="option.disabled">{{ option.label }}</option>
@@ -57,11 +61,14 @@ export interface Option {
             [formControl]="control()"
             [readOnly]="readOnly()"
             [required]="required()"
+            [attr.maxlength]="maxLength()"
+            [attr.inputmode]="inputMode() || null"
             [attr.aria-invalid]="!!error()"
             [attr.aria-describedby]="description()"
             [attr.autocomplete]="autocomplete() || null"
+            [attr.data-testid]="testId() || null"
             [placeholder]="hint()"
-            [attr.dir]="type() === 'email' ? 'ltr' : 'auto'"
+            [attr.dir]="direction()"
           />
           @if (type() === 'password' && revealLabel()) {
             <button
@@ -123,7 +130,17 @@ export class Field {
   readonly readOnly = input(false);
   readonly autocomplete = input('');
   readonly revealLabel = input('');
+  readonly maxLength = input<number | null>(null);
+  readonly inputMode = input('');
+  readonly dir = input<'auto' | 'ltr' | 'rtl' | ''>('');
+  readonly rows = input(3);
+  readonly testId = input('');
   protected readonly revealed = signal(false);
+  protected readonly direction = computed(() => {
+    const explicit = this.dir();
+    if (explicit) return explicit;
+    return this.type() === 'email' || this.type() === 'date' ? 'ltr' : 'auto';
+  });
   protected readonly description = computed(
     () =>
       [this.help() ? this.id() + '-help' : '', this.error() ? this.id() + '-error' : '']
@@ -155,6 +172,7 @@ export class Field {
           [formControl]="checked()"
           [indeterminate]="mixed() && kind() === 'checkbox'"
           [attr.role]="kind() === 'switch' ? 'switch' : null"
+          [attr.data-testid]="testId() || null"
         />{{ label() }}</label
       >
     }
@@ -168,4 +186,5 @@ export class Choice {
   readonly options = input<readonly Option[]>([]);
   readonly checked = input(new FormControl(false, { nonNullable: true }));
   readonly value = input(new FormControl('', { nonNullable: true }));
+  readonly testId = input('');
 }
