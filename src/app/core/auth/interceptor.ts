@@ -51,6 +51,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         if (error instanceof HttpErrorResponse && lifecycle.epoch() === epoch) {
           if ((error.status === 403 || error.status === 404) && !handleDenial) session.deny();
           if (error.status === 401) {
+            if (problemCode(error) === 'auth.two_factor_required') {
+              return throwError(() => error);
+            }
             if (replay) {
               session.expire();
               return throwError(() => error);

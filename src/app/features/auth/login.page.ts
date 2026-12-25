@@ -159,6 +159,7 @@ export class LoginPage implements OnDestroy {
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal('');
   protected readonly hasInvite = computed(() => !!this.session.pendingInvite());
+  private destroyed = false;
   private readonly initialBanner = this.resolveInitialBanner();
   protected readonly bannerTone = computed<'info' | 'success' | 'warning'>(() =>
     this.initialBanner === 'session-expired'
@@ -251,6 +252,7 @@ export class LoginPage implements OnDestroy {
       this.form.controls.password.setValue('');
       this.session.clearLoginHandoff();
       this.session.clearPendingEmail();
+      if (this.destroyed) return;
       if (!ok) {
         const member = this.session.membership();
         if (member.kind === 'offline') {
@@ -262,7 +264,21 @@ export class LoginPage implements OnDestroy {
       }
       await this.navigateAfterLogin();
     } catch (error) {
+      if (this.destroyed) return;
       const mapped = mapApiError(error);
+      if (mapped.status === 401 && mapped.code === 'auth.two_factor_required') {
+        this.session.setLoginHandoff({
+          email,
+          password,
+          remember,
+          device,
+          returnUrl: this.returnUrl,
+          challenged: true,
+        });
+        this.form.controls.password.setValue('');
+        await this.router.navigate(['/auth/2fa']);
+        return;
+      }
       const summary = applyFieldErrors(this.form, mapped);
       this.errorMessage.set(
         mapped.kind === 'unauthenticated' || mapped.kind === 'throttled'
@@ -304,6 +320,7 @@ export class LoginPage implements OnDestroy {
   }
 
   ngOnDestroy() {
+    this.destroyed = true;
     this.form.controls.password.setValue('');
   }
 }

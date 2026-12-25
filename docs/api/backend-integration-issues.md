@@ -1,6 +1,6 @@
 # Phase 01 Backend Integration Issues & Contract Boundaries
 
-This ledger records confirmed backend limitations and contract constraints observed during `OC-FE-MASTER-002` against read-only backend commit `17991c3192276b26a006a90cf02048cd43e83631`. No backend code, configuration, schema, or policy was modified.
+This ledger records confirmed backend limitations and contract constraints observed during `OC-FE-MASTER-002` against read-only backend commit `17991c3192276b26a006a90cf02048cd43e83631`, and tracks resolutions completed during `OC-FE-MASTER-003` against read-only backend commit `9886bcd0f0fafb47a0913b8ca7a05c586634840e`. No backend code, configuration, schema, or policy was modified.
 
 ---
 
@@ -25,7 +25,7 @@ This ledger records confirmed backend limitations and contract constraints obser
 - **Blocking status**: Non-blocking (partial UX limitation)
 - **Safe frontend behavior**: Display verified pending-founder state (`!space.active`), show session-local confirmation immediately after `POST /api/v1/invitations`, never fabricate or persist pending status or expiration timestamps across reloads, explain the privacy/reload boundary transparently, and handle `404`/`409` responses on Resend and Cancel cleanly without invalidating the active workspace session.
 - **Recommended backend remediation**: If post-reload pending invitation status is desired, add a founder-authorized `GET /api/v1/invitations/current` endpoint returning sanitized non-secret state (`state`, masked or recipient email, `until`, `version`) without exposing the raw token or digest.
-- **Current implementation status**: Implemented with safe frontend behavior and documented limitation.
+- **Current implementation status**: **Resolved** (`OC-FE-MASTER-003`, verified live against backend commit `9886bcd0f0fafb47a0913b8ca7a05c586634840e`). `GET /api/v1/invitations` is integrated in `CoupleDomain` and `PartnerInvitationPanel`, restoring pending invitation status, invited email, localized expiration date (and creation date only when non-null), hiding the new invitation form while pending, refreshing from backend after send/resend/cancel, preserving explicit error/retry states, and clearing stale state upon membership activation.
 
 ---
 
@@ -49,7 +49,7 @@ This ledger records confirmed backend limitations and contract constraints obser
 - **Blocking status**: Non-blocking
 - **Safe frontend behavior**: Never infer or claim the specific cause of a 401 denial. Display a strictly neutral message and provide an explicit navigation action to `/auth/2fa` (holding credentials strictly in ephemeral in-memory state only during the presentation handoff, wiped immediately on completion, cancellation, back navigation, or component teardown, and never written to browser storage or URLs).
 - **Recommended backend remediation**: If automatic 2FA step-up UX is desired in a future phase, introduce an explicit short-lived server-issued pre-auth challenge ticket only after verifying email confirmation and password while preserving anti-enumeration guarantees.
-- **Current implementation status**: Implemented with compliant ephemeral presentation handoff and neutral messaging.
+- **Current implementation status**: **Resolved** (`OC-FE-MASTER-003`, verified live against backend commit `9886bcd0f0fafb47a0913b8ca7a05c586634840e`). `POST /api/v1/auth/login` now returns HTTP `401` with `code: "auth.two_factor_required"` after valid primary credentials on 2FA-enabled accounts. `LoginPage` detects this exact code and navigates automatically to `/auth/2fa` using the existing in-memory login handoff (preserving remember-me, device label, invitation context, and safe return URL), supporting TOTP and recovery codes without interceptor refresh/expiration or browser storage persistence. `auth.denied` remains on `/auth/login` with localized feedback.
 
 ---
 
@@ -72,7 +72,7 @@ This ledger records confirmed backend limitations and contract constraints obser
 - **Blocking status**: Non-blocking
 - **Safe frontend behavior**: Render real editorial book summary cards using all returned `BookInfo` metadata (`title`, `final` draft/finalized status, `version`, `updated`/`created` instant in account time zone) without fabricating cover images or triggering N+1 `GET /api/v1/books/{id}` detail requests on dashboard load.
 - **Recommended backend remediation**: Project a nullable authorized `coverId` onto `BookInfo` when book-library cards are implemented in Phase 03.
-- **Current implementation status**: Implemented cleanly using server-returned `BookInfo` metadata.
+- **Current implementation status**: **Resolved** (`OC-FE-MASTER-003`, verified live against backend commit `9886bcd0f0fafb47a0913b8ca7a05c586634840e`). `GET /api/v1/books` now projects `coverMediaId: string | null` onto `BookInfo`. `WorkspaceDomain` and `DashboardPage` render real book covers via `oc-card[kind="book"]` and the authenticated `MediaDomain` preview loader with in-flight/cached deduplication, object URL cleanup, zero per-book detail calls, and the existing fallback design when `coverMediaId` is null or unavailable.
 
 ---
 

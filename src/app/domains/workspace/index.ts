@@ -1,5 +1,6 @@
 export {
   WorkspaceDomain,
+  bookCoverMediaId,
   type BookSummaryModel,
   type JourneyStatsModel,
   type MemoryCardModel,

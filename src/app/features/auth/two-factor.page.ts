@@ -31,6 +31,14 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
         <p class="lead">{{ 'auth.twoFactorSubtitle' | t }}</p>
       </div>
 
+      @if (hasInvite()) {
+        <oc-notice tone="info">{{ 'auth.loginInviteContext' | t }}</oc-notice>
+      }
+
+      @if (challenged()) {
+        <oc-notice tone="info">{{ 'auth.twoFactorChallengeNotice' | t }}</oc-notice>
+      }
+
       @if (handoffEmail()) {
         <div class="account-pill oc-row">
           <small class="oc-metadata">{{ 'auth.emailLabel' | t }}:</small>
@@ -151,6 +159,9 @@ export class TwoFactorPage implements OnDestroy {
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal('');
   protected readonly handoffEmail = computed(() => this.session.loginHandoff()?.email ?? '');
+  protected readonly challenged = computed(() => !!this.session.loginHandoff()?.challenged);
+  protected readonly hasInvite = computed(() => !!this.session.pendingInvite());
+  private destroyed = false;
 
   protected readonly modeOptions = computed<readonly Option[]>(() => [
     { value: 'totp', label: this.i18n.t('auth.twoFactorModeTotp') },
@@ -226,6 +237,7 @@ export class TwoFactorPage implements OnDestroy {
       });
       this.clearSensitive();
       this.session.clearPendingEmail();
+      if (this.destroyed) return;
       if (!ok) {
         const member = this.session.membership();
         if (member.kind === 'offline') {
@@ -255,12 +267,23 @@ export class TwoFactorPage implements OnDestroy {
       }
       await this.router.navigateByUrl(defaultAuthenticatedRoute(membership));
     } catch (error) {
+      if (this.destroyed) {
+        this.clearSensitive();
+        return;
+      }
+      if (handoff) {
+        this.session.setLoginHandoff(handoff);
+      }
       const mapped = mapApiError(error);
       const summary = applyFieldErrors(this.form, mapped);
+      const deniedKey =
+        mapped.code === 'auth.two_factor_required'
+          ? 'auth.twoFactorRequired'
+          : 'auth.twoFactorDenied';
       this.errorMessage.set(
         mapped.kind === 'unauthenticated' || mapped.kind === 'throttled'
-          ? authApiMessage(mapped, 'auth.twoFactorDenied', this.i18n)
-          : (summary[0] ?? authApiMessage(mapped, 'auth.twoFactorDenied', this.i18n)),
+          ? authApiMessage(mapped, deniedKey, this.i18n)
+          : (summary[0] ?? authApiMessage(mapped, deniedKey, this.i18n)),
       );
       this.form.controls.code.setValue('');
       focusFirstInvalid(this.host.nativeElement);
@@ -276,6 +299,7 @@ export class TwoFactorPage implements OnDestroy {
   }
 
   ngOnDestroy() {
+    this.destroyed = true;
     this.clearSensitive();
   }
 }
