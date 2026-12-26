@@ -1,9 +1,12 @@
 import {
+  afterNextRender,
+  AfterRenderRef,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
   OnDestroy,
   output,
   signal,
@@ -607,6 +610,7 @@ export class MediaViewerComponent implements OnDestroy {
   private readonly media = inject(MediaDomain);
   private readonly lifecycle = inject(Lifecycle);
   private readonly i18n = inject(I18n);
+  private readonly injector = inject(Injector);
 
   readonly openDetails = output<MediaAsset>();
   readonly closed = output<void>();
@@ -642,7 +646,7 @@ export class MediaViewerComponent implements OnDestroy {
   private activeHandle?: PrivateMediaHandle;
   private posterHandle?: PrivateMediaHandle;
   private activeStreamRelease?: () => void;
-  private attachTimer?: ReturnType<typeof setTimeout>;
+  private attachRef?: AfterRenderRef;
   private loadSub?: Subscription;
   private posterSub?: Subscription;
   private downloadSub?: Subscription;
@@ -858,32 +862,36 @@ export class MediaViewerComponent implements OnDestroy {
           },
         });
       }
-      // Wait one tick for Angular to mount the <video> / <audio> element, then attach progressive streaming.
-      this.attachTimer = setTimeout(() => {
-        if (generation !== this.loadGeneration) return;
-        const element =
-          item.kind === 'video' ? this.videoEl()?.nativeElement : this.audioEl()?.nativeElement;
-        if (!element) {
-          this.loadFailed.set(true);
-          this.loading.set(false);
-          return;
-        }
-        this.activeStreamRelease = this.media.attachProgressivePlayback(element, item.id, {
-          knownDuration: numeric(item.seconds) || undefined,
-          onMode: (mode) => {
-            if (generation === this.loadGeneration) this.streamMode.set(mode);
-          },
-          onReady: () => {
-            if (generation === this.loadGeneration) this.loading.set(false);
-          },
-          onFailure: () => {
-            if (generation === this.loadGeneration) {
-              this.loadFailed.set(true);
-              this.loading.set(false);
-            }
-          },
-        });
-      }, 0);
+      // Attach progressive streaming once Angular commits the <video> / <audio> element to the DOM.
+      this.attachRef = afterNextRender(
+        () => {
+          this.attachRef = undefined;
+          if (generation !== this.loadGeneration) return;
+          const element =
+            item.kind === 'video' ? this.videoEl()?.nativeElement : this.audioEl()?.nativeElement;
+          if (!element) {
+            this.loadFailed.set(true);
+            this.loading.set(false);
+            return;
+          }
+          this.activeStreamRelease = this.media.attachProgressivePlayback(element, item.id, {
+            knownDuration: numeric(item.seconds) || undefined,
+            onMode: (mode) => {
+              if (generation === this.loadGeneration) this.streamMode.set(mode);
+            },
+            onReady: () => {
+              if (generation === this.loadGeneration) this.loading.set(false);
+            },
+            onFailure: () => {
+              if (generation === this.loadGeneration) {
+                this.loadFailed.set(true);
+                this.loading.set(false);
+              }
+            },
+          });
+        },
+        { injector: this.injector },
+      );
       return;
     }
 
@@ -990,10 +998,8 @@ export class MediaViewerComponent implements OnDestroy {
 
   private releaseResources(): void {
     this.loadGeneration++;
-    if (this.attachTimer !== undefined) {
-      clearTimeout(this.attachTimer);
-      this.attachTimer = undefined;
-    }
+    this.attachRef?.destroy();
+    this.attachRef = undefined;
     this.activeStreamRelease?.();
     this.activeStreamRelease = undefined;
     this.loadSub?.unsubscribe();

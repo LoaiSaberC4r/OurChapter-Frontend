@@ -14,10 +14,7 @@ const JPEG_1X1 = Buffer.from(
   'base64',
 );
 const MP3_NOISE = readFileSync(resolve('tests/fixtures/noise.mp3'));
-const MP4_HEADER = Buffer.from([
-  0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0x00, 0x00, 0x02, 0x00,
-  0x69, 0x73, 0x6f, 0x6d, 0x6d, 0x70, 0x34, 0x31,
-]);
+const MP4_CLIP = readFileSync(resolve('tests/fixtures/clip.mp4'));
 const TEXT_ATTACHMENT = Buffer.from('Our private note from Cairo.\nLine two.', 'utf8');
 
 interface MockAsset {
@@ -405,12 +402,12 @@ async function setupMediaMock(page: Page, ctx: MediaMockContext) {
     }
     if (url.searchParams.get('playback') === 'true') {
       if (item.kind === 'audio') return fulfillRange(route, MP3_NOISE, 'audio/mpeg');
-      return fulfillRange(route, MP4_HEADER, 'video/mp4');
+      return fulfillRange(route, MP4_CLIP, 'video/mp4');
     }
     if (url.searchParams.get('original') === 'true') {
       if (item.mime === 'text/plain') return fulfillRange(route, TEXT_ATTACHMENT, 'text/plain');
       if (item.kind === 'audio') return fulfillRange(route, MP3_NOISE, item.mime);
-      if (item.kind === 'video') return fulfillRange(route, MP4_HEADER, item.mime);
+      if (item.kind === 'video') return fulfillRange(route, MP4_CLIP, item.mime);
       return fulfillRange(route, PNG_1X1, item.mime);
     }
     return route.fulfill({ status: 400 });
