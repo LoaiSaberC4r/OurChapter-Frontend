@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import {
   LucideCheck,
   LucideDownload,
@@ -20,6 +21,7 @@ import {
   LucideLayers,
   LucideMic,
   LucideMusic,
+  LucidePlus,
   LucideRefreshCw,
   LucideSearch,
   LucideTrash2,
@@ -33,11 +35,14 @@ import { mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import {
   MediaDomain,
+  toMediaAssetRef,
   type MediaAsset,
   type MediaFilterKind,
+  type MediaProposedGroup,
   type MediaSort,
   type VoiceRecordingResult,
 } from '@domains/media/index';
+import { MemoryComposerHandoff } from '@domains/memories/index';
 import type { Option } from '@shared/forms/fields';
 import { Button } from '@shared/ui/buttons';
 import { localPreview } from '@shared/ui/cards';
@@ -89,6 +94,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
     LucideDownload,
     LucideTrash2,
     LucideLayers,
+    LucidePlus,
     LucideImage,
     LucideFilm,
     LucideMusic,
@@ -375,6 +381,14 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
               @if (selectedPhotoIds().length > 0) {
                 <button
                   ocButton
+                  data-testid="selection-create-memory"
+                  (click)="createMemoryFromSelection()"
+                >
+                  <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                  {{ 'media.actionCreateMemory' | t }}
+                </button>
+                <button
+                  ocButton
                   variant="secondary"
                   data-testid="selection-group"
                   (click)="openGrouping()"
@@ -568,7 +582,11 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
         (regenerated)="onRegenerated($event)"
       />
       <oc-media-delete-dialog #deleteDialog (deleted)="onAssetDeleted($event)" />
-      <oc-media-grouping-dialog #groupingDialog (clusterSelected)="onClusterSelected($event)" />
+      <oc-media-grouping-dialog
+        #groupingDialog
+        (clusterSelected)="onClusterSelected($event)"
+        (groupAccepted)="onGroupAccepted($event)"
+      />
 
       <oc-modal
         #leaveModal
@@ -796,6 +814,8 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
 })
 export class MediaLibraryPage implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly media = inject(MediaDomain);
+  private readonly handoff = inject(MemoryComposerHandoff);
+  private readonly router = inject(Router);
   private readonly lifecycle = inject(Lifecycle);
   private readonly i18n = inject(I18n);
 
@@ -1153,6 +1173,25 @@ export class MediaLibraryPage implements OnInit, OnDestroy, HasUnsavedChanges {
 
   protected onClusterSelected(ids: readonly string[]): void {
     this.selectedIds.set(new Set(ids));
+  }
+
+  protected createMemoryFromSelection(): void {
+    const selected = this.selectedIds();
+    const photos = this.items()
+      .filter((item) => item.kind === 'photo' && selected.has(item.id))
+      .map((item) => toMediaAssetRef(item));
+    if (!photos.length) return;
+    this.handoff.setMediaSelection(photos);
+    void this.router.navigate(['/app/memories/new']);
+  }
+
+  protected onGroupAccepted(group: MediaProposedGroup): void {
+    const photoSet = new Set(group.photos);
+    const seeds = this.items()
+      .filter((item) => photoSet.has(item.id))
+      .map((item) => toMediaAssetRef(item));
+    this.handoff.setGroupingProposal(group, seeds);
+    void this.router.navigate(['/app/memories/new']);
   }
 
   protected downloadOriginal(item: MediaAsset): void {

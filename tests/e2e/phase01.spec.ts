@@ -282,6 +282,33 @@ async function installMockBackend(page: Page, state: MockState) {
       },
     }),
   );
+  await page.route('**/api/v1/categories/default-image', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#ffe9db"/></svg>',
+    }),
+  );
+  await page.route('**/api/v1/categories', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: '60000000-0000-4000-9000-000000000001',
+          name: 'Journey',
+          image: null,
+          position: 0,
+          hidden: false,
+          version: 1,
+          icon: 'sparkles',
+          color: '#725448',
+          description: null,
+          isDefault: true,
+          representative: '/api/v1/categories/default-image',
+          memoryCount: 1,
+        },
+      ],
+    }),
+  );
   await page.route('**/api/v1/books*', (route) =>
     route.fulfill({
       json: [
