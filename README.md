@@ -1,6 +1,6 @@
 # OurChapter frontend
 
-Angular application for a private, bilingual space for two. Phase 01 delivers the production identity, couple onboarding, partner invitation, workspace dashboard, and account/security/space settings journeys (`/auth/*`, `/onboarding`, `/invite/:token`, `/app/home`, `/app/settings/*`) alongside the public cover and neutral unavailable recovery page. Working examples, synthetic data, and the live integration harness remain development-only. See [Phase 01 execution](docs/development/OC-FE-MASTER-002.md), [Phase 01 verification](docs/verification/OC-FE-MASTER-002.md), and the [Phase 0 foundation record](docs/verification/OC-FE-MASTER-001.md).
+Angular application for a private, bilingual space for two. [Phase 04](docs/verification/OC-FE-MASTER-006.md) adds memory discovery, collaboration, journeys, notifications, recovery and time capsules to the media library and memory composer. Phase 01 delivers the production identity, couple onboarding, partner invitation, workspace dashboard, and account/security/space settings journeys (`/auth/*`, `/onboarding`, `/invite/:token`, `/app/home`, `/app/settings/*`) alongside the public cover and neutral unavailable recovery page. Working examples, synthetic data, and the live integration harness remain development-only. See [Phase 01 execution](docs/development/OC-FE-MASTER-002.md), [Phase 01 verification](docs/verification/OC-FE-MASTER-002.md), and the [Phase 0 foundation record](docs/verification/OC-FE-MASTER-001.md).
 
 ## Start locally
 
@@ -43,27 +43,32 @@ For an API update, review the pinned backend commit, schema and Operations.md si
 
 ## Disposable live integration
 
-Use Windows, .NET 10, a disposable **clean clone** of the [pinned backend](docs/baseline.md), a local SQL Express instance with integrated create/drop permission, and a local Chrome executable. Set OC_BROWSER when Chrome is outside its default Program Files directory. No real accounts, database names, signing keys, SMTP settings or user files are needed. Start the frontend preview separately. Reserve port 5188 for the child API.
+Use Windows, .NET 10, a disposable **clean clone** of the [pinned backend](docs/baseline.md), a local SQL Express instance with integrated create/drop permission, and a local Chrome executable. Set OC_BROWSER when Chrome is outside its default Program Files directory. No real accounts, database names, signing keys, SMTP settings or user files are needed. Reserve ports 4200, 5188 and 5189. Playwright builds and starts its own preview.
 
 ```powershell
 $checkout = Join-Path $env:TEMP 'oc-backend-disposable'
 git clone --no-hardlinks ../OurChapter $checkout
-git -C $checkout checkout --detach 17991c3192276b26a006a90cf02048cd43e83631
+$pin = (Get-Content contracts/baseline.json -Raw | ConvertFrom-Json).commit
+git -C $checkout checkout --detach $pin
 Remove-Item Env:Platform -ErrorAction SilentlyContinue
 dotnet restore "$checkout/OurChapter.sln"
 dotnet build "$checkout/OurChapter.sln" -c Release --no-restore
 ./scripts/live.ps1 -BackendCheckout $checkout
 ```
 
-For the scanner test, start a signature-updated ClamAV daemon bound only to 127.0.0.1 port 13311 and put ffprobe and ffmpeg on PATH. Set `$env:OC_MEDIA_WORKER_READY='1'` before running the script. Its absence explicitly skips this test. OC_OPENAPI and OC_PRINT_EVIDENCE optionally point to a disposable output file and a private directory outside Git respectively. Do not retain QR material or live traces in reports.
+For the media tests put supported ffprobe and ffmpeg executables on PATH. Set `$env:OC_MEDIA_WORKER_READY='1'` before running the script. Its absence explicitly skips this test. OC_OPENAPI and OC_PRINT_EVIDENCE optionally point to a disposable output file and a private directory outside Git respectively. Do not retain QR material or live traces in reports.
 
-The harness creates a unique OC_Frontend_ database and temporary key and media roots. Three synthetic example.test accounts use offline proof extraction. Two belong to one couple and one to another space. An isolated processed PNG makes membership independent of scanner availability. The separate upload test must pass through actual scanning and derivative creation. For an isolated transport run only, set OC_LIVE_TRANSPORT_ONLY to 1. This omits book seeding and selects just the three transport cases. Leave it unset for full coverage. Kestrel, the worker pump and Playwright run within the harness lifetime. Cleanup stops them and drops the generated database and temporary data. On forced termination verify the exact run ID before removing only its abandoned resources. Run the upstream suite separately with Docker's Linux engine available in the disposable checkout.
+The harness creates a unique OC_Frontend_ database and temporary key and media roots. Three synthetic example.test accounts use offline proof extraction. Two belong to one couple and one to another space. The seed contains a processed synthetic PNG. The upload test exercises the embedded media worker and derivative creation. For an isolated transport run only, set OC_LIVE_TRANSPORT_ONLY to 1. This omits book seeding and selects just the three transport cases. Leave it unset for full coverage. Kestrel, the embedded worker and Playwright run within the harness lifetime. Cleanup stops them and drops the generated database and temporary data. On forced termination verify the exact run ID before removing only its abandoned resources. Run the upstream suite separately with Docker's Linux engine available in the disposable checkout.
 
 ## Production artifacts and IIS
 
 `npm run build:prod` builds the optimized browser assets and checks their budgets and isolation. Serve only that build's browser directory over HTTPS. Never deploy the preview output, the development proxy, .tmp, a source checkout or a directory with tests. Keep API and hub traffic on the same origin. On IIS route /api/v1 and its descendants to ASP.NET before the SPA rule. Preserve verbs, Authorization, Accept-Language, Range, Content-Range, Location, status codes, streaming, chunk sizes and long-poll timeouts. Never redirect authenticated requests. Exclude API, files and directories from rewriting. Rewrite remaining GET/HEAD HTML navigations to /index.html. A missing script or dictionary must fail normally.
 
 Serve index, config, dictionaries and all private responses with no-store. Only immutable content-hashed static assets may be cached long term. Configure nosniff, no-referrer, frame denial, HSTS, CSP and redacted access logs as described in [security](docs/security/session-and-data-lifecycle.md). Confirm the policies and font rights against the real host before release. No deployment is part of this change.
+
+## Phase 04 verification
+
+See the [delivery ledger](docs/verification/OC-FE-MASTER-006.md) and [published-site measurement procedure](docs/verification/OC-FE-MASTER-006-resources.md). Use isolated cohorts when the combined synthetic traffic hits the normal server rate limits.
 
 ## Handoff
 

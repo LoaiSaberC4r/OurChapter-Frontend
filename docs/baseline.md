@@ -1,4 +1,8 @@
-# OC-FE-MASTER-001 baseline
+# OC-FE-MASTER-006 baseline
+
+The owner authorized both repositories for Phase 04. The frontend started at `0d718967ebb8e0ffdd1fcb84272429f4b56acbbe` and the server at `52979db7e5994497c939c0a703dd477f6bab9ca7`. The reviewed backend for this delivery is `ab526baba05c008aaee21a44eab2d3391e336dd8`. [Contract fingerprints and pin](../contracts/baseline.json) cover 209 operations. See [current verification](verification/OC-FE-MASTER-006.md). Earlier entries below describe their own releases.
+
+## OC-FE-MASTER-001 baseline
 
 Checked on 2026-12-25. The owner explicitly authorized a new local sibling checkout at `C:\Users\louay\Desktop\MyProjects\OurChapter-Frontend`. Git started with an unborn `codex/oc-fe-master-001` branch, no remote and no previous frontend files. The product repository was clean on master. No branch was created there.
 
