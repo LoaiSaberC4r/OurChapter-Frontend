@@ -240,6 +240,16 @@ async function installMockBackend(page: Page, state: MockState) {
       },
     });
   });
+  await page.route('**/api/v1/invitations', (route) =>
+    route.fulfill({
+      json: {
+        hasPendingInvitation: false,
+        email: null,
+        createdAt: null,
+        expiresAt: null,
+      },
+    }),
+  );
   await page.route('**/api/v1/journey', (route) =>
     route.fulfill({
       json: {
@@ -350,11 +360,13 @@ test('E2E-17 deterministic failure recovery: 400 validation, 429 rate-limit, 401
   await page.getByTestId('register-submit').click();
   await expect(page.getByRole('alert').first()).toContainText('45');
 
-  // 2. Neutral 401 login denial + ephemeral 2FA handoff
+  // 2. Neutral 401 login denial on wrong password + automatic /auth/2fa challenge on auth.two_factor_required
   let sawSecondFactor = false;
+  const state = defaultState();
+  await installMockBackend(page, state);
   await page.route('**/api/v1/auth/login', async (route) => {
-    const body = route.request().postDataJSON() as { secondFactor?: string };
-    if (!body.secondFactor) {
+    const body = route.request().postDataJSON() as { password?: string; secondFactor?: string };
+    if (body.password !== 'ValidPassphrase123!') {
       await route.fulfill({
         status: 401,
         json: {
@@ -365,21 +377,13 @@ test('E2E-17 deterministic failure recovery: 400 validation, 429 rate-limit, 401
       });
       return;
     }
-    sawSecondFactor = body.secondFactor === '654321';
-    await route.fulfill({ json: pair(1) });
-  });
-
-  const state = defaultState();
-  await installMockBackend(page, state);
-  await page.route('**/api/v1/auth/login', async (route) => {
-    const body = route.request().postDataJSON() as { secondFactor?: string };
     if (!body.secondFactor) {
       await route.fulfill({
         status: 401,
         json: {
           status: 401,
-          code: 'auth.denied',
-          title: 'Check your credentials and verification code',
+          code: 'auth.two_factor_required',
+          title: 'Enter your two-factor verification code',
         },
       });
       return;
@@ -393,13 +397,17 @@ test('E2E-17 deterministic failure recovery: 400 validation, 429 rate-limit, 401
     route.fulfill({ status: 503, json: { status: 503, code: 'service', title: 'Unavailable' } }),
   );
 
+  // Wrong password stays neutrally on /auth/login
   await page.goto('/auth/login');
   await page.getByTestId('login-email').fill('layla@example.test');
-  await page.getByTestId('login-password').fill('ValidPassphrase123!');
+  await page.getByTestId('login-password').fill('WrongPassphrase123!');
   await page.getByTestId('login-submit').click();
+  await expect(page).toHaveURL(/\/auth\/login$/);
   await expect(page.getByRole('alert').first()).toBeVisible();
 
-  await page.getByTestId('login-to-2fa').click();
+  // Valid primary credentials with 2FA enabled navigate automatically to /auth/2fa
+  await page.getByTestId('login-password').fill('ValidPassphrase123!');
+  await page.getByTestId('login-submit').click();
   await expect(page).toHaveURL(/\/auth\/2fa$/);
   await page.getByTestId('twofa-code').fill('654321');
   await page.getByTestId('twofa-submit').click();
@@ -629,3 +637,35 @@ for (const lang of ['en', 'ar'] as const) {
     }
   });
 }
+
+test('fragment-based backend invitation link (/invite#token=...) scrubs URL history and completes login handoff', async ({
+  page,
+}) => {
+  const state = defaultState({ spaceId: null });
+  let acceptedToken = '';
+  await installMockBackend(page, state);
+  await page.route('**/api/v1/invitations/accept', async (route) => {
+    const body = (route.request().postDataJSON() ?? {}) as { token?: string };
+    acceptedToken = body.token ?? '';
+    state.spaceId = spaceId;
+    state.spaceActive = true;
+    await route.fulfill({ status: 200, json: { id: spaceId, version: 2 } });
+  });
+
+  await page.goto('/invite#token=backend-fragment-secret-token');
+  await expect(page.getByTestId('invite-go-login')).toBeVisible();
+  expect(await page.evaluate(() => window.location.hash)).toBe('');
+  expect(await page.evaluate(() => window.location.pathname)).toBe('/invite');
+
+  await page.getByTestId('invite-go-login').click();
+  await expect(page).toHaveURL(/\/auth\/login$/);
+  await page.getByTestId('login-email').fill('partner@example.test');
+  await page.getByTestId('login-password').fill('ValidPassword!2026');
+  await page.getByTestId('login-submit').click();
+
+  await expect(page).toHaveURL(/\/invite$/);
+  expect(await page.evaluate(() => window.location.hash)).toBe('');
+  await page.getByTestId('invite-accept').click();
+  await expect(page).toHaveURL(/\/app\/home$/);
+  expect(acceptedToken).toBe('backend-fragment-secret-token');
+});

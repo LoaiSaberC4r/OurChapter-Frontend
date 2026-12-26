@@ -604,8 +604,6 @@ export class OnboardingPage implements OnInit, OnDestroy {
         return this.i18n.t('onboarding.photoUnsupported');
       case 'media.limit':
         return this.i18n.t('onboarding.photoTooLarge');
-      case 'media.quarantined':
-        return this.i18n.t('onboarding.photoQuarantined');
       case 'media.corrupt':
       case 'media.signature':
         return this.i18n.t('onboarding.photoCorrupt');

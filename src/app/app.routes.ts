@@ -47,6 +47,10 @@ export const routes: Routes = [
           import('./features/workspace/workspace.routes').then((m) => m.WORKSPACE_ROUTES),
       },
       {
+        path: 'media',
+        loadChildren: () => import('./features/media/media.routes').then((m) => m.MEDIA_ROUTES),
+      },
+      {
         path: 'settings',
         loadChildren: () =>
           import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),

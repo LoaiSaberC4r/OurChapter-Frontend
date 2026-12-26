@@ -10,6 +10,13 @@ const publicInfo = (title: RouteInfo['title']): RouteInfo => ({
 
 export const INVITATION_ROUTES: Routes = [
   {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./invite-landing.page').then((m) => m.InviteLandingPage),
+    title: 'auth.inviteLandingTitle',
+    data: publicInfo('auth.inviteLandingTitle'),
+  },
+  {
     path: ':token',
     loadComponent: () => import('./invite-landing.page').then((m) => m.InviteLandingPage),
     title: 'auth.inviteLandingTitle',

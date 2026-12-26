@@ -3,7 +3,13 @@ import { HttpErrorResponse, type HttpInterceptorFn } from '@angular/common/http'
 import { catchError, from, mergeMap, throwError, map } from 'rxjs';
 import { ApiUrl } from '@core/http/api-url';
 import { API_BASE } from '@core/config/config';
-import { ANONYMOUS, HANDLE_DENIAL, NO_RETRY, STREAM } from '@core/http/api-context';
+import {
+  ANONYMOUS,
+  HANDLE_DENIAL,
+  NO_RETRY,
+  REFRESH_MEDIA_READ,
+  STREAM,
+} from '@core/http/api-context';
 import { I18n } from '@core/i18n/i18n';
 import { Lifecycle } from './lifecycle';
 import { SessionCoordinator } from './session';
@@ -60,10 +66,15 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
             }
             // A credential challenge may itself be denied (e.g. wrong current password or TOTP).
             // Replaying a write, even with fresh credentials, is a caller decision.
+            // Idempotent read-only protected media range reads opt in via REFRESH_MEDIA_READ so
+            // long video/audio playback refreshes expired access tokens transparently.
+            const refreshableMediaRead =
+              request.method === 'GET' && request.context.get(REFRESH_MEDIA_READ);
             if (
-              request.method !== 'GET' ||
-              request.context.get(NO_RETRY) ||
-              request.context.get(STREAM)
+              !refreshableMediaRead &&
+              (request.method !== 'GET' ||
+                request.context.get(NO_RETRY) ||
+                request.context.get(STREAM))
             ) {
               if (handleDenial && problemCode(error) === 'auth.denied') {
                 return throwError(() => error);

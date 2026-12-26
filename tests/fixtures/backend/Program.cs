@@ -33,14 +33,16 @@ var helperOrigin = "http://127.0.0.1:5189/";
 var settings = new Dictionary<string, string?> {
     ["ConnectionStrings:Database"] = cs, ["Security:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)),
     ["Storage:Root"] = temp.CreateSubdirectory("storage").FullName, ["Keys:Path"] = temp.CreateSubdirectory("keys").FullName,
-    ["Backup:Root"] = temp.CreateSubdirectory("backup").FullName, ["Backup:Exchange"] = temp.CreateSubdirectory("exchange").FullName,
+    ["Backup:Mode"] = "ProviderManaged",
+    ["Worker:Mode"] = "Embedded",
+    ["Worker:Profile"] = "LowResource",
+    ["Worker:MinPollIntervalMs"] = "250",
+    ["Worker:MaxPollIntervalMs"] = "1000",
     ["EmailOutbox:Enabled"] = "false", ["PublicOrigin"] = "https://example.test", ["Rendering:Browser"] = Environment.GetEnvironmentVariable("OC_BROWSER") ?? @"C:\Program Files\Google\Chrome\Application\chrome.exe",
     ["Cors:AllowedOrigins:0"] = "http://localhost:4200"
 };
-if (Environment.GetEnvironmentVariable("OC_MEDIA_WORKER_READY") == "1") {
-    settings["Scanner:Host"] = "127.0.0.1";
-    settings["Scanner:Port"] = "13311";
-}
+if (Environment.GetEnvironmentVariable("OC_FFMPEG") is { Length: > 0 } ffmpegPath) settings["Tools:FfmpegPath"] = ffmpegPath;
+if (Environment.GetEnvironmentVariable("OC_FFPROBE") is { Length: > 0 } ffprobePath) settings["Tools:FfprobePath"] = ffprobePath;
 var config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 var services = new ServiceCollection();
 services.AddSingleton<IConfiguration>(config);
@@ -88,7 +90,7 @@ try {
     var regenerated = Environment.GetEnvironmentVariable("OC_OPENAPI");
     if (!string.IsNullOrEmpty(regenerated))
         await File.WriteAllBytesAsync(regenerated, await client.GetByteArrayAsync("openapi/v1.json"));
-    async Task<(Guid Id, string Proof)?> TryProof(string email, string? kind = null, string? excludeProof = null) {
+    async Task<(Guid Id, string Proof, string? Url)?> TryProof(string email, string? kind = null, string? excludeProof = null) {
         await using var scope = provider.CreateAsyncScope();
         var ctx = scope.ServiceProvider.GetRequiredService<OurChapterDbContext>();
         var dpp = scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>();
@@ -107,9 +109,13 @@ try {
             var isInvite = body.Contains("Partner invitation", StringComparison.Ordinal);
             if (kind == "invite" && !isInvite) continue;
             if (kind == "code" && isInvite) continue;
-            var token = body.Split(' ').Last();
+            var lastPart = body.Split(' ').Last();
+            var urlMatch = System.Text.RegularExpressions.Regex.Match(body, @"https?://\S+/invite#token=\S+");
+            var token = lastPart.Contains("#token=", StringComparison.Ordinal)
+                ? lastPart[(lastPart.IndexOf("#token=", StringComparison.Ordinal) + "#token=".Length)..]
+                : lastPart;
             if (!string.IsNullOrEmpty(excludeProof) && token == excludeProof) return null;
-            return (item.Id, token);
+            return (item.Id, token, urlMatch.Success ? urlMatch.Value : null);
         }
         return null;
     }
@@ -160,12 +166,7 @@ try {
         book=await Create("books",new NewBook(Guid.NewGuid(),new Design("Fixture",[sheet])));
     }
     Console.WriteLine($"Disposable seed {id}: book {book}, media {media}, memory {memory}");
-    pump=Task.Run(async ()=>{
-        while(!stop.IsCancellationRequested){
-            await using var scope=provider.CreateAsyncScope();
-            if(!await scope.ServiceProvider.GetRequiredService<JobPump>().Once(stop.Token))await Task.Delay(300,stop.Token);
-        }
-    });
+    // Jobs are processed by the API host's Embedded worker mode (Worker:Mode=Embedded).
     // Disposable loopback-only test harness helper for offline outbox proof reading and expiry setup.
     helper.Prefixes.Add(helperOrigin);
     helper.Start();
@@ -192,7 +193,7 @@ try {
                     var prev = ctx.Request.QueryString["prev"];
                     var found = await TryProof(targetEmail, kind, prev);
                     if (found == null) { ctx.Response.StatusCode = 404; ctx.Response.Close(); continue; }
-                    var payload = JsonSerializer.SerializeToUtf8Bytes(new { id = found.Value.Id, proof = found.Value.Proof });
+                    var payload = JsonSerializer.SerializeToUtf8Bytes(new { id = found.Value.Id, proof = found.Value.Proof, url = found.Value.Url });
                     ctx.Response.ContentType = "application/json";
                     await ctx.Response.OutputStream.WriteAsync(payload, stop.Token);
                     ctx.Response.Close();
