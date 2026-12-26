@@ -1,0 +1,102 @@
+.oc-journey {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: var(--s4);
+  grid-template-columns: minmax(0, 1fr);
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    align-items: center;
+  }
+  .flow {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+    gap: var(--s4);
+  }
+  .sheet {
+    display: grid;
+    gap: var(--s3);
+    min-inline-size: 0;
+    align-content: start;
+    padding: clamp(0.85rem, 2vw, 1.5rem);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r16);
+  }
+  :is(button, .action) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-block-size: var(--target);
+    padding: 0.45rem 0.85rem;
+    border-radius: var(--r12);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--primary);
+    font: inherit;
+    cursor: pointer;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  :is(button, .action):hover {
+    background: var(--surface-alt);
+  }
+  :is(button, .action):is([aria-pressed='true'], .accent) {
+    color: var(--on-primary);
+    background: var(--primary);
+  }
+  button:disabled {
+    opacity: 0.65;
+    cursor: default;
+  }
+  label {
+    display: grid;
+    gap: var(--s1);
+    min-inline-size: 0;
+  }
+  label:has(input[type='checkbox']) {
+    display: flex;
+    gap: var(--s2);
+    min-block-size: 2.75rem;
+    align-items: center;
+  }
+  input[type='checkbox'] {
+    inline-size: 1.15rem;
+    block-size: 1.15rem;
+    accent-color: var(--primary);
+  }
+  :is(input:not([type='checkbox']), select, textarea) {
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--control-outline);
+    border-radius: var(--r8);
+    font: inherit;
+    min-block-size: var(--target);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 0.55rem 0.75rem;
+  }
+  summary {
+    cursor: pointer;
+    color: var(--primary);
+    padding-block: 0.75rem;
+  }
+  :is(video, audio, img, progress) {
+    max-inline-size: 100%;
+  }
+  [role='alert'] {
+    color: var(--danger);
+  }
+  .prose {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.7;
+  }
+  .inset {
+    padding-inline-start: var(--s4);
+    border-inline-start: 3px solid var(--accent);
+  }
+}

@@ -1,3 +1,5 @@
+import { LiveResource } from '@core/realtime/live-resource';
+import { effect as observe, untracked as outside } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -604,6 +606,10 @@ export class CategoriesPage implements OnInit, OnDestroy {
     });
   }
 
+  private readonly live = inject(LiveResource);
+  private readonly updates = observe(() => {
+    if (this.live.revision()) outside(() => this.loadCategories(true));
+  });
   ngOnInit(): void {
     this.loadDefaultArtwork();
     this.loadCategories();

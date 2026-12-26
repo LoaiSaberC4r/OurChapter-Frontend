@@ -1,0 +1,336 @@
+import {
+  Component,
+  inject,
+  input,
+  output,
+  signal,
+  DestroyRef,
+  computed,
+  OnInit,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { I18n, TranslatePipe } from '@core/i18n/i18n';
+import { PrivateRequests } from '@core/operations/private-requests';
+import { MemoriesDomain, MemoryComposerHandoff } from '@domains/memories/index';
+import type { CategoryModel } from '@domains/categories/index';
+import type { components } from '@generated/api';
+import { timer, type Subscription } from 'rxjs';
+
+export interface BulkRow {
+  id: string;
+  version: number | string;
+  title: string;
+}
+@Component({
+  selector: 'oc-bulk',
+  imports: [FormsModule, TranslatePipe],
+  template: ` <section class="oc-journey">
+    <div class="actions">
+      <button (click)="changed.emit(visible())">{{ 'memories.selectAll' | t }}</button>
+      @if (selection().length) {
+        <strong>{{ 'memories.selected' | t: { count: selection().length } }}</strong><button
+          (click)="changed.emit([])"
+        >
+          {{ 'memories.clear' | t }}
+        </button>
+      }
+    </div>
+    @if (uncertain()) {
+      <div class="sheet">
+        <p role="status">{{ 'memories.uncertainBulk' | t }}</p>
+        @for (name of names.values(); track $index) {
+          <bdi>{{ name }}</bdi>
+        }
+        <div class="actions">
+          @if (ticket) {
+            <button (click)="retry()" [disabled]="io.busy()">{{ 'common.retry' | t }}</button>
+          }
+          <button (click)="reconcile()" [disabled]="io.busy()">{{ 'memories.refresh' | t }}</button>
+        </div>
+      </div>
+    } @else if (selection().length && !running() && (!job || status())) {
+      <div class="sheet">
+        <label
+          >{{ 'memories.bulk' | t }}
+          <select [(ngModel)]="action">
+            @for (a of restore() ? ['restore'] : actions; track a) {
+              <option [value]="a">{{ 'memories.' + a | t }}</option>
+            }
+          </select></label
+        >
+        @if (!restore()) {
+          @if (action.includes('Categories')) {
+            <label
+              >{{ 'memories.category' | t
+              }}<select multiple [(ngModel)]="cats">
+                @for (c of categories(); track c.id) {
+                  <option [value]="c.id">{{ c.name }}</option>
+                }
+              </select></label
+            >
+          }
+          @if (action.includes('Tags')) {
+            <label>{{ 'memories.tagsList' | t }}<input [(ngModel)]="tags" /></label>
+          }
+          @if (action === 'updateOccurrenceDate') {
+            <label
+              >{{ 'memories.updateOccurrenceDate' | t }}<input type="date" [(ngModel)]="date"
+            /></label>
+          }
+        }
+        <button class="accent" (click)="submit()" [disabled]="io.busy() || !valid()">
+          {{ 'memories.apply' | t }}
+        </button>
+      </div>
+    }
+    @if (status(); as s) {
+      <div class="sheet">
+        <p role="status">
+          {{ 'memories.' + (running() ? 'pending' : s.state) | t }} ·
+          {{
+            'memories.bulkProgress'
+              | t: { done: +s.processed, total: +s.total, success: +s.succeeded }
+          }}
+        </p>
+        <progress
+          max="100"
+          [value]="+s.progress"
+          [attr.aria-label]="'memories.bulk' | t"
+        ></progress>
+        @if (running() && s.state !== 'cancel-requested') {
+          <button (click)="cancel(s.id)" [disabled]="io.busy()">{{ 'common.cancel' | t }}</button>
+        }
+        @if (resultOffset > 0) {
+          <button (click)="loadResults(resultOffset - 100)">{{ 'common.previous' | t }}</button>
+        }
+        @if (resultOffset + results().length < +s.total && results().length === 100) {
+          <button (click)="loadResults(resultOffset + 100)">{{ 'common.next' | t }}</button>
+        }
+        @for (row of results(); track row.source) {
+          <p>
+            <bdi>{{ names.get(row.source) ?? i18n.number(resultOffset + $index + 1) }}</bdi> ·
+            {{ outcome(row.outcome) | t }}
+          </p>
+        }
+      </div>
+    }
+    @if (io.error(); as e) {
+      <p role="alert">
+        {{ e | t }}
+        @if (job) {
+          <button (click)="poll()">{{ 'common.retry' | t }}</button>
+        }
+      </p>
+    }
+  </section>`,
+})
+export class BulkPanel implements OnInit {
+  private readonly handoff = inject(MemoryComposerHandoff);
+  ngOnInit() {
+    const pending = this.handoff.pendingBulk.get(this.restore());
+    if (pending) {
+      this.job = pending;
+      this.poll();
+    }
+  }
+  outcome(value?: string | null) {
+    switch (value) {
+      case 'succeeded':
+        return 'memories.succeeded';
+      case 'conflict':
+        return 'memories.bulkConflict';
+      case 'unavailable':
+        return 'errors.unavailable';
+      case 'invalid':
+        return 'memories.bulkInvalid';
+      case null:
+      case undefined:
+        return 'memories.unprocessed';
+      default:
+        return 'memories.failed';
+    }
+  }
+  readonly selection = input.required<BulkRow[]>();
+  readonly visible = input.required<BulkRow[]>();
+  readonly categories = input<readonly CategoryModel[]>([]);
+  readonly restore = input(false);
+  readonly changed = output<BulkRow[]>();
+  readonly done = output<void>();
+  readonly actions = [
+    'addCategories',
+    'removeCategories',
+    'replaceCategories',
+    'addTags',
+    'removeTags',
+    'updateOccurrenceDate',
+    'softDelete',
+  ];
+  action = 'addCategories';
+  tags = '';
+  cats: string[] = [];
+  date = '';
+  job = '';
+  resultOffset = 0;
+  names = new Map<string, string>();
+  readonly status = signal<components['schemas']['WorkStatus'] | null>(null);
+  readonly results = signal<components['schemas']['ItemResult'][]>([]);
+  readonly running = computed(
+    () =>
+      !!this.status() && !['completed', 'failed', 'cancelled'].includes(this.status()?.state ?? ''),
+  );
+  private readonly api = inject(MemoriesDomain);
+  protected readonly i18n = inject(I18n);
+  private timer?: Subscription;
+  private attempts = 0;
+  ticket?: ReturnType<MemoriesDomain['bulk']>;
+  readonly uncertain = signal(false);
+  retry() {
+    const ticket = this.ticket;
+    if (!ticket || this.io.busy()) return;
+    this.ticket = undefined;
+    this.send(ticket, true);
+  }
+  reconcile() {
+    this.ticket?.discard();
+    this.ticket = undefined;
+    this.uncertain.set(false);
+    this.io.error.set(null);
+    this.names.clear();
+    this.changed.emit([]);
+    this.done.emit();
+  }
+  readonly io = new PrivateRequests(() => {
+    this.timer?.unsubscribe();
+    this.ticket?.discard();
+    this.ticket = undefined;
+    this.job = '';
+    this.names.clear();
+    this.results.set([]);
+    this.status.set(null);
+  });
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.timer?.unsubscribe());
+  }
+  valid() {
+    return (
+      this.selection().length <= 1000 &&
+      (this.restore() ||
+        (this.action.includes('Categories')
+          ? this.cats.length > 0 && this.cats.length <= 100
+          : this.action.includes('Tags')
+            ? this.validTags()
+            : this.action === 'updateOccurrenceDate'
+              ? !!this.date
+              : true))
+    );
+  }
+  validTags() {
+    const tags = this.tags
+      .split(/[,،]/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    return tags.length > 0 && tags.length <= 100 && tags.every((t) => t.length <= 100);
+  }
+  submit() {
+    const rows = this.selection();
+    const action = this.restore() ? 'restore' : this.action;
+    if (
+      !this.valid() ||
+      !rows.length ||
+      this.io.busy() ||
+      !confirm(
+        this.i18n.t(`memories.${action}`) +
+          ' · ' +
+          this.i18n.number(rows.length) +
+          '\n' +
+          rows
+            .slice(0, 4)
+            .map((x) => x.title)
+            .join('\n'),
+      )
+    )
+      return;
+    this.names = new Map(rows.map((r) => [r.id, r.title]));
+    this.results.set([]);
+    this.status.set(null);
+    this.job = '';
+    const ticket = this.api.bulk({
+      items: rows.map(({ id, version }) => ({ id, version })),
+      action,
+      categories: action.includes('Categories') ? this.cats : undefined,
+      tags: action.includes('Tags')
+        ? this.tags
+            .split(/[,،]/)
+            .map((x) => x.trim())
+            .filter(Boolean)
+        : undefined,
+      date: action === 'updateOccurrenceDate' ? this.date : undefined,
+    });
+    this.send(ticket, false);
+  }
+  private send(ticket: ReturnType<MemoriesDomain['bulk']>, replay: boolean) {
+    this.io.write(
+      ticket.send(),
+      (r) => {
+        this.changed.emit([]);
+        this.uncertain.set(false);
+        this.job = r.id;
+        this.handoff.pendingBulk.set(this.restore(), r.id);
+        this.attempts = 0;
+        this.poll();
+      },
+      (error) => {
+        if (error.status === 0 || error.status >= 500) {
+          this.uncertain.set(true);
+          if (!replay) this.ticket = ticket;
+        } else {
+          ticket.discard();
+          this.uncertain.set(false);
+        }
+      },
+    );
+  }
+  poll() {
+    this.timer?.unsubscribe();
+    this.io.read(
+      this.api.bulkStatus(this.job),
+      (s) => {
+        this.status.set(s);
+        if (this.running()) {
+          if (++this.attempts < 90) this.timer = timer(2000).subscribe(() => this.poll());
+          else {
+            this.io.error.set('errors.slow');
+            this.attempts = 0;
+          }
+        } else {
+          this.handoff.pendingBulk.delete(this.restore());
+          this.loadResults(0, true);
+        }
+      },
+      'main',
+      (error) => {
+        if (error.status === 403 || error.status === 404) {
+          this.handoff.pendingBulk.delete(this.restore());
+          this.job = '';
+          this.status.set(null);
+          this.results.set([]);
+          this.names.clear();
+        }
+      },
+    );
+  }
+  loadResults(offset: number, refresh = false) {
+    this.io.read(
+      this.api.bulkItems(this.job, offset),
+      (items) => {
+        this.resultOffset = offset;
+        this.results.set(items);
+        if (refresh) this.done.emit();
+      },
+      'items',
+    );
+  }
+  cancel(id: string) {
+    this.io.write(this.api.bulkCancel(id), () => this.poll());
+  }
+}

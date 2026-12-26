@@ -97,6 +97,8 @@ const DIFF_LABELS: Readonly<Record<MemoryDiffField, MessageKey>> = {
   title: 'memories.conflictFieldTitle',
   date: 'memories.conflictFieldDate',
   location: 'memories.conflictFieldLocation',
+  latitude: 'memories.latitude',
+  longitude: 'memories.longitude',
   description: 'memories.conflictFieldDescription',
   photos: 'memories.conflictFieldPhotos',
   primary: 'memories.conflictFieldPrimary',
@@ -316,6 +318,57 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
                 [error]="locationError()"
               />
             </div>
+            <details class="oc-journey">
+              <summary>{{ 'memories.pin' | t }}</summary>
+              <div class="pin-picker" dir="ltr">
+                <button
+                  type="button"
+                  class="picker-map"
+                  [attr.aria-label]="'memories.pin' | t"
+                  (click)="pin($event)"
+                >
+                  <img src="land.svg" alt="" />
+                </button>
+                @if (
+                  form.controls.latitude.value !== null && form.controls.longitude.value !== null
+                ) {
+                  <span
+                    class="point"
+                    [style.inset-inline-start.%]="
+                      (180 + (form.controls.longitude.value ?? 0)) / 3.6
+                    "
+                    [style.inset-block-start.%]="(90 - (form.controls.latitude.value ?? 0)) / 1.8"
+                  ></span>
+                }
+              </div>
+              <div class="flow">
+                <label
+                  >{{ 'memories.latitude' | t
+                  }}<input
+                    type="number"
+                    min="-90"
+                    max="90"
+                    step="any"
+                    formControlName="latitude"
+                    #lat
+                /></label>
+                <label
+                  >{{ 'memories.longitude' | t
+                  }}<input
+                    type="number"
+                    min="-180"
+                    max="180"
+                    step="any"
+                    formControlName="longitude"
+                /></label>
+                <button
+                  type="button"
+                  (click)="form.patchValue({ latitude: null, longitude: null })"
+                >
+                  {{ 'memories.remove' | t }}
+                </button>
+              </div>
+            </details>
             <oc-field
               id="memory-description-input"
               testId="memory-description-input"
@@ -901,6 +954,31 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
     </oc-modal>
   `,
   styles: `
+    .pin-picker {
+      position: relative;
+      overflow: hidden;
+    }
+    .picker-map {
+      padding: 0;
+      display: block;
+      inline-size: 100%;
+      cursor: crosshair;
+      border: 0;
+    }
+    .picker-map img {
+      display: block;
+      inline-size: 100%;
+    }
+    .point {
+      position: absolute;
+      pointer-events: none;
+      inline-size: 1rem;
+      block-size: 1rem;
+      background: var(--danger);
+      border: 2px solid var(--surface);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
     .composer-page {
       gap: var(--s4);
       max-inline-size: 62rem;
@@ -1186,6 +1264,8 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
       nonNullable: true,
       validators: [civilDateValidator()],
     }),
+    latitude: new FormControl<number | null>(null),
+    longitude: new FormControl<number | null>(null),
     location: new FormControl('', {
       nonNullable: true,
       validators: [trimmedTextValidator(500, false)],
@@ -1853,6 +1933,8 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
       {
         title: c.title,
         date: c.date,
+        latitude: c.latitude == null ? null : Number(c.latitude),
+        longitude: c.longitude == null ? null : Number(c.longitude),
         location: c.location ?? '',
         description: c.description ?? '',
       },
@@ -1889,7 +1971,25 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
     this.hydratePhotoPreviews(photos);
   }
 
+  protected pin(event: MouseEvent) {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    if (!event.detail) {
+      (event.currentTarget as HTMLElement).closest('details')?.querySelector('input')?.focus();
+      return;
+    }
+    this.form.patchValue({
+      latitude: +(90 - ((event.clientY - rect.top) / rect.height) * 180).toFixed(5),
+      longitude: +(((event.clientX - rect.left) / rect.width) * 360 - 180).toFixed(5),
+    });
+  }
   private isDraftValid(): boolean {
+    const { latitude, longitude } = this.form.getRawValue();
+    if (
+      (latitude === null) !== (longitude === null) ||
+      Math.abs(latitude ?? 0) > 90 ||
+      Math.abs(longitude ?? 0) > 180
+    )
+      return false;
     if (this.form.invalid) return false;
     if (!this.form.controls.date.value.trim()) return false;
     const photos = this.photoIds();
@@ -1916,6 +2016,8 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
       primary,
       description: desc || null,
       location: loc || null,
+      latitude: this.form.controls.latitude.value,
+      longitude: this.form.controls.longitude.value,
       tags: cleanTags.length ? cleanTags : null,
       extras: extras.length ? extras : null,
       links: links.length ? links : null,

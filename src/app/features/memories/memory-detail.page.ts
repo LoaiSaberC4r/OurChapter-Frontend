@@ -1,3 +1,6 @@
+import { Discussion } from './discussion';
+import { LiveResource } from '@core/realtime/live-resource';
+import { effect, untracked } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -92,6 +95,7 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
 @Component({
   selector: 'oc-memory-detail-page',
   imports: [
+    Discussion,
     ReactiveFormsModule,
     RouterLink,
     TranslatePipe,
@@ -218,6 +222,14 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
                 <svg lucideCalendar [size]="16" aria-hidden="true"></svg>
                 <time [attr.datetime]="m.content.date">{{ formatCivil(m.content.date) }}</time>
               </span>
+              @if (
+                (m.content.latitude ?? null) !== null && (m.content.longitude ?? null) !== null
+              ) {
+                <span class="meta-item"
+                  >{{ 'memories.latitude' | t }} <bdi>{{ m.content.latitude }}</bdi> ·
+                  {{ 'memories.longitude' | t }} <bdi>{{ m.content.longitude }}</bdi></span
+                >
+              }
               @if (m.content.location) {
                 <span class="meta-item" data-testid="memory-detail-location">
                   <svg lucideMapPin [size]="16" aria-hidden="true"></svg>
@@ -431,6 +443,7 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
           </div>
         </section>
 
+        <oc-social [id]="m.id" [summary]="m.social" [expanded]="true" (changed)="reconcile()" />
         <!-- Non-intrusive Insights & Activity History -->
         <section
           class="oc-panel oc-stack"
@@ -489,7 +502,7 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
                 @for (act of activities(); track act.id) {
                   <li class="oc-row oc-between act-row">
                     <span>
-                      <bdi>{{ act.action }}</bdi>
+                      <bdi>{{ act.author }}</bdi> · {{ act.description || ('memories.edit' | t) }}
                       @if (act.version) {
                         <small class="oc-metadata">
                           ({{
@@ -867,6 +880,46 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
     });
   }
 
+  private readonly live = inject(LiveResource);
+  private refreshSub?: Subscription;
+  private related = new Subscription();
+  private history = new Subscription();
+  private stopRelated() {
+    this.related.unsubscribe();
+    this.history.unsubscribe();
+    this.loadingActivities.set(false);
+    this.qualityWarnings.set([]);
+    this.duplicateSuggestions.set([]);
+    this.activities.set([]);
+    this.hasMoreActivities.set(false);
+    this.heroUrl.set('');
+    this.previewUrls.set({});
+  }
+  private readonly updates = effect(() => {
+    if (this.live.revision()) untracked(() => this.reconcile());
+  });
+  protected reconcile() {
+    if (!this.currentId || this.loading()) return;
+    this.refreshSub?.unsubscribe();
+    this.refreshSub = this.memoriesDomain.get(this.currentId).subscribe({
+      next: (view) => {
+        if (view.id !== this.currentId) return;
+        const changed = view.version !== this.memory()?.version;
+        this.memory.set(view);
+        if (changed) {
+          this.stopRelated();
+          this.hydrateMedia(view);
+          this.loadSupportingInsights(view.id);
+        } else this.loadHistory(view.id);
+      },
+      error: () => {
+        this.stopRelated();
+        this.memory.set(null);
+        this.loadError.set(true);
+      },
+    });
+    this.track(this.refreshSub);
+  }
   ngOnInit(): void {
     const routeSub = this.route.paramMap.subscribe((params) => {
       const id = params.get('id') ?? '';
@@ -875,24 +928,30 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
         this.loading.set(false);
         return;
       }
+      if (this.currentId !== id) {
+        this.request?.unsubscribe();
+        this.refreshSub?.unsubscribe();
+        this.memory.set(null);
+        this.previewUrls.set({});
+      }
       this.currentId = id;
       this.loadMemory();
     });
     this.track(routeSub);
   }
 
+  private request?: Subscription;
   protected loadMemory(): void {
+    this.request?.unsubscribe();
+    this.refreshSub?.unsubscribe();
+    this.stopRelated();
     if (!this.currentId) return;
     this.loading.set(true);
     this.loadError.set(false);
     this.unavailable.set(false);
-    this.heroUrl.set('');
-    this.qualityWarnings.set([]);
-    this.duplicateSuggestions.set([]);
-    this.activities.set([]);
-    this.hasMoreActivities.set(false);
+    this.memory.set(null);
 
-    const sub = this.memoriesDomain.get(this.currentId).subscribe({
+    const sub = (this.request = this.memoriesDomain.get(this.currentId).subscribe({
       next: (view) => {
         this.memory.set(view);
         this.loading.set(false);
@@ -911,7 +970,7 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
           this.loadError.set(true);
         }
       },
-    });
+    }));
     this.track(sub);
   }
 
@@ -1031,12 +1090,12 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
     const sub = this.memoriesDomain.activities(m.id, before).subscribe({
       next: (rows) => {
         this.activities.update((cur) => [...cur, ...rows]);
-        this.hasMoreActivities.set(rows.length >= 20);
+        this.hasMoreActivities.set(rows.length >= 50);
         this.loadingActivities.set(false);
       },
       error: () => this.loadingActivities.set(false),
     });
-    this.track(sub);
+    this.history.add(sub);
   }
 
   protected openDuplicateModal(): void {
@@ -1121,6 +1180,7 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
   }
 
   private hydrateMedia(view: MemoryViewModel): void {
+    this.related = new Subscription();
     const primaryId = view.content.primary ?? view.content.photos[0];
     if (primaryId) {
       const heroSub = this.media.acquirePreview(primaryId, 'preview').subscribe({
@@ -1129,7 +1189,7 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
           /* fallback to thumb */
         },
       });
-      this.track(heroSub);
+      this.related.add(heroSub);
     }
     for (const id of view.content.photos) {
       const sub = this.media.acquirePreview(id, 'small').subscribe({
@@ -1138,7 +1198,7 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
           /* fallback icon */
         },
       });
-      this.track(sub);
+      this.related.add(sub);
     }
   }
 
@@ -1147,22 +1207,27 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
       next: (rows) => this.qualityWarnings.set(rows),
       error: () => this.qualityWarnings.set([]),
     });
-    this.track(qSub);
+    this.related.add(qSub);
 
     const dSub = this.memoriesDomain.duplicateSuggestions(id).subscribe({
       next: (rows) => this.duplicateSuggestions.set(rows),
       error: () => this.duplicateSuggestions.set([]),
     });
-    this.track(dSub);
-
+    this.related.add(dSub);
+    this.loadHistory(id);
+  }
+  private loadHistory(id: string) {
+    this.history.unsubscribe();
+    this.history = new Subscription();
+    this.loadingActivities.set(false);
     const aSub = this.memoriesDomain.activities(id).subscribe({
       next: (rows) => {
         this.activities.set(rows);
-        this.hasMoreActivities.set(rows.length >= 20);
+        this.hasMoreActivities.set(rows.length >= 50);
       },
       error: () => this.activities.set([]),
     });
-    this.track(aSub);
+    this.history.add(aSub);
   }
 
   private track(sub: Subscription): void {
@@ -1171,6 +1236,7 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
   }
 
   private cancelSubs(): void {
+    this.stopRelated();
     for (const sub of this.subs) sub.unsubscribe();
     this.subs.clear();
   }
