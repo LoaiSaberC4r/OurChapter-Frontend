@@ -36,6 +36,7 @@ var settings = new Dictionary<string, string?> {
     ["Backup:Mode"] = "ProviderManaged",
     ["Worker:Mode"] = "Embedded",
     ["Worker:Profile"] = "LowResource",
+    ["Logging:LogLevel:OurChapter.Api.ProblemMiddleware"]="Information",
     ["Worker:MinPollIntervalMs"] = "250",
     ["Worker:MaxPollIntervalMs"] = "1000",
     ["EmailOutbox:Enabled"] = "false", ["PublicOrigin"] = "https://example.test", ["Rendering:Browser"] = Environment.GetEnvironmentVariable("OC_BROWSER") ?? @"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -43,7 +44,41 @@ var settings = new Dictionary<string, string?> {
 };
 if (Environment.GetEnvironmentVariable("OC_FFMPEG") is { Length: > 0 } ffmpegPath) settings["Tools:FfmpegPath"] = ffmpegPath;
 if (Environment.GetEnvironmentVariable("OC_FFPROBE") is { Length: > 0 } ffprobePath) settings["Tools:FfprobePath"] = ffprobePath;
-var config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+var published = Environment.GetEnvironmentVariable("OC_LOCAL_PUBLISH");
+var production = published != null && Environment.GetEnvironmentVariable("OC_PUBLISH_ENVIRONMENT") != "Development";
+var samples = Environment.GetEnvironmentVariable("OC_SAMPLE_DIR");
+void Stage(string name) {
+    if (samples != null) File.WriteAllText(Path.Combine(samples, "stage"), name);
+}
+if (samples != null) Directory.CreateDirectory(samples);
+if (published != null)
+{
+    var path = Path.GetFullPath(published);
+    if (!path.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetTempPath()) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("Use a disposable published site under TEMP.");
+    hostDll = Path.Combine(path, "OurChapter.Api.dll");
+    if (production)
+    {
+        var secure = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(cs) {
+            Encrypt = Microsoft.Data.SqlClient.SqlConnectionEncryptOption.Mandatory,
+            TrustServerCertificate = false
+        };
+        settings["ConnectionStrings:Database"] = secure.ConnectionString;
+    }
+    settings["Storage:EncryptedVolumes"]="true";
+    settings["Database:AtRestEncryption"]="ProviderManaged";
+    settings["Database:ProviderManagedEncryptionConfirmed"]="true";
+    settings["Keys:CertificatePath"]=Path.Combine(temp.FullName,"test.pfx");
+    settings["Keys:CertificatePassword"]=Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+    using var rsa=RSA.Create(2048);
+    var req=new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=OurChapter-Fixture",rsa,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
+    using var certificate=req.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5),DateTimeOffset.UtcNow.AddDays(1));
+    await File.WriteAllBytesAsync(settings["Keys:CertificatePath"]!,certificate.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pfx,settings["Keys:CertificatePassword"]));
+}
+// Fixture setup/cleanup always uses the loopback-only integrated test connection.
+// Pass the strict TLS connection unchanged to the published Production host.
+var fixtureSettings = new Dictionary<string,string?>(settings) { ["ConnectionStrings:Database"] = cs };
+var config = new ConfigurationBuilder().AddInMemoryCollection(fixtureSettings).Build();
 var services = new ServiceCollection();
 services.AddSingleton<IConfiguration>(config);
 services.AddLogging();
@@ -59,11 +94,28 @@ info.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
 info.Environment["DOTNET_ENVIRONMENT"] = "Development";
 info.Environment["ASPNETCORE_URLS"] = origin.AbsoluteUri;
 foreach (var setting in settings) info.Environment[setting.Key.Replace(":", "__")] = setting.Value;
+if (samples != null) {
+    info.Environment["DOTNET_STARTUP_HOOKS"]=typeof(StartupHook).Assembly.Location;
+    Stage("startup");
+}
+if (published != null) {
+    if(production) {
+        info.Environment["ASPNETCORE_ENVIRONMENT"]="Production";
+        info.Environment["DOTNET_ENVIRONMENT"]="Production";
+    }
+    var external=Path.Combine(temp.FullName,"host.json");
+    await File.WriteAllTextAsync(external,"""{"Worker":{"Mode":"Standalone"},"Spa":{"Enabled":true}}""");
+    info.Environment["OURCHAPTER_CONFIG_FILE"]=external;
+}
 using var server = new Process { StartInfo = info };
 info.RedirectStandardOutput = true;
 server.OutputDataReceived += (_, line) => {
     var match = System.Text.RegularExpressions.Regex.Match(line.Data ?? "", @"Failure (\w+Exception) ([a-f0-9]{32})");
-    if (match.Success) Console.Error.WriteLine(match.Value);
+    if (match.Success) Console.Error.WriteLine("Failure " + match.Groups[1].Value);
+    if (line.Data?.Contains("certificate chain was issued by an authority that is not trusted",StringComparison.OrdinalIgnoreCase)==true)
+        Console.Error.WriteLine("Published host rejected the SQL certificate chain.");
+    var endpoint = System.Text.RegularExpressions.Regex.Match(line.Data ?? "", @"\b(GET|POST|PUT|DELETE).*?(/api/v1/[a-z-]+).*?\s(?:500|429)\s+[a-f0-9]{32}");
+    if(endpoint.Success)Console.Error.WriteLine("Failed route "+endpoint.Groups[1].Value+" "+endpoint.Groups[2].Value);
 };
 var created = false;
 var launched = false;
@@ -87,6 +139,19 @@ try {
         await Task.Delay(500);
     }
     if (server.HasExited) throw new InvalidOperationException("Fixture port in use.");
+    if (published != null) {
+        foreach(var route in new[]{"app/memories","app/memories?view=book","app/memories/"+Guid.NewGuid(),"app/notifications","app/journey","app/journey?mode=map","app/recovery","app/capsules","app/capsules/new","app/capsules/"+Guid.NewGuid(),"app/capsules/"+Guid.NewGuid()+"/edit"}) {
+            using var html=await client.GetAsync(route);
+            if(!html.IsSuccessStatusCode || html.Content.Headers.ContentType?.MediaType!="text/html" || !html.Headers.Contains("Content-Security-Policy")) throw new InvalidOperationException("SPA routing failed");
+        }
+        using var worker=await client.GetAsync("push-worker.js");
+        if (!worker.IsSuccessStatusCode || worker.Content.Headers.ContentType?.MediaType=="text/html") throw new InvalidOperationException("Worker routing failed");
+        if ((await client.GetAsync("api/v1/account")).StatusCode!=HttpStatusCode.Unauthorized ||
+            (await client.GetAsync("missing.js")).StatusCode!=HttpStatusCode.NotFound)
+            throw new InvalidOperationException("Fallback crossed an API or static boundary");
+        Console.WriteLine($"Published {info.Environment["DOTNET_ENVIRONMENT"]} API ready. Eleven SPA links, service worker, missing script and protected API verified.");
+    }
+    if(samples!=null){Stage("idle");await Task.Delay(4000);Stage("seed");}
     var regenerated = Environment.GetEnvironmentVariable("OC_OPENAPI");
     if (!string.IsNullOrEmpty(regenerated))
         await File.WriteAllBytesAsync(regenerated, await client.GetByteArrayAsync("openapi/v1.json"));
@@ -165,7 +230,7 @@ try {
         var sheet=new Canvas(Guid.NewGuid(),1000,1000,[new Element(Guid.NewGuid(),"text",40,80,800,100,0,Text:"Chapter ذكرى",FontSize:34)]);
         book=await Create("books",new NewBook(Guid.NewGuid(),new Design("Fixture",[sheet])));
     }
-    Console.WriteLine($"Disposable seed {id}: book {book}, media {media}, memory {memory}");
+    Stage("browser");
     // Jobs are processed by the API host's Embedded worker mode (Worker:Mode=Embedded).
     // Disposable loopback-only test harness helper for offline outbox proof reading and expiry setup.
     helper.Prefixes.Add(helperOrigin);
@@ -241,6 +306,23 @@ try {
     tests.BeginOutputReadLine();
     tests.BeginErrorReadLine();
     await tests.WaitForExitAsync();
+    if(samples!=null){
+        Stage("settle");await Task.Delay(6000);
+        server.Kill(true);await server.WaitForExitAsync();
+        Stage("restart");
+        using var restart=Process.Start(info)!;
+        restart.BeginOutputReadLine();
+        try {
+            for(var i=0;;i++) {
+                if(restart.HasExited||i>100)throw new InvalidOperationException("Restart failed");
+                try{if((await client.GetAsync("health/ready")).IsSuccessStatusCode)break;}catch(HttpRequestException){}
+                await Task.Delay(500);
+            }
+            Stage("recovered");
+            var check=await client.GetAsync("api/v1/memories?limit=1");
+            check.EnsureSuccessStatusCode();await Task.Delay(3000);
+        }finally{if(!restart.HasExited){restart.Kill(true);await restart.WaitForExitAsync();}}
+    }
     return tests.ExitCode;
 }
 finally {
@@ -249,6 +331,9 @@ finally {
     if (helperLoop != null) try { await helperLoop; } catch { }
     if(pump!=null)try{await pump;}catch(OperationCanceledException){}catch(Exception e){Console.Error.WriteLine("Worker failure "+e.GetType().Name);}
     if(launched&&!server.HasExited){server.Kill(true);await server.WaitForExitAsync();}
-    if(created&&db.Database.GetDbConnection().Database==dbName)await db.Database.EnsureDeletedAsync();
-    if(temp.Parent?.FullName==Path.TrimEndingDirectorySeparator(Path.GetTempPath())&&temp.Name.StartsWith("oc-fixture-"))temp.Delete(true);
+    try {
+        if(created&&db.Database.GetDbConnection().Database==dbName)await db.Database.EnsureDeletedAsync();
+    } finally {
+        if(temp.Parent?.FullName==Path.TrimEndingDirectorySeparator(Path.GetTempPath())&&temp.Name.StartsWith("oc-fixture-"))temp.Delete(true);
+    }
 }
