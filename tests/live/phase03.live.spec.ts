@@ -1,6 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { liveLogin, liveLogout, liveRequest } from '../fixtures/live';
 
+function stage(name: string) {
+  const dir = process.env['OC_SAMPLE_DIR'];
+  if (dir) writeFileSync(join(dir, 'stage'), name);
+}
+test.afterEach(() => stage('browser'));
 function solidPng(
   width = 64,
   height = 64,
@@ -175,18 +182,23 @@ test.describe('Phase 03 Live Backend Integration (Categories, Memories & Tags)',
       await liveLogin(partner, 'partner');
       await liveLogin(outsider, 'outsider');
 
+      stage('photo-library');
       // Upload 2 distinct ready photos so multi-photo primary rules and grouping work on real media
       await uploadSharedPhotoViaUi(founder, 'sunset-a.png', [200, 109, 81]);
       await uploadSharedPhotoViaUi(founder, 'sunset-b.png', [78, 124, 109]);
 
+      stage('create');
       // Select 2 photos from Media Library -> Create Memory -> verify primary required -> create inline category -> tags & link
       await spaNavigate(founder, '/app/media');
       await expect(founder.getByTestId('media-grid')).toBeVisible();
       await founder.getByTestId('media-filter-photo').click();
-      const selectBtns = founder.locator('[data-testid^="media-select-"]');
+      const selectBtns = founder
+        .getByTestId('media-grid')
+        .locator('[data-testid^="media-select-"]');
       await expect(selectBtns.nth(1)).toBeVisible({ timeout: 15_000 });
       await selectBtns.nth(0).click();
       await selectBtns.nth(1).click();
+      await expect(founder.getByTestId('media-selected-count')).toContainText('2');
       await founder.getByTestId('selection-create-memory').click();
       await expect(founder).toHaveURL(/\/app\/memories\/new$/);
       await expect(founder.getByTestId('composer-primary-required')).toBeVisible();
@@ -200,6 +212,9 @@ test.describe('Phase 03 Live Backend Integration (Categories, Memories & Tags)',
       await founder.getByTestId('memory-title-input').fill('Nile Coffee Morning');
       await founder.getByTestId('memory-date-input').fill('2026-05-14');
       await founder.getByTestId('memory-location-input').fill('Zamalek');
+      await founder.locator('details.oc-journey summary').click();
+      await founder.locator('[formcontrolname=latitude]').fill('30.061');
+      await founder.locator('[formcontrolname=longitude]').fill('31.219');
       await founder.getByTestId('memory-description-input').fill('Fresh espresso by the river.');
       await founder.locator('[data-testid^="set-primary-"]').first().click();
 
@@ -220,12 +235,16 @@ test.describe('Phase 03 Live Backend Integration (Categories, Memories & Tags)',
       await spaNavigate(outsider, `/app/memories/${createdMemoryId}`);
       await expect(outsider.getByTestId('memory-detail-unavailable')).toBeVisible();
 
+      stage('edit');
       // Concurrent partner edit -> 409 conflict preservation & explicit retry
       await spaNavigate(founder, `/app/memories/${createdMemoryId}/edit`);
       await expect(founder.getByTestId('memory-composer-form')).toBeVisible();
       await spaNavigate(partner, `/app/memories/${createdMemoryId}/edit`);
       await expect(partner.getByTestId('memory-composer-form')).toBeVisible();
 
+      await partner.locator('details.oc-journey summary').click();
+      await expect(partner.locator('[formcontrolname=latitude]')).toHaveValue('30.061');
+      await expect(partner.locator('[formcontrolname=longitude]')).toHaveValue('31.219');
       await partner.getByTestId('memory-location-input').fill('Maadi');
       await partner.getByTestId('composer-submit').click();
       await expect(partner).toHaveURL(new RegExp(`/app/memories/${createdMemoryId}$`));
@@ -239,6 +258,7 @@ test.describe('Phase 03 Live Backend Integration (Categories, Memories & Tags)',
         'Nile Coffee Morning Updated',
       );
 
+      stage('restore');
       // Duplicate memory, then delete & restore copy
       await founder.getByTestId('memory-detail-duplicate').click();
       await founder.getByTestId('duplicate-title-input').fill('Coffee Copy');
@@ -253,14 +273,18 @@ test.describe('Phase 03 Live Backend Integration (Categories, Memories & Tags)',
       await founder.getByTestId('deleted-mem-restore').first().click();
       await expect(founder.getByTestId('deleted-mem-notice')).toBeVisible();
 
+      stage('grouping');
       // Grouping accept creates exactly 1 memory without duplicate POST /memories
       await spaNavigate(founder, '/app/media');
       await expect(founder.getByTestId('media-grid')).toBeVisible();
       await founder.getByTestId('media-filter-photo').click();
-      const mediaSelects = founder.locator('[data-testid^="media-select-"]');
+      const mediaSelects = founder
+        .getByTestId('media-grid')
+        .locator('[data-testid^="media-select-"]');
       await expect(mediaSelects.nth(1)).toBeVisible({ timeout: 15_000 });
       await mediaSelects.nth(0).click();
       await mediaSelects.nth(1).click();
+      await expect(founder.getByTestId('media-selected-count')).toContainText('2');
       await founder.getByTestId('selection-group').click();
       await expect(founder.getByTestId('grouping-accept-0')).toBeVisible();
       await founder.getByTestId('grouping-accept-0').click();
@@ -349,4 +373,51 @@ test.describe('Phase 03 Live Backend Integration (Categories, Memories & Tags)',
       await outsiderCtx.close();
     }
   });
+});
+
+test('Incremental primary selection and explicit replay after a committed response is lost', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await liveLogin(page, 'founder');
+  await uploadSharedPhotoViaUi(page, 'first.png', [170, 66, 80]);
+  await uploadSharedPhotoViaUi(page, 'second.png', [132, 48, 121]);
+  stage('retry');
+  await spaNavigate(page, '/app/memories/new');
+  await page.getByTestId('memory-title-input').fill('Spring');
+  await page.getByTestId('memory-date-input').fill('2026-05-14');
+  await page.locator('[data-testid^=composer-cat-]').first().click();
+  for (const n of [0, 1]) {
+    await page.getByTestId('composer-pick-photos').click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.locator('[data-testid^=picker-item-] button.tile-select').nth(n).click();
+    await dialog.getByTestId('picker-confirm').click();
+    await expect(
+      page.getByTestId(n === 0 ? 'primary-photo-badge' : 'composer-primary-required'),
+    ).toBeVisible();
+  }
+  await page.locator('[data-testid^=set-primary-]').first().click();
+  let attempts = 0,
+    initial = '',
+    id = '';
+  await page.route(/\/api\/v1\/memories\?operation=/, async (route) => {
+    attempts++;
+    const url = route.request().url();
+    if (attempts === 1) {
+      initial = url;
+      const response = await route.fetch({ maxRetries: 0 });
+      expect(response.ok()).toBeTruthy();
+      id = ((await response.json()) as { id: string }).id;
+      await route.abort();
+    } else {
+      expect(initial === url).toBeTruthy();
+      await route.continue();
+    }
+  });
+  await page.getByTestId('composer-submit').click();
+  await page.getByTestId('composer-retry-ticket').click();
+  await expect(page.getByTestId('memory-detail-title')).toContainText('Spring');
+  expect(new URL(page.url()).pathname.endsWith('/' + id)).toBeTruthy();
+  expect(attempts).toBe(2);
+  await liveLogout(page);
 });

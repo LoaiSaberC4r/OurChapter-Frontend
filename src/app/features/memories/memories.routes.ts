@@ -30,6 +30,20 @@ const detailInfo: RouteInfo = {
 };
 
 // Static routes ('new') MUST stay ahead of parameterized routes (':id', ':id/edit').
+export const RECOVERY_ROUTES: Routes = [
+  {
+    path: '',
+    canActivate: [authorize],
+    title: 'memories.recovery',
+    data: {
+      ...listInfo,
+      title: 'memories.recovery',
+      label: 'memories.recovery',
+      breadcrumb: 'memories.recovery',
+    },
+    loadComponent: () => import('./recovery.page').then((m) => m.RecoveryPage),
+  },
+];
 export const MEMORIES_ROUTES: Routes = [
   {
     path: '',

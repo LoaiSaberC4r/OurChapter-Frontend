@@ -22,6 +22,12 @@ The loopback preview sets no-store, nosniff, no-referrer and a restrictive Conte
 
 Suppress request bodies, credentials, operator details, sensitive paths, invite or QR references and query values in every proxy and telemetry layer. Do not enable service-worker caching of private content. Only display validated HTTPS destinations after deliberate navigation and use noopener and noreferrer for a separate context. Keep the player visible. No untrusted HTML or sanitizer overrides. Treat an authorized object URL as an ephemeral capability. Browser memory cannot protect against an already-compromised origin. Investigate a separately approved BFF if durable sign-in is required.
 
+## Phase 04 workspace
+
+The authenticated workspace uses one WatchSpace stream with the existing negotiated header-only Long Polling transport. The server rechecks the session and space before sending a count hint. The client rereads scoped resources. Personal favorites stay out of partner audit events. The private request helper cancels outstanding work and rejects late results on lifecycle changes. Refreshing the same authorized profile preserves an explicit language toggle. A changed account locale or zone is applied on validation.
+
+A memory selection, pending bulk job receipt, scroll location and sensitive search filters have no durable browser representation. Non-sensitive routing fields and a random local lookup handle support navigation. After a full reload the handle expires. Protected attachment bytes are requested from the authorized capsule route on explicit access. No locked media is staged into the shared preview pool. The browser worker handles push and click only and never caches data. A push subscription belongs to the browser, and its server receipt stays in memory. On access loss the client attempts browser unsubscribe. Provider delivery, expiry after reload and cross-device behavior require configured push testing.
+
 ## Evidence and residual risk
 
 Review [session and guard tests](../../src/app/core/auth/session.spec.ts), [cooperation tests](../../tests/e2e/cooperation.spec.ts), [live suites](../../tests/live) and [the verification ledger](../verification/OC-FE-MASTER-001.md). Do not enable Playwright traces with real credentials. Use disposable fixture accounts and keep raw print exports and live logs out of Git. Future operators must separately test their exact administered action, cross-tenant denial, revocation and the effective hosted policies.

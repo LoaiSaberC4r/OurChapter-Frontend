@@ -11,7 +11,7 @@ const groups = {
   search: ['M07', '/app/memories', 2],
   categories: ['M04', '/app/categories', 2, 'UX-G04'],
   books: ['M08', '/app/books', 3],
-  interactions: ['M11', '/app/memories/:id /app/books/:id/read', 2],
+  interactions: ['M11', '/app/memories /app/memories/:id', 4],
   activity: ['M11', '/app/home', 2],
   activities: ['M11', '/app/home', 2],
   exports: ['M12 M21', '/app/exports/:id', 4, 'UX-G08'],
@@ -27,7 +27,9 @@ const groups = {
   storage: ['M06 M21', '/app/settings/data', 4],
 };
 
-function journey(route) {
+function journey(route, method) {
+  if (route === '/api/v1/books/{id}' && method === 'GET')
+    return ['M08 M17', '/app/journey/linked-book/:id', 4];
   const [, , , group, resource, action] = route.split('/');
   if (group === 'auth') {
     return [
@@ -39,7 +41,7 @@ function journey(route) {
   if (group === 'account' && !resource) return ['M01 M22', '/app/settings/profile', 1];
   if (group === 'books') {
     if (resource === 'quick') return ['M08', '/app/books/quick', 3];
-    if (resource === 'automatic') return ['M07 M08', '/app/books/automatic/read', 3, 'UX-G03'];
+    if (resource === 'automatic') return ['M07 M08', '/app/memories?view=book', 4];
     if (resource === 'playback') return ['M10', '/app/books/:id/read', 3];
     if (action === 'preview') return ['M12', '/app/books/:id/export', 4, 'UX-G06'];
     if (action === 'revisions' || action === 'versions')
@@ -49,7 +51,9 @@ function journey(route) {
   }
   if (group === 'media' && !resource) return ['M06', '/app/media', 2, 'UX-G02'];
   if (group === 'journey' && resource === '{mode}') return ['M14', '/app/journey', 4, 'UX-G05'];
-  if (group === 'memories' && !resource) return ['M05 M07', '/app/memories', 2, 'UX-G03'];
+  if (group === 'memories' && !resource) return ['M05 M07', '/app/memories', 4];
+  if (group === 'memories' && resource === 'bulk-operations')
+    return ['M05 M18', '/app/memories /app/recovery', 4];
   if (group === 'memories' && resource === '{id}') return ['M05', '/app/memories/:id', 2];
   if (group === 'activities' && resource === 'export') return ['M21', '/app/settings/data', 4];
   if (!groups[group]) throw new Error('Unmapped route ' + route);
@@ -66,7 +70,7 @@ export function coverage(rows) {
     'response/status',
     'transport',
     'generated symbol',
-    'UI consumer (future) or non-UI',
+    'UI consumer or non-UI',
     'phase',
     'status',
     'test',
@@ -78,7 +82,7 @@ export function coverage(rows) {
   ];
   const csv = [columns];
   for (const row of rows) {
-    const [module, screen, phase, gap = ''] = journey(row.path);
+    const [module, screen, phase, gap = ''] = journey(row.path, row.method);
     const { method, path, access, request, response, transport, name, fields, params } = row;
     const workflow = /\/media\/uploads/.test(path)
       ? 'upload'
@@ -87,6 +91,11 @@ export function coverage(rows) {
         : /\/generation\/jobs|\/bulk-operations|\/imports/.test(path)
           ? 'job'
           : '';
+    const integrated =
+      /^\/api\/v1\/(?:journey|capsules|notifications|deleted|interactions|memories\/bulk-operations|books\/automatic)(?:\/|$)/.test(
+        path,
+      ) ||
+      (method === 'GET' && (path === '/api/v1/memories' || path === '/api/v1/books/{id}'));
     csv.push([
       method,
       path,
@@ -98,11 +107,13 @@ export function coverage(rows) {
       'ApiOperations[' + JSON.stringify(name) + ']',
       screen,
       'WP-02 / phase ' + phase,
-      'typed client ready; feature future',
+      integrated
+        ? 'wired in Phase 04, see verification ledger for evidence'
+        : 'typed client ready; feature status in ledger',
       'contracts:check ' + name,
       gap,
       fields.includes('operation') ? 'operation' : '',
-      fields.filter((p) => /version$/i.test(p)).join(' '),
+      [...new Set([...fields, ...params].filter((p) => /version$/i.test(p)))].join(' '),
       params.filter((p) => /^(offset|limit|before|after)$/i.test(p)).join(' '),
       workflow,
     ]);

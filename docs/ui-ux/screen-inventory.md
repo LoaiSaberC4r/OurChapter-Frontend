@@ -1,6 +1,19 @@
 # Screen inventory and delivery boundaries
 
-Phase 0 (S01–S02) and Phase 01 (S03–S09, S27–S29; mapped to FE-001 through FE-012) are implemented production routes in this branch (`codex/oc-fe-master-002`). Remaining rows (Phases 2–4) are specifications for upcoming phases. The catalog, Studio, transport and sign-in proofs remain development-only. Each screen inherits [interaction states](interaction-states.md), including direction, device layouts and negative cases. For complete request parameters, grants, operation keys, response schemas and per-route test keys, use [the 203-operation ledger](../api/operation-coverage.csv) and [Phase 01 API Integration Matrix](../api/phase-01-integration-matrix.md). Paths in the last column are relative to /api/v1.
+Use the [operation ledger](../api/operation-coverage.csv) for current transport ownership and the [Phase 04 ledger](../verification/OC-FE-MASTER-006.md) for implemented scope and limits. Earlier planning rows are historical. Authenticated paths below are relative to /app. The proof applications remain development-only.
+
+| Surface | Entry | Reads and actions |
+|---|---|---|
+| Workspace | home and authenticated shell | Dashboard summaries, notice count, active-space invalidation and shortcuts |
+| Explore | memories with view gallery, timeline, category or book | Search, sort, combined filters, reading position, detail, selection, bulk progress and item outcomes |
+| Memory | memories/new, memories/:id and edit | Primary photo selection, coordinates, history, favorites, reactions, threaded comments and linked media |
+| Rediscover | journey with mode and optional review year | Journey stats, discovery lists, year and month views, named places and optional coordinates |
+| Linked book | journey/linked-book/:id | Read-only book preview reached through an authorized capsule or notification, with page and memory links |
+| Inbox | notifications | Read and mark actions, preferences, browser subscription controls |
+| Time capsule | capsules, capsules/new, capsules/:id and capsules/:id/edit | Draft attachments, recipients, local civil time, sealing and authorized contents |
+| Recovery | recovery | Type filter, versioned restoration and partner decisions, bulk memory recovery |
+
+Private search, tag, place and identity values stay out of navigation URLs. A short-lived in-memory filter handle supports return navigation inside the same authenticated workspace.
 
 ## Phase 01 Delivery Status (FE-001 through FE-012)
 

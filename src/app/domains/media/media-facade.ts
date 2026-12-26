@@ -90,6 +90,14 @@ export class MediaDomain {
     return this.uploads.recover(checkpoint, { file, scope: checkpoint.scope });
   }
 
+  capsuleUploads() {
+    return new MediaUploadManager(this.uploads, this.media);
+  }
+  capsuleMedia(capsule: string, file: string) {
+    return this.media
+      .readBounded(file, 'original', { capsule, maxTotalBytes: 500_000_000 })
+      .pipe(map((part) => ({ handle: this.media.objectUrl(part.blob), mime: part.mime })));
+  }
   createUploadManager(): MediaUploadManager {
     return new MediaUploadManager(this.uploads, this.media, this.checkpointStore);
   }

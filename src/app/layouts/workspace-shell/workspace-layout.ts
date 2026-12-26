@@ -7,6 +7,9 @@ import {
   OnDestroy,
   signal,
 } from '@angular/core';
+import { BrowserPush } from '@core/operations/browser-push';
+import { LiveResource } from '@core/realtime/live-resource';
+import { untracked } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { SessionCoordinator } from '@core/auth/session';
@@ -27,6 +30,10 @@ const MEMBER_ITEMS: readonly NavigationItem[] = [
   { path: '/app/memories', label: 'navigation.memories', scope: 'member', primary: true },
   { path: '/app/categories', label: 'navigation.categories', scope: 'member', primary: true },
   { path: '/app/media', label: 'navigation.media', scope: 'member', primary: true },
+  { path: '/app/journey', label: 'memories.journey', scope: 'member', primary: false },
+  { path: '/app/notifications', label: 'memories.inbox', scope: 'member', primary: false },
+  { path: '/app/capsules', label: 'memories.capsules', scope: 'member', primary: false },
+  { path: '/app/recovery', label: 'memories.recovery', scope: 'member', primary: false },
   { path: '/app/settings/space', label: 'navigation.space', scope: 'member', primary: false },
   { path: '/app/settings/profile', label: 'navigation.profile', scope: 'account', primary: false },
   {
@@ -45,6 +52,7 @@ const UNPAIRED_ITEMS: readonly NavigationItem[] = [
 
 @Component({
   selector: 'oc-workspace-layout',
+  providers: [LiveResource],
   imports: [RouterOutlet, TranslatePipe, WorkspaceShell, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -152,7 +160,25 @@ export class WorkspaceLayout implements OnDestroy {
     return items;
   });
 
+  private readonly push = inject(BrowserPush);
+  private readonly live = inject(LiveResource);
+  private readonly liveSpace = computed(() => this.session.space()?.id);
   constructor() {
+    effect(() => {
+      const space = this.liveSpace();
+      untracked(() => {
+        if (space) void this.push.bindExisting();
+        if (space)
+          void this.live.follow(
+            { kind: 'space', id: space, version: 0 },
+            async () => 0,
+            () => {
+              void this.session.revalidate();
+            },
+          );
+        else this.live.stop();
+      });
+    });
     effect(() => {
       const current = this.access();
       const space = this.session.space();

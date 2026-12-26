@@ -113,6 +113,7 @@ export class ProtectedMedia {
     id: string,
     mode: Extract<Mode, 'original' | 'playback'>,
     options?: {
+      capsule?: string;
       chunkBytes?: number;
       maxTotalBytes?: number;
       onProgress?: (loaded: number, total: number) => void;
@@ -140,9 +141,26 @@ export class ProtectedMedia {
           while (!stopped) {
             if (epoch !== this.lifecycle.epoch()) throw new Error('Expired media authorization');
             const part = await firstValueFrom(
-              this.read(id, mode, { start: offset, end: offset + chunkBytes - 1 }).pipe(
-                takeUntil(cancel$),
-              ),
+              (options?.capsule
+                ? this.api
+                    .response('GET /api/v1/capsules/{id}/media/{file}', {
+                      path: { id: options.capsule, file: id },
+                      headers: new HttpHeaders({
+                        Range: 'bytes=' + offset + '-' + (offset + chunkBytes - 1),
+                      }),
+                      maxBytes: chunkBytes,
+                      context: new HttpContext().set(REFRESH_MEDIA_READ, true),
+                    })
+                    .pipe(
+                      map((response) =>
+                        validatePart(response, 'original', {
+                          start: offset,
+                          end: offset + chunkBytes - 1,
+                        }),
+                      ),
+                    )
+                : this.read(id, mode, { start: offset, end: offset + chunkBytes - 1 })
+              ).pipe(takeUntil(cancel$)),
             );
             if (stopped) return;
             if (part.total > maxTotalBytes) throw new RangeError('Media exceeds download budget');

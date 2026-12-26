@@ -15,7 +15,7 @@ export type TagModel = components['schemas']['TagView'];
 export type ProposedGroupModel = components['schemas']['ProposedGroup'];
 
 export type MemorySort = 'newest' | 'oldest' | 'title' | 'created';
-export type MemoryViewMode = 'gallery' | 'timeline' | 'category';
+export type MemoryViewMode = 'gallery' | 'timeline' | 'category' | 'book';
 
 export interface MemoryListQuery {
   readonly search?: string;
@@ -24,6 +24,18 @@ export interface MemoryListQuery {
   readonly location?: string;
   readonly from?: string;
   readonly until?: string;
+  readonly categories?: string[];
+  readonly tags?: string[];
+  readonly allCategories?: boolean;
+  readonly allTags?: boolean;
+  readonly modifiedFrom?: string;
+  readonly modifiedUntil?: string;
+  readonly creator?: string;
+  readonly mediaType?: string;
+  readonly favorite?: string;
+  readonly favorites?: boolean;
+  readonly book?: string;
+  readonly after?: string;
   readonly offset?: number;
   readonly limit?: number;
   readonly view?: MemoryViewMode;
@@ -48,6 +60,8 @@ export type MemoryDiffField =
   | 'title'
   | 'date'
   | 'location'
+  | 'latitude'
+  | 'longitude'
   | 'description'
   | 'photos'
   | 'primary'
@@ -173,6 +187,8 @@ export function diffMemoryChanges(
   compare('title', normStr(draft.title), normStr(server.title));
   compare('date', normStr(draft.date), normStr(server.date));
   compare('location', normStr(draft.location), normStr(server.location));
+  compare('latitude', String(draft.latitude ?? ''), String(server.latitude ?? ''));
+  compare('longitude', String(draft.longitude ?? ''), String(server.longitude ?? ''));
   compare('description', normStr(draft.description), normStr(server.description));
   if (draft.photos.join(',') !== server.photos.join(',')) {
     compare('photos', String(draft.photos.length), String(server.photos.length));

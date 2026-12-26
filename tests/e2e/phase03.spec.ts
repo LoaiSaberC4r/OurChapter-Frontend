@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { pair, sessionId, spaceId, userId } from '../fixtures/session';
@@ -450,7 +452,18 @@ async function setupPhase03Mock(page: Page, state: Phase03Mock) {
   });
 
   // Memories
+  const social = {
+    personal: null,
+    shared: null,
+    comments: 0,
+    reaction: null,
+    reactionId: null,
+    reactionVersion: null,
+    reactions: {},
+  };
+  await page.route('**/api/v1/interactions?*', (r) => r.fulfill({ json: [] }));
   const toMemoryView = (m: MockMemory) => ({
+    social,
     id: m.id,
     version: m.version,
     content: {
@@ -612,6 +625,7 @@ async function setupPhase03Mock(page: Page, state: Phase03Mock) {
     await route.fulfill({
       json: {
         items: rows.map((m) => ({
+          social,
           id: m.id,
           title: m.title,
           date: m.date,
@@ -809,10 +823,13 @@ test('Memories: unified composer, primary photo rule, concurrent 409 conflict, d
   await page.getByTestId('memory-location-input').fill('Siwa');
   await page.getByTestId('composer-cat-' + CAT_DEFAULT).click();
 
-  // Pick 2 photos -> explicit primary required before submit
+  // Add the photos in separate picker sessions. The first choice is automatic.
   await page.getByTestId('composer-pick-photos').click();
   const openPicker = page.locator('dialog[open]');
   await openPicker.getByTestId(`picker-item-${PHOTO_1}`).locator('button.tile-select').click();
+  await openPicker.getByTestId('picker-confirm').click();
+  await expect(page.getByTestId('primary-photo-badge')).toBeVisible();
+  await page.getByTestId('composer-pick-photos').click();
   await openPicker.getByTestId(`picker-item-${PHOTO_2}`).locator('button.tile-select').click();
   await openPicker.getByTestId('picker-confirm').click();
   await expect(page.getByTestId('composer-primary-required')).toBeVisible();
@@ -829,10 +846,24 @@ test('Memories: unified composer, primary photo rule, concurrent 409 conflict, d
   await page.getByTestId('composer-link-input').fill('https://youtu.be/dQw4w9WgXcQ');
   await page.getByTestId('composer-link-add').click();
 
+  const attempts: { operation: string | null; body: string | null }[] = [];
+  await page.route(/\/api\/v1\/memories\?operation=/, async (route) => {
+    const request = route.request();
+    attempts.push({
+      operation: new URL(request.url()).searchParams.get('operation'),
+      body: request.postData(),
+    });
+    if (attempts.length === 1) await route.abort();
+    else await route.fallback();
+  });
   await page.getByTestId('composer-submit').click();
+  await page.getByTestId('composer-retry-ticket').click();
   await expect(page).toHaveURL(/\/app\/memories\/70000000-/);
   await expect(page.getByTestId('memory-detail-title')).toContainText('Desert Stargazing');
   expect(state.createCalls).toBe(1);
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]?.operation).toBeTruthy();
+  expect(attempts[1]).toEqual(attempts[0]);
 
   // Edit with 409 concurrent conflict -> diff table -> retry draft
   state.forceMemoryConflictOnce = true;
@@ -934,3 +965,116 @@ test('@axe Phase 03 screens pass WCAG 2.2 AA in English LTR and Arabic RTL on de
     }
   }
 });
+
+for (const locale of ['en', 'ar'] as const) {
+  test(
+    '@axe Phase 04 accessible workspace, reader, discussion, recovery, map and capsules ' + locale,
+    async ({ page }) => {
+      test.setTimeout(180000);
+      const state = createMockState();
+      await page.route('**/api/**', (r) => r.fulfill({ status: 404, json: { status: 404 } }));
+      await setupPhase03Mock(page, state);
+      await page.route('**/api/v1/journey/today*', (r) => r.fulfill({ json: [] }));
+      await page.route('**/api/v1/live/**', (r) => r.abort());
+      await page.route('**/api/v1/capsules*', (r) => r.fulfill({ json: [] }));
+      await page.route('**/api/v1/notifications*', (r) => r.fulfill({ json: [] }));
+      await page.route('**/api/v1/notifications/unread', (r) => r.fulfill({ json: 0 }));
+      await page.route('**/api/v1/notifications/push', (r) =>
+        r.fulfill({ json: { publicKey: null } }),
+      );
+      await page.route('**/api/v1/journey/places*', (r) =>
+        r.fulfill({
+          json: [{ name: 'Siwa', count: 1, latitude: 29.2, longitude: 25.5, example: MEM_1 }],
+        }),
+      );
+      await page.route('**/api/v1/books/' + MEM_1, (r) =>
+        r.fulfill({
+          json: {
+            id: MEM_1,
+            version: 1,
+            final: true,
+            design: {
+              title: 'Notebook',
+              pages: [
+                {
+                  id: MEM_1,
+                  elements: [{ id: MEM_1, kind: 'text', text: 'A chapter' }],
+                  sourceMemory: MEM_1,
+                },
+              ],
+            },
+          },
+        }),
+      );
+      await page.route('**/api/v1/books/automatic*', (r) =>
+        r.fulfill({ json: { items: state.memories, limit: 2, offset: 0 } }),
+      );
+      await signIn(page);
+      await expect(page.getByTestId('dashboard-create-memory')).toBeVisible();
+      if (locale === 'ar') await page.getByTestId('language').click();
+      await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
+      for (const [path, selector] of [
+        ['memories?view=timeline', 'oc-social'],
+        ['memories?view=category', 'oc-explore-filters'],
+        ['memories?view=book', 'oc-auto-reader'],
+        ['memories/' + MEM_1, 'oc-social textarea'],
+        ['notifications', 'oc-notification-settings'],
+        ['journey?mode=map', 'oc-journey-page .atlas'],
+        ['capsules/new', 'oc-capsules form'],
+        ['journey/linked-book/' + MEM_1, 'oc-linked-book article'],
+        ['recovery', 'oc-recovery h1'],
+      ] as const) {
+        await page.setViewportSize({ width: 1366, height: 880 });
+        await page.evaluate((target) => {
+          window.history.pushState({}, '', target);
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        }, '/app/' + path);
+        await expect(page.locator(selector).first()).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
+        if (path === 'notifications')
+          await page.locator('oc-notification-settings summary').click();
+        if (path.includes('category'))
+          await page.locator('oc-explore-filters button').first().click();
+        const checks = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect
+          .soft(
+            checks.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+            locale + ' ' + path,
+          )
+          .toEqual([]);
+        const dir = process.env['OC_SYNTHETIC_EVIDENCE'];
+        if (dir) await mkdir(dir, { recursive: true });
+        for (const width of [1366, 390, 320]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.evaluate((w) => {
+            document.documentElement.style.fontSize = w === 320 ? '125%' : '';
+          }, width);
+          const extra = await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          );
+          expect.soft(extra, locale + ' ' + path + ' ' + width).toBeLessThanOrEqual(2);
+          if (dir)
+            await page.screenshot({
+              fullPage: true,
+              path: join(
+                dir,
+                locale +
+                  '-' +
+                  (path.includes('timeline') ? 'timeline' : selector.split(' ')[0]) +
+                  '-' +
+                  width +
+                  '.png',
+              ),
+              animations: 'disabled',
+            });
+        }
+        if (path.includes('category')) await page.keyboard.press('Escape');
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '';
+        });
+      }
+    },
+  );
+}
