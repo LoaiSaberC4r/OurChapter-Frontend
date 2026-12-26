@@ -107,6 +107,17 @@ describe('private context', () => {
     expect(f.session.security()?.currentSession).toBe(sessionId);
     expect(allowed('admin', f.session.membership())).toBe(false);
   });
+  it('preserves the header language across revalidation of the same account settings', async () => {
+    await f.session.login(body);
+    expect(await f.session.revalidate()).toBe(true);
+    expect(f.i18n.account).toHaveBeenCalledTimes(1);
+    const changed = { ...locale, language: 'en' };
+    const profile = await f.auth.profile();
+    f.auth.profile.mockResolvedValue({ ...profile, ...changed });
+    f.auth.locale.mockResolvedValue(changed);
+    expect(await f.session.revalidate()).toBe(true);
+    expect(f.i18n.account).toHaveBeenLastCalledWith('en', locale.zone);
+  });
   it('only permits unpaired after successful null space plus unrestricted account', async () => {
     f.auth.profile.mockResolvedValue({
       id: user,

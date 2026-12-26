@@ -20,6 +20,19 @@ export interface ComposerSeedPayload {
 export class MemoryComposerHandoff {
   private readonly media = inject(ProtectedMedia);
 
+  // One pending operation per surface. Resume with authorized GETs only.
+  readonly pendingBulk = new Map<boolean, string>();
+  private readonly filters = new Map<string, MemoryListQuery>();
+  rememberFilters(query: MemoryListQuery) {
+    const key = crypto.randomUUID();
+    if (this.filters.size >= 40) this.filters.delete(this.filters.keys().next().value ?? '');
+    this.filters.set(key, query);
+    return key;
+  }
+  filtersFor(key: string) {
+    return this.filters.get(key);
+  }
+  position: { scroll: number; offset: number; count: number; page: number } | null = null;
   private pendingSeed: ComposerSeedPayload | null = null;
   private readonly lastListQueryState = signal<MemoryListQuery | null>(null);
   private readonly listBannerState = signal<string>('');
@@ -84,6 +97,9 @@ export class MemoryComposerHandoff {
 
   clearAll(): void {
     this.pendingSeed = null;
+    this.pendingBulk.clear();
+    this.filters.clear();
+    this.position = null;
     this.lastListQueryState.set(null);
     this.listBannerState.set('');
   }

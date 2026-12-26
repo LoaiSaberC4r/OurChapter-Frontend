@@ -13,7 +13,7 @@ import { HeaderTransport } from './header-transport';
 
 export type LiveState =
   'stopped' | 'connecting' | 'connected' | 'reconnecting' | 'denied' | 'offline';
-type Resource = { id: string; kind: 'book' | 'memory'; version: number };
+type Resource = { id: string; kind: 'book' | 'memory' | 'space'; version: number };
 type Refresh = (lastSeen: number, kind: string) => Promise<number>;
 const forbidden = (reason: unknown) =>
   (reason instanceof Error && reason.message.includes('denied')) ||
@@ -42,6 +42,7 @@ export class LiveResource {
   private readonly lifecycle = inject(Lifecycle);
   private readonly base = inject(API_BASE);
   readonly state = signal<LiveState>('stopped');
+  readonly revision = signal(0);
   readonly people = signal<number | null>(null);
   readonly unread = signal<number | null>(null);
   private connection?: HubConnection;
@@ -159,7 +160,7 @@ export class LiveResource {
         }
       });
       try {
-        if (!(await this.auth.revalidate())) {
+        if ((target.kind !== 'space' || attempt > 0) && !(await this.auth.revalidate())) {
           deny();
           return;
         }
@@ -167,6 +168,21 @@ export class LiveResource {
         await conn.start();
         if (!active()) {
           await conn.stop();
+          return;
+        }
+        if (target.kind === 'space') {
+          this.stream = conn.stream<number>('WatchSpace').subscribe({
+            next: (value) => {
+              if (!active() || !Number.isSafeInteger(value) || value < 0) return;
+              this.unread.set(value);
+              if (joined || attempt || resource.version > 0) this.revision.update((n) => n + 1);
+              joined = true;
+              resource.version = 1;
+            },
+            error: fail,
+            complete: deny,
+          });
+          this.state.set('connected');
           return;
         }
         const count = await conn.invoke<unknown>(

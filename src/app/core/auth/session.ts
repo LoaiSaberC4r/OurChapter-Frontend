@@ -383,7 +383,14 @@ export class SessionCoordinator {
           locale.zone !== profile.zone
         )
           throw new Error('auth.context');
-        this.i18n.account(locale.language, locale.zone);
+        // Rechecking an unchanged account must preserve the language chosen in the header.
+        const priorProfile = this.accountSnapshot();
+        if (
+          priorProfile?.id !== profile.id ||
+          priorProfile.language !== locale.language ||
+          priorProfile.zone !== locale.zone
+        )
+          this.i18n.account(locale.language, locale.zone);
         let next: Membership;
         let spaceDetails: SpaceDetails | null = null;
         if (summary.verified !== true) next = { kind: 'unverified' };
