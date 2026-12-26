@@ -169,7 +169,7 @@ test('Partners receive shared updates while personal favorites stay private, thr
 test('Year, places, map, recovery center and locked time capsule', async ({ page }) => {
   test.setTimeout(150000);
   stage('discovery');
-  const { memory } = await liveLogin(page, 'founder');
+  const { memory, book } = await liveLogin(page, 'founder');
   const editor = await liveRequest('partner');
   try {
     const path = '/api/v1/memories/' + memory;
@@ -223,6 +223,7 @@ test('Year, places, map, recovery center and locked time capsule', async ({ page
     .locator('[name=opens]')
     .fill(new Date(Date.now() + 86400000 * 14).toISOString().slice(0, 16));
   await capsule.locator('[name=letter]').fill('Delayed text');
+  await capsule.getByRole('checkbox', { name: 'Fixture', exact: true }).last().check();
   await capsule.locator('input[type=file]').setInputFiles({
     name: 'postcard.png',
     mimeType: 'image/png',
@@ -239,6 +240,11 @@ test('Year, places, map, recovery center and locked time capsule', async ({ page
   await button(capsule, 'Open').click();
   await button(capsule, 'Photo 1').click();
   await expect(capsule.locator('img')).toBeVisible();
+  const draftPath = new URL(page.url()).pathname.slice('/app/'.length);
+  await capsule.getByRole('link', { name: 'Book 1', exact: true }).click();
+  await expect(page.locator('oc-linked-book')).toContainText('Chapter');
+  await go(page, draftPath);
+  await expect(capsule).toContainText('Revised note');
   page.once('dialog', (d) => d.accept());
   await button(capsule, 'Seal permanently').click();
   await expect(capsule).toContainText('Sealed');
@@ -247,6 +253,8 @@ test('Year, places, map, recovery center and locked time capsule', async ({ page
   for (const role of ['partner', 'outsider'] as const) {
     const actor = await liveRequest(role);
     try {
+      if (role === 'outsider')
+        expect([403, 404]).toContain((await actor.get('/api/v1/books/' + book)).status());
       expect([403, 404, 409, 423]).toContain(
         (await actor.get('/api/v1/capsules/' + id + '/contents')).status(),
       );

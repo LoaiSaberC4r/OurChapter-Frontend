@@ -12,7 +12,7 @@ import {
   type MemoryCardModel,
   type BookSummaryModel,
 } from '@domains/workspace/index';
-import { MemoriesDomain, MemoryComposerHandoff } from '@domains/memories/index';
+import { MemoriesDomain } from '@domains/memories/index';
 import { MediaDomain, type PrivateMediaHandle } from '@domains/media/index';
 import { VoiceRecorderComponent } from '@features/media/index';
 import type { components } from '@generated/api';
@@ -264,9 +264,9 @@ export function openingTime(value: string, zone: string) {
                   >
                 }
                 @for (bid of data.books; track bid) {
-                  <button (click)="linkedBook(bid)">
+                  <a [routerLink]="['/app/journey/linked-book', bid]">
                     {{ 'memories.book' | t }} {{ i18n.number($index + 1) }}
-                  </button>
+                  </a>
                 }
               }
             }
@@ -509,11 +509,6 @@ export class CapsulesPage {
       'media',
     );
   }
-  linkedBook(id: string) {
-    const filters = this.handoff.rememberFilters({ book: id });
-    void this.router.navigate(['/app/memories'], { queryParams: { view: 'book', filters } });
-  }
-  private readonly handoff = inject(MemoryComposerHandoff);
   seal(c: Capsule) {
     if (
       confirm(

@@ -92,6 +92,9 @@ export class WorkspaceDomain {
     });
   }
 
+  linkedBook(id: string) {
+    return this.api.request('GET /api/v1/books/{id}', { path: { id } });
+  }
   recentBooks(offset = 0): Observable<BookSummaryModel[]> {
     return this.api.request('GET /api/v1/books', {
       query: { offset },

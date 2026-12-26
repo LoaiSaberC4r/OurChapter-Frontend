@@ -987,6 +987,25 @@ for (const locale of ['en', 'ar'] as const) {
           json: [{ name: 'Siwa', count: 1, latitude: 29.2, longitude: 25.5, example: MEM_1 }],
         }),
       );
+      await page.route('**/api/v1/books/' + MEM_1, (r) =>
+        r.fulfill({
+          json: {
+            id: MEM_1,
+            version: 1,
+            final: true,
+            design: {
+              title: 'Notebook',
+              pages: [
+                {
+                  id: MEM_1,
+                  elements: [{ id: MEM_1, kind: 'text', text: 'A chapter' }],
+                  sourceMemory: MEM_1,
+                },
+              ],
+            },
+          },
+        }),
+      );
       await page.route('**/api/v1/books/automatic*', (r) =>
         r.fulfill({ json: { items: state.memories, limit: 2, offset: 0 } }),
       );
@@ -1002,6 +1021,7 @@ for (const locale of ['en', 'ar'] as const) {
         ['notifications', 'oc-notification-settings'],
         ['journey?mode=map', 'oc-journey-page .atlas'],
         ['capsules/new', 'oc-capsules form'],
+        ['journey/linked-book/' + MEM_1, 'oc-linked-book article'],
         ['recovery', 'oc-recovery h1'],
       ] as const) {
         await page.setViewportSize({ width: 1366, height: 880 });

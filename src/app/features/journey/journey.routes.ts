@@ -23,6 +23,11 @@ export const JOURNEY_ROUTES: Routes = [
     ...screen('memories.inbox'),
     loadComponent: () => import('./notifications.page').then((m) => m.NotificationsPage),
   },
+  {
+    path: 'journey/linked-book/:id',
+    ...screen('memories.linkedBook'),
+    loadComponent: () => import('./linked-book.page').then((m) => m.LinkedBookPage),
+  },
   { path: 'capsules', ...capsule, loadComponent: loadCapsule },
   { path: 'capsules/new', ...editor },
   { path: 'capsules/:id/edit', ...editor },

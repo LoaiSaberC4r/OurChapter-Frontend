@@ -409,5 +409,8 @@
   "bulkConflict": "This memory changed. Refresh, review it and select it again.",
   "bulkInvalid": "Check the requested change. A memory must keep at least one category.",
   "unprocessed": "The server did not process this item.",
-  "expiredFilters": "Your previous filters expired. Choose them again to narrow the results."
+  "expiredFilters": "Your previous filters expired. Choose them again to narrow the results.",
+  "linkedBook": "Linked book preview",
+  "pageOf": "Page {page} of {total}",
+  "noExtract": "This page has no text or photo preview."
 }

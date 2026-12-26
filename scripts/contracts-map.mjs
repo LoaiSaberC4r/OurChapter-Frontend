@@ -27,7 +27,9 @@ const groups = {
   storage: ['M06 M21', '/app/settings/data', 4],
 };
 
-function journey(route) {
+function journey(route, method) {
+  if (route === '/api/v1/books/{id}' && method === 'GET')
+    return ['M08 M17', '/app/journey/linked-book/:id', 4];
   const [, , , group, resource, action] = route.split('/');
   if (group === 'auth') {
     return [
@@ -80,7 +82,7 @@ export function coverage(rows) {
   ];
   const csv = [columns];
   for (const row of rows) {
-    const [module, screen, phase, gap = ''] = journey(row.path);
+    const [module, screen, phase, gap = ''] = journey(row.path, row.method);
     const { method, path, access, request, response, transport, name, fields, params } = row;
     const workflow = /\/media\/uploads/.test(path)
       ? 'upload'
@@ -93,7 +95,7 @@ export function coverage(rows) {
       /^\/api\/v1\/(?:journey|capsules|notifications|deleted|interactions|memories\/bulk-operations|books\/automatic)(?:\/|$)/.test(
         path,
       ) ||
-      (method === 'GET' && path === '/api/v1/memories');
+      (method === 'GET' && (path === '/api/v1/memories' || path === '/api/v1/books/{id}'));
     csv.push([
       method,
       path,
