@@ -112,6 +112,8 @@ export function audit() {
         'workspace',
         'settings',
         'media',
+        'categories',
+        'memories',
       ],
     ],
     ['src/dev/assets/i18n', ['ui-catalog', 'proof', 'transport']],

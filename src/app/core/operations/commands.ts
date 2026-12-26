@@ -5,14 +5,33 @@ import { mapApiError } from '@core/http/api-error';
 import { keyed, keyedInQuery, type ApiOperations, type OperationName } from '@generated/operations';
 import { defer, finalize, Observable, tap } from 'rxjs';
 
-type WithOperation = { operation: string };
+type HasOperationKey<T> = T extends object
+  ? 'operation' extends keyof T
+    ? T['operation'] extends string | undefined
+      ? true
+      : false
+    : false
+  : false;
 type KeyedName = {
-  [K in OperationName]: ApiOperations[K]['input'] extends
-    { body: WithOperation } | { query: WithOperation }
-    ? K
-    : never;
+  [K in OperationName]: ApiOperations[K]['input'] extends { body: infer B }
+    ? HasOperationKey<B> extends true
+      ? K
+      : 'query' extends keyof ApiOperations[K]['input']
+        ? HasOperationKey<NonNullable<ApiOperations[K]['input']['query']>> extends true
+          ? K
+          : never
+        : never
+    : 'query' extends keyof ApiOperations[K]['input']
+      ? HasOperationKey<NonNullable<ApiOperations[K]['input']['query']>> extends true
+        ? K
+        : never
+      : never;
 }[OperationName];
-type Draft<T> = { [P in keyof T]: T[P] extends WithOperation ? Omit<T[P], 'operation'> : T[P] };
+type Draft<T> = {
+  [P in keyof T]: HasOperationKey<NonNullable<T[P]>> extends true
+    ? Omit<NonNullable<T[P]>, 'operation'>
+    : T[P];
+};
 export interface CommandTicket<T> {
   readonly id: string;
   send(): Observable<T>;
