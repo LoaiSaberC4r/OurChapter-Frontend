@@ -66,6 +66,7 @@
   "actionDownload": "Download original",
   "actionDelete": "Move to recently deleted",
   "actionGroup": "Group photos",
+  "actionCreateMemory": "Create memory",
   "groupRequiresPhotos": "Select one or more photos to preview smart grouping.",
   "downloadStarted": "Downloading original file...",
   "downloadFailed": "Could not download the original file right now.",
@@ -306,7 +307,8 @@
     "other": "{count} photos"
   },
   "groupingSelectCluster": "Select these photos",
-  "groupingMemoriesNote": "Turning a proposed group into a full Memory (with title, categories, and primary photo) will be available in the Memories module.",
+  "groupingAcceptAction": "Create memory from group",
+  "groupingMemoriesNote": "Choose Create memory from group to review the suggested date and photos, pick categories and a primary photo, and save directly.",
   "pickerTitle": "Choose from Media Library",
   "pickerSubtitleSingle": "Select one ready item from your shared library or upload a new file.",
   "pickerSubtitleMultiple": "Select up to {max} ready items from your shared library or upload new files.",

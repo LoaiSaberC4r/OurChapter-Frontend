@@ -185,6 +185,14 @@ async function setupMediaMock(page: Page, ctx: MediaMockContext) {
   await page.route('**/api/v1/memories*', (route) =>
     route.fulfill({ json: { items: [], offset: 0, limit: 6 } }),
   );
+  await page.route('**/api/v1/categories/default-image', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#ffe9db"/></svg>',
+    }),
+  );
+  await page.route('**/api/v1/categories', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/v1/books*', (route) => route.fulfill({ json: [] }));
 
   await page.route('**/api/v1/space', async (route) => {

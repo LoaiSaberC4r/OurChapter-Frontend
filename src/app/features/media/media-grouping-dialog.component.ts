@@ -127,6 +127,13 @@ import { formatAssetDate } from './media-helpers';
                 <div class="oc-row">
                   <button
                     ocButton
+                    [attr.data-testid]="'grouping-accept-' + $index"
+                    (click)="acceptCluster(group)"
+                  >
+                    {{ 'media.groupingAcceptAction' | t }}
+                  </button>
+                  <button
+                    ocButton
                     variant="secondary"
                     [attr.data-testid]="'grouping-select-' + $index"
                     (click)="selectCluster(group.photos)"
@@ -198,6 +205,7 @@ export class MediaGroupingDialogComponent implements OnDestroy {
   private readonly i18n = inject(I18n);
 
   readonly clusterSelected = output<readonly string[]>();
+  readonly groupAccepted = output<MediaProposedGroup>();
 
   private readonly dialog = viewChild.required<Modal>('dialog');
 
@@ -283,6 +291,11 @@ export class MediaGroupingDialogComponent implements OnDestroy {
 
   protected selectCluster(ids: readonly string[]): void {
     this.clusterSelected.emit(ids);
+    this.dialog().close();
+  }
+
+  protected acceptCluster(group: MediaProposedGroup): void {
+    this.groupAccepted.emit(group);
     this.dialog().close();
   }
 

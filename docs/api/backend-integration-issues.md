@@ -131,3 +131,20 @@ This ledger records confirmed backend limitations and contract constraints obser
 - **Preserved Phase 02 / Phase 03 boundaries**:
   - `POST /api/v1/media/grouping/preview` is integrated in Media Library for photo cluster preview; `POST /api/v1/media/grouping/accept` creates a full `Memory` (requiring title, date, categories, and primary photo) and is preserved as a typed `MediaDomain.prepareAcceptGrouping` boundary for the upcoming Memories module.
   - Standalone external media-link storage does not exist in the backend (`Memory.Links` belongs to Memories); `validateExternalMediaUrl` enforces HTTPS-only, no-userinfo, visible-player, and no-audio-extraction rules without inventing standalone link persistence.
+
+---
+
+## BII-007 · Phase 03 Categories, Memories, Tags & Recovery Contract Gaps (`OC-BE-008`)
+
+- **Classification**: Confirmed backend contract & integration gaps (resolved on branch `codex/oc-be-008-integration-hosting-fixes`, commits `43a6611` and `55fda4e`)
+- **Affected frontend features**: Categories (`/app/categories`), Memories (`/app/memories`, `/app/memories/new`, `/app/memories/:id`, `/app/memories/:id/edit`), Tags Manager, Dashboard, and Recently Deleted recovery
+- **Endpoints added/extended**:
+  - `GET /api/v1/categories` — projects aggregate `memoryCount` in one SQL `GROUP BY` query (zero N+1) and idempotently provisions default categories when a space has none.
+  - `POST /api/v1/categories`, `PUT /api/v1/categories/{id}`, `POST /api/v1/categories/{id}/reset` — enforce normalized per-space duplicate category name rejection (`409 category.duplicate`) with bilingual messages.
+  - `PUT /api/v1/categories/reorder` — atomic, optimistic-concurrency category ordering across all active space categories.
+  - `GET /api/v1/categories/{id}/impact` — single-query deletion impact summary (`affectedMemories`, `exclusiveMemories`, `replacementRequired`) matching `Recovery.DeleteCore` semantics.
+  - `GET /api/v1/memories` — projects batched `CategorySummary[]` onto `MemoryCard` (zero N+1, `AsNoTracking`) and supports normalized Arabic/English `Tag` matching.
+  - `POST /api/v1/memories` — accepts optional `?operation=<uuid>` for idempotent retry after uncertain network failures (`409 operation.conflict` on payload mismatch).
+  - `GET /api/v1/memories/{id}` — projects tenant-scoped `creatorName`, `lastEditorName`, `categorySummaries` (preserving hidden categories), and batched `extraMedia` (`AssetInfo[]`).
+  - `GET /api/v1/deleted` — projects human-readable `title` and `memoryDate` via bounded PK queries so Recently Deleted for memories and categories never exposes raw UUIDs.
+  - Zero database migrations required; all additions are backward-compatible.

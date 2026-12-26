@@ -8,12 +8,20 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { LucideBookOpen, LucideCalendar, LucideRefreshCw, LucideSparkles } from '@lucide/angular';
+import { Router, RouterLink } from '@angular/router';
+import {
+  LucideBookOpen,
+  LucideCalendar,
+  LucideFolderOpen,
+  LucidePlus,
+  LucideRefreshCw,
+  LucideSparkles,
+} from '@lucide/angular';
 import { Subscription } from 'rxjs';
 import { Lifecycle } from '@core/auth/lifecycle';
 import { SessionCoordinator } from '@core/auth/session';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
+import { CategoriesDomain, categoryNumeric, type CategoryModel } from '@domains/categories/index';
 import { MediaDomain, type PrivateMediaHandle } from '@domains/media/index';
 import {
   bookCoverMediaId,
@@ -34,6 +42,8 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
     TranslatePipe,
     LucideBookOpen,
     LucideCalendar,
+    LucideFolderOpen,
+    LucidePlus,
     LucideRefreshCw,
     LucideSparkles,
     Button,
@@ -88,6 +98,28 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
               </span>
             </oc-couple-header>
             <div class="oc-row">
+              <a
+                routerLink="/app/memories/new"
+                class="oc-btn"
+                data-testid="dashboard-create-memory"
+              >
+                <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                {{ 'workspace.createMemory' | t }}
+              </a>
+              <a
+                routerLink="/app/memories"
+                class="oc-btn secondary"
+                data-testid="dashboard-browse-memories"
+              >
+                {{ 'workspace.browseMemories' | t }}
+              </a>
+              <a
+                routerLink="/app/categories"
+                class="oc-btn secondary"
+                data-testid="dashboard-manage-categories"
+              >
+                {{ 'workspace.manageCategories' | t }}
+              </a>
               <a
                 routerLink="/app/media"
                 class="oc-btn secondary"
@@ -164,6 +196,10 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
               <oc-stat [label]="'workspace.statDays' | t" [value]="formatNumber(s.days)" />
             }
             <oc-stat [label]="'workspace.statMemories' | t" [value]="formatNumber(s.memories)" />
+            <oc-stat
+              [label]="'workspace.statCategories' | t"
+              [value]="formatNumber(visibleCategoriesCount())"
+            />
             <oc-stat [label]="'workspace.statPhotos' | t" [value]="formatNumber(s.photos)" />
             <oc-stat [label]="'workspace.statBooks' | t" [value]="formatNumber(s.books)" />
             <oc-stat [label]="'workspace.statLocations' | t" [value]="formatNumber(s.locations)" />
@@ -185,7 +221,7 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
                     [alt]="memoryAlt(item)"
                     [preview]="previewFor(item.primary)"
                     [lockedLabel]="'workspace.recentMemoriesLocked' | t"
-                    [disabled]="true"
+                    (choose)="openMemory(item.id)"
                   />
                 }
               </div>
@@ -201,7 +237,12 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
         aria-labelledby="recent-memories-heading"
         data-testid="memories-section"
       >
-        <h2 id="recent-memories-heading">{{ 'workspace.recentMemoriesTitle' | t }}</h2>
+        <div class="oc-row oc-between">
+          <h2 id="recent-memories-heading">{{ 'workspace.recentMemoriesTitle' | t }}</h2>
+          <a routerLink="/app/memories" class="oc-btn ghost">
+            {{ 'workspace.recentMemoriesViewAll' | t }}
+          </a>
+        </div>
         @if (memoriesLoading()) {
           <oc-state state="loading" [label]="'common.loading' | t" />
         } @else if (memoriesError()) {
@@ -221,12 +262,54 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
                 [alt]="memoryAlt(item)"
                 [preview]="previewFor(item.primary)"
                 [lockedLabel]="'workspace.recentMemoriesLocked' | t"
-                [disabled]="true"
+                (choose)="openMemory(item.id)"
               />
             }
           </div>
         } @else {
           <oc-state state="empty" [label]="'workspace.recentMemoriesEmpty' | t" />
+        }
+      </section>
+
+      <section
+        class="oc-stack"
+        aria-labelledby="categories-overview-heading"
+        data-testid="categories-section"
+      >
+        <div class="oc-row oc-between">
+          <h2 id="categories-overview-heading" class="oc-row">
+            <svg lucideFolderOpen [size]="20" aria-hidden="true"></svg>
+            {{ 'workspace.categoriesOverviewTitle' | t }}
+          </h2>
+          <a routerLink="/app/categories" class="oc-btn ghost">
+            {{ 'workspace.categoriesViewAll' | t }}
+          </a>
+        </div>
+        @if (categoriesLoading()) {
+          <oc-state state="loading" [label]="'common.loading' | t" />
+        } @else if (categoriesError()) {
+          <oc-state
+            state="error"
+            [label]="'workspace.categoriesOverviewUnavailable' | t"
+            [actionLabel]="'workspace.retrySection' | t"
+            (action)="loadCategories()"
+          />
+        } @else if (featuredCategories().length) {
+          <div class="oc-cluster">
+            @for (cat of featuredCategories(); track cat.id) {
+              <oc-card
+                kind="category"
+                [title]="cat.name"
+                [meta]="categoryMeta(cat)"
+                [alt]="cat.name"
+                [preview]="categoryPreview(cat)"
+                [lockedLabel]="'common.unavailable' | t"
+                (choose)="openCategory(cat.id)"
+              />
+            }
+          </div>
+        } @else {
+          <oc-state state="empty" [label]="'workspace.categoriesOverviewEmpty' | t" />
         }
       </section>
 
@@ -353,8 +436,10 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
 export class DashboardPage implements OnInit, OnDestroy {
   private readonly session = inject(SessionCoordinator);
   private readonly workspace = inject(WorkspaceDomain);
+  private readonly categoriesDomain = inject(CategoriesDomain);
   private readonly media = inject(MediaDomain);
   private readonly lifecycle = inject(Lifecycle);
+  private readonly router = inject(Router);
   private readonly i18n = inject(I18n);
 
   protected readonly space = this.session.space;
@@ -371,9 +456,23 @@ export class DashboardPage implements OnInit, OnDestroy {
   protected readonly memoriesError = signal(false);
   protected readonly memories = signal<readonly MemoryCardModel[]>([]);
 
+  protected readonly categoriesLoading = signal(true);
+  protected readonly categoriesError = signal(false);
+  protected readonly categories = signal<readonly CategoryModel[]>([]);
+  private readonly defaultCategoryImageUrl = signal('');
+
   protected readonly booksLoading = signal(true);
   protected readonly booksError = signal(false);
   protected readonly books = signal<readonly BookSummaryModel[]>([]);
+
+  protected readonly visibleCategoriesCount = computed(
+    () => this.categories().filter((c) => !c.hidden).length,
+  );
+  protected readonly featuredCategories = computed(() =>
+    this.categories()
+      .filter((c) => !c.hidden)
+      .slice(0, 6),
+  );
 
   private readonly photoUrls = signal<Readonly<Record<string, string>>>({});
   private readonly mediaHandles = new Map<string, PrivateMediaHandle>();
@@ -444,7 +543,65 @@ export class DashboardPage implements OnInit, OnDestroy {
   private loadSections() {
     this.loadJourney();
     this.loadMemories();
+    this.loadCategories();
     this.loadBooks();
+  }
+
+  protected loadCategories() {
+    this.categoriesLoading.set(true);
+    this.categoriesError.set(false);
+    const defaultSub = this.categoriesDomain.loadDefaultImage().subscribe({
+      next: (url) => this.defaultCategoryImageUrl.set(url),
+      error: () => {
+        /* neutral icon fallback */
+      },
+    });
+    this.track(defaultSub);
+
+    const sub = this.categoriesDomain.list().subscribe({
+      next: (rows) => {
+        this.categories.set(rows);
+        this.categoriesLoading.set(false);
+        this.ensurePreviewIds(
+          rows
+            .filter((c) => !c.hidden)
+            .slice(0, 6)
+            .map((c) => c.image),
+        );
+        this.pruneUnusedMedia();
+      },
+      error: () => {
+        this.categories.set([]);
+        this.categoriesError.set(true);
+        this.categoriesLoading.set(false);
+        this.pruneUnusedMedia();
+      },
+    });
+    this.track(sub);
+  }
+
+  protected openMemory(id: string): void {
+    void this.router.navigate(['/app/memories', id]);
+  }
+
+  protected openCategory(id: string): void {
+    void this.router.navigate(['/app/memories'], { queryParams: { category: id } });
+  }
+
+  protected categoryMeta(cat: CategoryModel): string {
+    return this.i18n.t('categories.memoryCount', { count: categoryNumeric(cat.memoryCount) });
+  }
+
+  protected categoryPreview(cat: CategoryModel): string {
+    if (cat.image) {
+      const url = this.previewFor(cat.image);
+      if (url) return url;
+    }
+    if (cat.representative && cat.representative.startsWith('data:image/png;base64,')) {
+      const artwork = this.categoriesDomain.resolveInlineArtwork(cat.representative);
+      if (artwork) return artwork;
+    }
+    return this.defaultCategoryImageUrl();
   }
 
   protected loadJourney() {
@@ -609,13 +766,22 @@ export class DashboardPage implements OnInit, OnDestroy {
   }
 
   private pruneUnusedMedia() {
-    if (this.onThisDayLoading || this.memoriesLoading() || this.booksLoading()) return;
+    if (
+      this.onThisDayLoading ||
+      this.memoriesLoading() ||
+      this.categoriesLoading() ||
+      this.booksLoading()
+    )
+      return;
     const activeIds = new Set<string>();
     for (const item of this.onThisDay()) {
       if (item.primary) activeIds.add(item.primary);
     }
     for (const item of this.memories()) {
       if (item.primary) activeIds.add(item.primary);
+    }
+    for (const cat of this.featuredCategories()) {
+      if (cat.image) activeIds.add(cat.image);
     }
     for (const book of this.books()) {
       const coverId = bookCoverMediaId(book);

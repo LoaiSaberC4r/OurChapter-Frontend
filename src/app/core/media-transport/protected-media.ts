@@ -196,4 +196,25 @@ export class ProtectedMedia {
     const unregister = this.lifecycle.register(release);
     return { url, release };
   }
+
+  /**
+   * Creates an ephemeral object URL for trusted server-served SVG category fallback artwork.
+   * Rendered exclusively via <img> where script execution is disabled by the browser.
+   */
+  svgObjectUrl(blob: Blob): PrivateUrl {
+    const mime = blob.type.split(';')[0]?.trim().toLowerCase() ?? '';
+    if (mime !== 'image/svg+xml' || blob.size === 0 || blob.size > 65_536) {
+      throw new Error('Unsupported SVG artwork');
+    }
+    const url = URL.createObjectURL(blob);
+    let active = true;
+    const release = () => {
+      if (!active) return;
+      active = false;
+      URL.revokeObjectURL(url);
+      unregister();
+    };
+    const unregister = this.lifecycle.register(release);
+    return { url, release };
+  }
 }

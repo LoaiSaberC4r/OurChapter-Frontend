@@ -24,10 +24,17 @@ import { WorkspaceShell } from './workspace-shell';
 
 const MEMBER_ITEMS: readonly NavigationItem[] = [
   { path: '/app/home', label: 'navigation.home', scope: 'member', primary: true },
+  { path: '/app/memories', label: 'navigation.memories', scope: 'member', primary: true },
+  { path: '/app/categories', label: 'navigation.categories', scope: 'member', primary: true },
   { path: '/app/media', label: 'navigation.media', scope: 'member', primary: true },
-  { path: '/app/settings/space', label: 'navigation.space', scope: 'member', primary: true },
-  { path: '/app/settings/profile', label: 'navigation.profile', scope: 'account', primary: true },
-  { path: '/app/settings/security', label: 'navigation.security', scope: 'account', primary: true },
+  { path: '/app/settings/space', label: 'navigation.space', scope: 'member', primary: false },
+  { path: '/app/settings/profile', label: 'navigation.profile', scope: 'account', primary: false },
+  {
+    path: '/app/settings/security',
+    label: 'navigation.security',
+    scope: 'account',
+    primary: false,
+  },
 ];
 
 const UNPAIRED_ITEMS: readonly NavigationItem[] = [

@@ -54,7 +54,14 @@ try {
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), ['oc.locale']);
   }
 
-  for (const path of ['/app/home', '/onboarding', '/app/settings/profile']) {
+  for (const path of [
+    '/app/home',
+    '/app/categories',
+    '/app/memories',
+    '/app/memories/new',
+    '/onboarding',
+    '/app/settings/profile',
+  ]) {
     await page.goto(origin + path);
     await page.locator('oc-login-page h1').waitFor();
     assert(new URL(page.url()).pathname === '/auth/login');
