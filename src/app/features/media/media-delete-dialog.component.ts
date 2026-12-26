@@ -36,7 +36,9 @@ import { mediaAssetTitle } from './media-helpers';
     >
       <div class="delete-body oc-stack" data-testid="media-delete-dialog">
         @if (asset(); as item) {
-          <p class="target-label"><strong>{{ assetTitle(item) }}</strong></p>
+          <p class="target-label">
+            <strong>{{ assetTitle(item) }}</strong>
+          </p>
 
           @if (loadingDeps()) {
             <oc-state state="loading" [label]="'media.deleteCheckingDeps' | t" />

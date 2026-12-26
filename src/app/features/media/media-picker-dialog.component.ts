@@ -36,7 +36,14 @@ import { Button } from '@shared/ui/buttons';
 import { localPreview } from '@shared/ui/cards';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
-import { formatAssetDate, formatAssetDuration, formatAssetSize, mediaAssetTitle, mediaKindLabel, mediaPreviewAlt } from './media-helpers';
+import {
+  formatAssetDate,
+  formatAssetDuration,
+  formatAssetSize,
+  mediaAssetTitle,
+  mediaKindLabel,
+  mediaPreviewAlt,
+} from './media-helpers';
 import { MediaViewerComponent } from './media-viewer.component';
 import { UploadCenterComponent } from './upload-center.component';
 
@@ -130,7 +137,11 @@ type PickerAllowedKind = Exclude<MediaFilterKind, 'all'>;
           </div>
 
           @if (filterChoices().length > 1) {
-            <div class="oc-row filter-chips" role="group" [attr.aria-label]="'media.filterTypeLabel' | t">
+            <div
+              class="oc-row filter-chips"
+              role="group"
+              [attr.aria-label]="'media.filterTypeLabel' | t"
+            >
               @for (opt of filterChoices(); track opt) {
                 <button
                   type="button"
@@ -648,7 +659,10 @@ export class MediaPickerDialogComponent implements OnDestroy {
   }
 
   protected tileMeta(item: MediaAsset): string {
-    const parts = [mediaKindLabel(item.kind, item.voice, this.i18n), formatAssetSize(item.size, this.i18n)];
+    const parts = [
+      mediaKindLabel(item.kind, item.voice, this.i18n),
+      formatAssetSize(item.size, this.i18n),
+    ];
     const dur = formatAssetDuration(item.seconds, this.i18n);
     if (dur) parts.push(dur);
     else {

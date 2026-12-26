@@ -23,6 +23,7 @@ import {
   LucideShieldCheck,
   LucideX,
 } from '@lucide/angular';
+import { SessionCoordinator } from '@core/auth/session';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import type { Checkpoint, Scope } from '@core/media-transport/upload-rules';
 import {
@@ -30,6 +31,7 @@ import {
   MediaDomain,
   MediaUploadManager,
   type ManagedUploadEntry,
+  type RecoverableUpload,
 } from '@domains/media/index';
 import { Button } from '@shared/ui/buttons';
 import { localPreview } from '@shared/ui/cards';
@@ -118,9 +120,66 @@ import { formatAssetSize, uploadErrorMessage, uploadStatusText } from './media-h
       <small class="oc-metadata">{{ 'media.uploadLimitsHint' | t }}</small>
 
       @if (recoveryError()) {
-        <oc-notice tone="danger" [dismissLabel]="'common.close' | t" (dismiss)="recoveryError.set('')">
+        <oc-notice
+          tone="danger"
+          [dismissLabel]="'common.close' | t"
+          (dismiss)="recoveryError.set('')"
+        >
           {{ recoveryError() }}
         </oc-notice>
+      }
+
+      @if (activeManager().recoverableCheckpoints().length > 0) {
+        <div class="recoverable-box oc-stack" data-testid="upload-recoverable-section">
+          <div class="oc-stack heading-group">
+            <strong>{{ 'media.uploadRecoverableHeading' | t }}</strong>
+            <small class="oc-metadata">{{ 'media.uploadRecoverableSubtitle' | t }}</small>
+          </div>
+          <ul class="queue-list oc-stack">
+            @for (item of activeManager().recoverableCheckpoints(); track item.checkpoint.id) {
+              <li
+                class="queue-item oc-stack"
+                [attr.data-testid]="'recoverable-item-' + item.checkpoint.id"
+              >
+                <div class="oc-row oc-between">
+                  <strong class="file-name"
+                    ><bdi>{{ item.checkpoint.filename }}</bdi></strong
+                  >
+                  <span class="oc-metadata">
+                    {{
+                      'media.uploadRecoverableProgress'
+                        | t
+                          : {
+                              received: sizeText(item.received),
+                              total: sizeText(item.checkpoint.size),
+                            }
+                    }}
+                  </span>
+                </div>
+                <div class="oc-row item-actions">
+                  <label class="oc-btn secondary recover-label">
+                    {{ 'media.uploadRecoverFile' | t }}
+                    <input
+                      type="file"
+                      class="oc-sr"
+                      data-testid="upload-recover-persisted-input"
+                      [accept]="item.checkpoint.mime"
+                      (change)="onRecoverFile(item.checkpoint, $event)"
+                    />
+                  </label>
+                  <button
+                    ocButton
+                    variant="ghost"
+                    data-testid="upload-recover-persisted-discard"
+                    (click)="discardRecoverable(item)"
+                  >
+                    {{ 'media.uploadRecoverDiscard' | t }}
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
       }
 
       @if (activeManager().totalCount() > 0) {
@@ -151,7 +210,10 @@ import { formatAssetSize, uploadErrorMessage, uploadStatusText } from './media-h
           ></progress>
         </div>
 
-        @if (activeManager().failedCount() > 0 && activeManager().totalCount() > activeManager().failedCount()) {
+        @if (
+          activeManager().failedCount() > 0 &&
+          activeManager().totalCount() > activeManager().failedCount()
+        ) {
           <oc-notice tone="warning" data-testid="upload-partial-notice">
             {{ 'media.uploadPartialNotice' | t }}
           </oc-notice>
@@ -159,7 +221,11 @@ import { formatAssetSize, uploadErrorMessage, uploadStatusText } from './media-h
 
         <ul class="queue-list oc-stack" data-testid="upload-queue">
           @for (item of activeManager().entries(); track item.key) {
-            <li class="queue-item oc-stack" [attr.data-status]="item.status()" [attr.data-testid]="'upload-item-' + item.key">
+            <li
+              class="queue-item oc-stack"
+              [attr.data-status]="item.status()"
+              [attr.data-testid]="'upload-item-' + item.key"
+            >
               <div class="item-top">
                 <div class="thumb-box" aria-hidden="true">
                   @if (safePreview(item.previewUrl()); as src) {
@@ -179,15 +245,21 @@ import { formatAssetSize, uploadErrorMessage, uploadStatusText } from './media-h
 
                 <div class="item-meta oc-stack">
                   <div class="oc-row oc-between">
-                    <strong class="file-name"><bdi>{{ item.name }}</bdi></strong>
+                    <strong class="file-name"
+                      ><bdi>{{ item.name }}</bdi></strong
+                    >
                     <span class="status-pill" [attr.data-status]="item.status()" role="status">
                       {{ statusText(item) }}
                     </span>
                   </div>
                   <div class="oc-row oc-metadata">
-                    <span><bdi>{{ sizeText(item.size) }}</bdi></span>
+                    <span
+                      ><bdi>{{ sizeText(item.size) }}</bdi></span
+                    >
                     @if (item.mime) {
-                      <span dir="ltr"><bdi>{{ item.mime }}</bdi></span>
+                      <span dir="ltr"
+                        ><bdi>{{ item.mime }}</bdi></span
+                      >
                     }
                   </div>
                 </div>
@@ -419,7 +491,8 @@ import { formatAssetSize, uploadErrorMessage, uploadStatusText } from './media-h
       margin: 0;
     }
     .duplicate-box,
-    .checkpoint-box {
+    .checkpoint-box,
+    .recoverable-box {
       padding: var(--s3);
       border-radius: var(--r8);
       background: var(--surface-alt);
@@ -436,6 +509,7 @@ import { formatAssetSize, uploadErrorMessage, uploadStatusText } from './media-h
 })
 export class UploadCenterComponent implements OnDestroy {
   private readonly media = inject(MediaDomain);
+  private readonly session = inject(SessionCoordinator);
   private readonly i18n = inject(I18n);
 
   readonly scope = input<Scope>('shared');
@@ -475,6 +549,15 @@ export class UploadCenterComponent implements OnDestroy {
   );
 
   constructor() {
+    effect(() => {
+      const manager = this.activeManager();
+      const account = this.session.account();
+      const owner = account ? { userId: account.id, spaceId: account.spaceId ?? null } : null;
+      untracked(() => {
+        void manager.setOwner(owner);
+      });
+    });
+
     effect(() => {
       const readyIds = this.activeManager().readyAssetIds();
       untracked(() => {
@@ -524,6 +607,10 @@ export class UploadCenterComponent implements OnDestroy {
     if (!ok) {
       this.recoveryError.set(this.i18n.t('media.uploadRecoverFailed'));
     }
+  }
+
+  protected async discardRecoverable(item: RecoverableUpload): Promise<void> {
+    await this.activeManager().discardRecoverable(item.checkpoint.id);
   }
 
   ngOnDestroy(): void {

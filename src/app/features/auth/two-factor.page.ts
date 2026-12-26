@@ -249,7 +249,7 @@ export class TwoFactorPage implements OnDestroy {
       }
       const invite = this.session.pendingInvite();
       if (invite) {
-        await this.router.navigate(['/invite', invite]);
+        await this.router.navigate(['/invite']);
         return;
       }
       const membership = this.session.membership();

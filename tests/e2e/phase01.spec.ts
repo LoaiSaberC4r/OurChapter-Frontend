@@ -637,3 +637,35 @@ for (const lang of ['en', 'ar'] as const) {
     }
   });
 }
+
+test('fragment-based backend invitation link (/invite#token=...) scrubs URL history and completes login handoff', async ({
+  page,
+}) => {
+  const state = defaultState({ spaceId: null });
+  let acceptedToken = '';
+  await installMockBackend(page, state);
+  await page.route('**/api/v1/invitations/accept', async (route) => {
+    const body = (route.request().postDataJSON() ?? {}) as { token?: string };
+    acceptedToken = body.token ?? '';
+    state.spaceId = spaceId;
+    state.spaceActive = true;
+    await route.fulfill({ status: 200, json: { id: spaceId, version: 2 } });
+  });
+
+  await page.goto('/invite#token=backend-fragment-secret-token');
+  await expect(page.getByTestId('invite-go-login')).toBeVisible();
+  expect(await page.evaluate(() => window.location.hash)).toBe('');
+  expect(await page.evaluate(() => window.location.pathname)).toBe('/invite');
+
+  await page.getByTestId('invite-go-login').click();
+  await expect(page).toHaveURL(/\/auth\/login$/);
+  await page.getByTestId('login-email').fill('partner@example.test');
+  await page.getByTestId('login-password').fill('ValidPassword!2026');
+  await page.getByTestId('login-submit').click();
+
+  await expect(page).toHaveURL(/\/invite$/);
+  expect(await page.evaluate(() => window.location.hash)).toBe('');
+  await page.getByTestId('invite-accept').click();
+  await expect(page).toHaveURL(/\/app\/home$/);
+  expect(acceptedToken).toBe('backend-fragment-secret-token');
+});

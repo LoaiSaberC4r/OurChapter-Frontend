@@ -1,7 +1,8 @@
-import { HttpHeaders, type HttpResponse } from '@angular/common/http';
+import { HttpContext, HttpHeaders, type HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Lifecycle } from '@core/auth/lifecycle';
 import { ApiClient } from '@core/http/api-client';
+import { REFRESH_MEDIA_READ } from '@core/http/api-context';
 import { firstValueFrom, map, Observable, Subject, takeUntil } from 'rxjs';
 import { TYPES } from './upload-rules';
 
@@ -96,6 +97,7 @@ export class ProtectedMedia {
         path: { id },
         query,
         headers,
+        context: new HttpContext().set(REFRESH_MEDIA_READ, true),
         maxBytes: range ? range.end - range.start + 1 : 8_000_000,
       })
       .pipe(

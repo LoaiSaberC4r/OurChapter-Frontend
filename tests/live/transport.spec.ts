@@ -1,13 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { liveLogin, liveLogout } from '../fixtures/live';
 
-test('disposable photo processing and playback with scanner and derivative worker', async ({
-  page,
-}) => {
-  test.skip(
-    process.env['OC_MEDIA_WORKER_READY'] !== '1',
-    'Requires a real scanner and FFmpeg worker.',
-  );
+test('disposable photo processing and playback with embedded FFmpeg worker', async ({ page }) => {
   test.setTimeout(180000);
   await page.goto('/dev/transport');
   await liveLogin(page, 'founder');

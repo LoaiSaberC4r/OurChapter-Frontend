@@ -1,6 +1,8 @@
+import { HttpContext } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { Lifecycle } from '@core/auth/lifecycle';
 import { ApiClient } from '@core/http/api-client';
+import { HANDLE_DENIAL } from '@core/http/api-context';
 import { mapApiError } from '@core/http/api-error';
 import type { components } from '@generated/api';
 import { firstValueFrom, type Observable, Subject, takeUntil, timer } from 'rxjs';
@@ -326,6 +328,26 @@ export class Uploads {
 
   onAccessLoss(release: () => void): () => void {
     return this.lifecycle.register(release);
+  }
+
+  /**
+   * Probes server upload status for a previously persisted checkpoint without triggering
+   * session-wide denial on 403/404 for expired or unauthorized uploads.
+   */
+  async probeStatus(id: string): Promise<Receipt | null> {
+    const epoch = this.lifecycle.epoch();
+    try {
+      const receipt = await firstValueFrom(
+        this.api.request('GET /api/v1/media/uploads/{id}', {
+          path: { id },
+          context: new HttpContext().set(HANDLE_DENIAL, true),
+        }),
+      );
+      if (epoch !== this.lifecycle.epoch() || receipt.id !== id) return null;
+      return receipt;
+    } catch {
+      return null;
+    }
   }
 
   select(selections: readonly Selection[], chunkBytes = CHUNK_BYTES) {

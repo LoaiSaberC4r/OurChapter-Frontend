@@ -83,11 +83,15 @@ import {
                 </div>
                 <div class="detail-row">
                   <dt>{{ 'media.detailsMime' | t }}</dt>
-                  <dd dir="ltr"><bdi>{{ item.mime }}</bdi></dd>
+                  <dd dir="ltr">
+                    <bdi>{{ item.mime }}</bdi>
+                  </dd>
                 </div>
                 <div class="detail-row">
                   <dt>{{ 'media.detailsSize' | t }}</dt>
-                  <dd><bdi>{{ sizeLabel(item) }}</bdi></dd>
+                  <dd>
+                    <bdi>{{ sizeLabel(item) }}</bdi>
+                  </dd>
                 </div>
                 @if (hasDimensions(item)) {
                   <div class="detail-row">
@@ -105,19 +109,25 @@ import {
                 @if (durationLabel(item); as dur) {
                   <div class="detail-row">
                     <dt>{{ 'media.detailsDuration' | t }}</dt>
-                    <dd><bdi>{{ dur }}</bdi></dd>
+                    <dd>
+                      <bdi>{{ dur }}</bdi>
+                    </dd>
                   </div>
                 }
                 @if (item.captured) {
                   <div class="detail-row">
                     <dt>{{ 'media.detailsCaptured' | t }}</dt>
-                    <dd><bdi>{{ formatDateTime(item.captured) }}</bdi></dd>
+                    <dd>
+                      <bdi>{{ formatDateTime(item.captured) }}</bdi>
+                    </dd>
                   </div>
                 }
                 @if (item.created) {
                   <div class="detail-row">
                     <dt>{{ 'media.detailsUploaded' | t }}</dt>
-                    <dd><bdi>{{ formatDateTime(item.created) }}</bdi></dd>
+                    <dd>
+                      <bdi>{{ formatDateTime(item.created) }}</bdi>
+                    </dd>
                   </div>
                 }
                 @if (metadata(); as meta) {
@@ -134,11 +144,15 @@ import {
                 }
                 <div class="detail-row">
                   <dt>{{ 'media.detailsVersion' | t }}</dt>
-                  <dd><bdi>{{ num(metadata()?.version ?? item.version) }}</bdi></dd>
+                  <dd>
+                    <bdi>{{ num(metadata()?.version ?? item.version) }}</bdi>
+                  </dd>
                 </div>
                 <div class="detail-row">
                   <dt>{{ 'media.detailsCode' | t }}</dt>
-                  <dd dir="ltr"><bdi>{{ shortCode(item.id) }}</bdi></dd>
+                  <dd dir="ltr">
+                    <bdi>{{ shortCode(item.id) }}</bdi>
+                  </dd>
                 </div>
               </dl>
             </section>
@@ -151,34 +165,44 @@ import {
                     @if (ext.videoCodec) {
                       <div class="detail-row">
                         <dt>{{ 'media.detailsVideoCodec' | t }}</dt>
-                        <dd dir="ltr"><bdi>{{ ext.videoCodec }}</bdi></dd>
+                        <dd dir="ltr">
+                          <bdi>{{ ext.videoCodec }}</bdi>
+                        </dd>
                       </div>
                     }
                     @if (ext.audioCodec) {
                       <div class="detail-row">
                         <dt>{{ 'media.detailsAudioCodec' | t }}</dt>
-                        <dd dir="ltr"><bdi>{{ ext.audioCodec }}</bdi></dd>
+                        <dd dir="ltr">
+                          <bdi>{{ ext.audioCodec }}</bdi>
+                        </dd>
                       </div>
                     }
                     @if (ext.sampleRate !== null && ext.sampleRate !== undefined) {
                       <div class="detail-row">
                         <dt>{{ 'media.detailsSampleRate' | t }}</dt>
                         <dd>
-                          <bdi>{{ 'media.detailsSampleRateValue' | t: { rate: num(ext.sampleRate) } }}</bdi>
+                          <bdi>{{
+                            'media.detailsSampleRateValue' | t: { rate: num(ext.sampleRate) }
+                          }}</bdi>
                         </dd>
                       </div>
                     }
                     @if (ext.channels !== null && ext.channels !== undefined) {
                       <div class="detail-row">
                         <dt>{{ 'media.detailsChannels' | t }}</dt>
-                        <dd><bdi>{{ num(ext.channels) }}</bdi></dd>
+                        <dd>
+                          <bdi>{{ num(ext.channels) }}</bdi>
+                        </dd>
                       </div>
                     }
                     @if (ext.bitRate !== null && ext.bitRate !== undefined) {
                       <div class="detail-row">
                         <dt>{{ 'media.detailsBitRate' | t }}</dt>
                         <dd>
-                          <bdi>{{ 'media.detailsBitRateValue' | t: { kbps: bitRateKbps(ext.bitRate) } }}</bdi>
+                          <bdi>{{
+                            'media.detailsBitRateValue' | t: { kbps: bitRateKbps(ext.bitRate) }
+                          }}</bdi>
                         </dd>
                       </div>
                     }
@@ -186,14 +210,18 @@ import {
                       <div class="detail-row">
                         <dt>{{ 'media.detailsFrameRate' | t }}</dt>
                         <dd>
-                          <bdi>{{ 'media.detailsFrameRateValue' | t: { fps: formatDecimal(ext.frameRate) } }}</bdi>
+                          <bdi>{{
+                            'media.detailsFrameRateValue' | t: { fps: formatDecimal(ext.frameRate) }
+                          }}</bdi>
                         </dd>
                       </div>
                     }
                     @if (ext.orientation !== null && ext.orientation !== undefined) {
                       <div class="detail-row">
                         <dt>{{ 'media.detailsOrientation' | t }}</dt>
-                        <dd><bdi>{{ num(ext.orientation) }}</bdi></dd>
+                        <dd>
+                          <bdi>{{ num(ext.orientation) }}</bdi>
+                        </dd>
                       </div>
                     }
                     @if (
@@ -205,7 +233,10 @@ import {
                       <div class="detail-row">
                         <dt>{{ 'media.detailsCoordinates' | t }}</dt>
                         <dd dir="ltr">
-                          <bdi>{{ formatDecimal(ext.latitude) }}, {{ formatDecimal(ext.longitude) }}</bdi>
+                          <bdi
+                            >{{ formatDecimal(ext.latitude) }},
+                            {{ formatDecimal(ext.longitude) }}</bdi
+                          >
                         </dd>
                       </div>
                     }
@@ -221,7 +252,9 @@ import {
                   @if (q.aspect !== null && q.aspect !== undefined) {
                     <div class="detail-row">
                       <dt>{{ 'media.detailsAspect' | t }}</dt>
-                      <dd><bdi>{{ formatDecimal(q.aspect) }}</bdi></dd>
+                      <dd>
+                        <bdi>{{ formatDecimal(q.aspect) }}</bdi>
+                      </dd>
                     </div>
                   }
                   <div class="detail-row">
@@ -291,7 +324,9 @@ import {
                   (click)="regenerateDerivatives(item)"
                 >
                   <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
-                  {{ (regenerating() ? 'media.detailsRegenerating' : 'media.detailsRegenerate') | t }}
+                  {{
+                    (regenerating() ? 'media.detailsRegenerating' : 'media.detailsRegenerate') | t
+                  }}
                 </button>
               </section>
             }
@@ -315,7 +350,9 @@ import {
                       <li>{{ 'media.detailsDepMemories' | t: { count: deps.memories.length } }}</li>
                     }
                     @if (deps.categories.length) {
-                      <li>{{ 'media.detailsDepCategories' | t: { count: deps.categories.length } }}</li>
+                      <li>
+                        {{ 'media.detailsDepCategories' | t: { count: deps.categories.length } }}
+                      </li>
                     }
                     @if (deps.books.length) {
                       <li>{{ 'media.detailsDepBooks' | t: { count: deps.books.length } }}</li>
@@ -622,9 +659,7 @@ export class MediaDetailsDrawerComponent implements OnDestroy {
     return assetHasDimensions(item);
   }
 
-  protected hasTechnicalMetadata(
-    ext: NonNullable<MediaMetadata['extracted']>,
-  ): boolean {
+  protected hasTechnicalMetadata(ext: NonNullable<MediaMetadata['extracted']>): boolean {
     return !!(
       ext.videoCodec ||
       ext.audioCodec ||

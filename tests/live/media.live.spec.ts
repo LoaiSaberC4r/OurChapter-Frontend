@@ -1,28 +1,15 @@
-import { createConnection } from 'node:net';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { liveLogin, liveLogout, liveRequest } from '../fixtures/live';
 
-async function waitForScannerReady(port = 13311, timeoutMs = 90_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const ok = await new Promise<boolean>((resolve) => {
-      const sock = createConnection({ host: '127.0.0.1', port });
-      sock.once('connect', () => {
-        sock.destroy();
-        resolve(true);
-      });
-      sock.once('error', () => {
-        sock.destroy();
-        resolve(false);
-      });
-    });
-    if (ok) return;
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error(`ClamAV scanner did not become ready on 127.0.0.1:${port}`);
-}
-
-function solidPng(width = 80, height = 80, rgb: readonly [number, number, number] = [114, 84, 72]): Buffer {
+function solidPng(
+  width = 80,
+  height = 80,
+  rgb: readonly [number, number, number] = [114, 84, 72],
+): Buffer {
   const crcTable = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
     let c = n;
@@ -109,6 +96,46 @@ function toneWav(durationSec = 1, sampleRate = 16_000): Buffer {
   return buf;
 }
 
+// Generates a real synthetic H.264+AAC MP4 (> 700 KB across multiple keyframes) using local FFmpeg.
+function syntheticVideoMp4(): Buffer {
+  const dir = mkdtempSync(join(tmpdir(), 'oc-live-vid-'));
+  try {
+    const out = join(dir, 'sample.mp4');
+    const ffmpeg = process.env['OC_FFMPEG'] || 'ffmpeg';
+    execFileSync(
+      ffmpeg,
+      [
+        '-y',
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=duration=8:size=480x360:rate=24',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:duration=8',
+        '-c:v',
+        'libx264',
+        '-b:v',
+        '900k',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'aac',
+        '-movflags',
+        '+faststart',
+        out,
+      ],
+      { stdio: 'pipe', timeout: 30_000 },
+    );
+    return readFileSync(out);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function spaNavigate(page: Page, path: string) {
   const current = new URL(page.url()).pathname;
   if (current !== path) {
@@ -120,15 +147,10 @@ async function spaNavigate(page: Page, path: string) {
 }
 
 test.describe('Phase 02 Real Backend Media Library Acceptance', () => {
-  test('full media library lifecycle: real ClamAV/FFmpeg uploads, duplicate reuse, viewer/playback, server search/filter/sort, details/grouping, picker in space settings, dependency deletion, recovery/partner approval, cross-tenant denial, and Arabic RTL', async ({
+  test('full media library lifecycle: real embedded FFmpeg photo/audio/video/attachment uploads, progressive MSE video streaming + seek, invalid file rejection, duplicate reuse, server search/filter/date/sort, details/grouping, picker in space settings, dependency deletion, recovery/partner approval, cross-tenant denial, and Arabic RTL', async ({
     browser,
   }) => {
-    test.setTimeout(180_000);
-    test.skip(
-      process.env['OC_MEDIA_WORKER_READY'] !== '1',
-      'Set OC_MEDIA_WORKER_READY=1 with ClamAV and FFmpeg to exercise real media processing.',
-    );
-    await waitForScannerReady();
+    test.setTimeout(240_000);
 
     const seededMediaId = process.env['OC_MEDIA'] ?? '';
     expect(seededMediaId.length).toBeGreaterThan(0);
@@ -148,27 +170,42 @@ test.describe('Phase 02 Real Backend Media Library Acceptance', () => {
         timeout: 15_000,
       });
 
-      // 2. Multi-file upload: real PNG + real WAV audio + real TXT attachment
+      // 2. Invalid file rejection (spoofed PNG header) + valid multi-file upload (PNG + WAV + TXT + real MP4 video)
       const freshPng = solidPng(96, 96, [90, 118, 98]);
       const freshWav = toneWav(1);
       const freshTxt = Buffer.from('OurChapter Phase 02 live integration attachment.', 'utf8');
+      const freshMp4 = syntheticVideoMp4();
+      expect(freshMp4.byteLength).toBeGreaterThan(524_288);
 
       await pageFounder.getByTestId('toggle-upload-panel').click();
+
+      // Reject spoofed/corrupt PNG immediately
+      await pageFounder.locator('[data-testid="upload-picker"] input[type="file"]').setInputFiles([
+        {
+          name: 'spoofed.png',
+          mimeType: 'image/png',
+          buffer: Buffer.from('not-a-real-png-header-bytes', 'utf8'),
+        },
+      ]);
+      await expect(pageFounder.getByTestId('upload-item-error').first()).toBeVisible();
+
+      // Upload 4 valid real media assets (photo, audio, attachment, video)
       await pageFounder.locator('[data-testid="upload-picker"] input[type="file"]').setInputFiles([
         { name: 'live-20260405.png', mimeType: 'image/png', buffer: freshPng },
         { name: 'live-clip.wav', mimeType: 'audio/wav', buffer: freshWav },
         { name: 'live-note.txt', mimeType: 'text/plain', buffer: freshTxt },
+        { name: 'live-clip.mp4', mimeType: 'video/mp4', buffer: freshMp4 },
       ]);
 
-      // Wait for all 3 real ClamAV + FFmpeg worker jobs to finish and appear in the library (1 seeded + 3 uploaded = 4)
-      await expect(pageFounder.getByTestId('media-grid').locator('.media-card')).toHaveCount(4, {
-        timeout: 60_000,
+      // Wait for all 4 embedded FFmpeg worker jobs to finish and appear in the library (1 seeded + 4 uploaded = 5)
+      await expect(pageFounder.getByTestId('media-grid').locator('.media-card')).toHaveCount(5, {
+        timeout: 90_000,
       });
 
       // 3. Re-upload identical PNG -> backend detects duplicateOf -> reuse existing opens viewer
-      await pageFounder.locator('[data-testid="upload-picker"] input[type="file"]').setInputFiles([
-        { name: 'live-copy.png', mimeType: 'image/png', buffer: freshPng },
-      ]);
+      await pageFounder
+        .locator('[data-testid="upload-picker"] input[type="file"]')
+        .setInputFiles([{ name: 'live-copy.png', mimeType: 'image/png', buffer: freshPng }]);
       await expect(pageFounder.getByTestId('upload-duplicate-notice')).toBeVisible({
         timeout: 45_000,
       });
@@ -177,15 +214,75 @@ test.describe('Phase 02 Real Backend Media Library Acceptance', () => {
       await pageFounder.keyboard.press('Escape');
       await pageFounder.getByTestId('toggle-upload-panel').click();
 
-      // 4. Server-side search, media type filter, and sorting against real SQL Express
+      // 4. Real video playback: verify progressive MSE streaming with bounded Range requests, seek, and original download
+      await pageFounder.getByTestId('media-filter-video').click();
+      await expect(pageFounder.getByTestId('media-grid').locator('.media-card')).toHaveCount(1);
+      const playbackRanges: string[] = [];
+      const playbackStatuses: number[] = [];
+      const trackPlayback = (res: import('@playwright/test').Response) => {
+        if (res.url().includes('/api/v1/media/') && res.url().includes('playback=true')) {
+          const rangeHdr = res.request().headers()['range'];
+          if (rangeHdr) playbackRanges.push(rangeHdr);
+          playbackStatuses.push(res.status());
+        }
+      };
+      pageFounder.on('response', trackPlayback);
+      try {
+        await pageFounder.getByTestId('media-grid').locator('.thumb-trigger').first().click();
+        await expect(pageFounder.getByTestId('viewer-video')).toBeVisible({ timeout: 25_000 });
+        await expect(pageFounder.locator('.video-container')).toHaveAttribute(
+          'data-stream-mode',
+          'mse',
+          { timeout: 15_000 },
+        );
+        // Verify playback uses HTTP 206 bounded Range requests without buffering full video up front
+        expect(playbackStatuses).toContain(206);
+        expect(playbackRanges.some((r) => r.startsWith('bytes=0-'))).toBe(true);
+        // Verify video can play and seek cleanly
+        await pageFounder.getByTestId('viewer-play-toggle').click();
+        await expect
+          .poll(
+            () =>
+              pageFounder
+                .getByTestId('viewer-video')
+                .evaluate((el: HTMLVideoElement) => el.readyState),
+            { timeout: 15_000 },
+          )
+          .toBeGreaterThanOrEqual(2);
+        await pageFounder.getByTestId('viewer-video').evaluate((el: HTMLVideoElement) => {
+          el.currentTime = 4;
+        });
+        await expect
+          .poll(
+            () =>
+              pageFounder
+                .getByTestId('viewer-video')
+                .evaluate((el: HTMLVideoElement) => el.currentTime),
+            { timeout: 10_000 },
+          )
+          .toBeGreaterThanOrEqual(3.5);
+        // Verify original video download works
+        const videoDlPromise = pageFounder.waitForEvent('download');
+        await pageFounder.getByTestId('viewer-download').click();
+        const videoDl = await videoDlPromise;
+        expect(videoDl.suggestedFilename()).toMatch(/\.mp4$/);
+        await pageFounder.keyboard.press('Escape');
+      } finally {
+        pageFounder.off('response', trackPlayback);
+      }
+
+      // 5. Server-side search, DateOnly.MaxValue boundary, media type filter, and sorting against real SQL Express
+      await pageFounder.getByTestId('media-reset-filters').click();
+      await expect(pageFounder.getByTestId('media-grid').locator('.media-card')).toHaveCount(5);
+
       await pageFounder.getByTestId('media-search-input').fill('text/plain');
       await pageFounder.getByTestId('media-search-submit').click();
       await expect(pageFounder.getByTestId('media-grid').locator('.media-card')).toHaveCount(1);
       await pageFounder.getByTestId('media-reset-filters').click();
-      await expect(pageFounder.getByTestId('media-grid').locator('.media-card')).toHaveCount(4);
+      await expect(pageFounder.getByTestId('media-grid').locator('.media-card')).toHaveCount(5);
 
       await pageFounder.getByTestId('media-sort').selectOption('size-desc');
-      await expect(pageFounder.getByTestId('media-grid').locator('.media-card')).toHaveCount(4);
+      await expect(pageFounder.getByTestId('media-grid').locator('.media-card')).toHaveCount(5);
 
       await pageFounder.getByTestId('media-filter-attachment').click();
       await expect(pageFounder.getByTestId('media-grid').locator('.media-card')).toHaveCount(1);
@@ -232,7 +329,7 @@ test.describe('Phase 02 Real Backend Media Library Acceptance', () => {
       await pageFounder.keyboard.press('Escape');
       await pageFounder.getByTestId('media-clear-selection').click();
 
-      // 5. Media Picker in Couple Space settings selects existing photo without uploading
+      // 6. Media Picker in Couple Space settings selects existing photo without uploading
       await spaNavigate(pageFounder, '/app/settings/space');
       await pageFounder.getByTestId('space-photo-library-btn').click();
       await expect(pageFounder.getByTestId(`picker-item-${uploadedPhotoId}`)).toBeVisible();
@@ -251,7 +348,7 @@ test.describe('Phase 02 Real Backend Media Library Acceptance', () => {
         timeout: 15_000,
       });
 
-      // 6. Dependency-aware deletion: seeded photo is referenced by seeded Memory -> blocked!
+      // 7. Dependency-aware deletion: seeded photo is referenced by seeded Memory -> blocked!
       await spaNavigate(pageFounder, '/app/media');
       await pageFounder.getByTestId(`media-select-${seededMediaId}`).click();
       await pageFounder.getByTestId('selection-delete').click();
@@ -262,8 +359,10 @@ test.describe('Phase 02 Real Backend Media Library Acceptance', () => {
 
       // Delete standalone attachment -> Recently Deleted -> Restore -> Delete again -> Founder requests permanent -> Partner approves
       await pageFounder.getByTestId('media-filter-attachment').click();
+      await expect(pageFounder.getByTestId('media-grid').locator('.media-card')).toHaveCount(1);
       const attCard = pageFounder.getByTestId('media-grid').locator('.media-card').first();
       const attId = ((await attCard.getAttribute('data-testid')) ?? '').replace('media-card-', '');
+      expect(attId.length).toBeGreaterThan(0);
       await pageFounder.getByTestId(`media-select-${attId}`).click();
       await pageFounder.getByTestId('selection-delete').click();
       await expect(pageFounder.getByTestId('delete-confirm')).toBeEnabled();
@@ -294,7 +393,7 @@ test.describe('Phase 02 Real Backend Media Library Acceptance', () => {
       await pagePartner.locator('dialog[open] button.danger').click();
       await expect(pagePartner.getByTestId('deleted-status-notice')).toBeVisible();
 
-      // 7. Cross-tenant outsider denial against real backend API
+      // 8. Cross-tenant outsider denial against real backend API
       const outsiderApi = await liveRequest('outsider');
       try {
         const listRes = await outsiderApi.get('/api/v1/media?scope=shared');
@@ -314,7 +413,7 @@ test.describe('Phase 02 Real Backend Media Library Acceptance', () => {
         await outsiderApi.dispose();
       }
 
-      // 8. Live Arabic RTL switch on /app/media
+      // 9. Live Arabic RTL switch on /app/media
       await pagePartner.getByRole('tab').nth(0).click();
       await pagePartner.getByTestId('language').click();
       await expect(pagePartner.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -326,6 +425,104 @@ test.describe('Phase 02 Real Backend Media Library Acceptance', () => {
     } finally {
       await ctxFounder.close();
       await ctxPartner.close();
+    }
+  });
+
+  test('interrupted multi-chunk upload survives page refresh and resumes after reselecting matching file', async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const chunkSize = 4_194_304;
+    const payload = Buffer.alloc(chunkSize + 64, 66); // 'B' x (4 MiB + 64 bytes)
+    let holdSecondChunk = true;
+    let notifyHeld: () => void = () => undefined;
+    const secondChunkHeld = new Promise<void>((resolve) => {
+      notifyHeld = resolve;
+    });
+    const resumedOffsets: number[] = [];
+
+    try {
+      await liveLogin(page, 'founder');
+      await spaNavigate(page, '/app/media');
+      await page.getByTestId('toggle-upload-panel').click();
+
+      await page.route('**/api/v1/media/uploads/*?offset=*', async (route) => {
+        const offset = Number(new URL(route.request().url()).searchParams.get('offset'));
+        if (holdSecondChunk && offset === chunkSize) {
+          notifyHeld();
+          return route.abort();
+        }
+        if (!holdSecondChunk) {
+          resumedOffsets.push(offset);
+        }
+        return route.continue();
+      });
+
+      await page
+        .locator('[data-testid="upload-picker"] input[type="file"]')
+        .setInputFiles([
+          { name: 'persistent-resume.txt', mimeType: 'text/plain', buffer: payload },
+        ]);
+
+      // Wait until chunk 1 committed and chunk 2 was aborted -> paused + checkpoint persisted in IndexedDB
+      await secondChunkHeld;
+      await expect(
+        page.getByTestId('upload-pause').or(page.getByTestId('upload-resume')),
+      ).toBeVisible({
+        timeout: 15_000,
+      });
+      // Give IndexedDB checkpoint persistence a brief moment to flush
+      await page.waitForTimeout(1_200);
+
+      // Simulate accidental page refresh (session memory cleared, IndexedDB checkpoint retained!)
+      holdSecondChunk = false;
+      await page.reload();
+      await expect(page).toHaveURL(/\/auth\/login/, { timeout: 15_000 });
+      await liveLogin(page, 'founder');
+      await spaNavigate(page, '/app/media');
+      await page.getByTestId('toggle-upload-panel').click();
+
+      // Upload Center reconciles persisted checkpoint with backend and offers recovery
+      await expect(page.getByTestId('upload-recoverable-section')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('upload-recoverable-section')).toContainText(
+        'persistent-resume.txt',
+      );
+
+      // Wrong file is rejected by SHA-256 identity check
+      await page.getByTestId('upload-recover-persisted-input').setInputFiles({
+        name: 'persistent-resume.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('wrong content', 'utf8'),
+      });
+      await expect(page.getByRole('alert').first()).toBeVisible();
+
+      // Matching original file resumes from authoritative server offset (4,194,304) without re-uploading chunk 1!
+      await page.getByTestId('upload-recover-persisted-input').setInputFiles({
+        name: 'persistent-resume.txt',
+        mimeType: 'text/plain',
+        buffer: payload,
+      });
+
+      await expect(page.locator('.queue-item[data-status="ready"]').first()).toBeVisible({
+        timeout: 45_000,
+      });
+      expect(resumedOffsets).toEqual([chunkSize]);
+
+      // Persisted checkpoint is cleared after completion (localStorage remains clean too!)
+      await expect(page.getByTestId('upload-recoverable-section')).toHaveCount(0);
+      expect(
+        await page.evaluate(() =>
+          Object.keys(localStorage)
+            .filter((k) => k !== 'oc.locale')
+            .concat(Object.keys(sessionStorage)),
+        ),
+      ).toEqual([]);
+
+      await liveLogout(page);
+    } finally {
+      await ctx.close();
     }
   });
 });

@@ -26,12 +26,7 @@ import { Lifecycle } from '@core/auth/lifecycle';
 import { SessionCoordinator } from '@core/auth/session';
 import { fallbackErrorKey, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
-import {
-  MediaDomain,
-  numeric,
-  shortAssetCode,
-  type DeletedMediaItem,
-} from '@domains/media/index';
+import { MediaDomain, numeric, shortAssetCode, type DeletedMediaItem } from '@domains/media/index';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
@@ -131,19 +126,29 @@ import { formatAssetDateTime, formatAssetSize, mediaKindLabel } from './media-he
                 <div class="card-info oc-stack">
                   <div class="oc-row oc-between">
                     <strong>{{ itemHeading(item) }}</strong>
-                    <span class="state-badge" [attr.data-state]="item.state" data-testid="deleted-state">
+                    <span
+                      class="state-badge"
+                      [attr.data-state]="item.state"
+                      data-testid="deleted-state"
+                    >
                       {{ stateLabel(item.state) }}
                     </span>
                   </div>
                   <div class="oc-row oc-metadata">
                     @if (item.mime) {
-                      <span dir="ltr"><bdi>{{ item.mime }}</bdi></span>
+                      <span dir="ltr"
+                        ><bdi>{{ item.mime }}</bdi></span
+                      >
                     }
                     @if (item.size !== null && item.size !== undefined) {
-                      <span><bdi>{{ sizeText(item.size) }}</bdi></span>
+                      <span
+                        ><bdi>{{ sizeText(item.size) }}</bdi></span
+                      >
                     }
                     <span>
-                      <bdi>{{ 'media.deletedRecoverUntil' | t: { date: formatDateTime(item.due) } }}</bdi>
+                      <bdi>{{
+                        'media.deletedRecoverUntil' | t: { date: formatDateTime(item.due) }
+                      }}</bdi>
                     </span>
                   </div>
                 </div>
@@ -219,12 +224,7 @@ import { formatAssetDateTime, formatAssetSize, mediaKindLabel } from './media-he
 
         @if (hasMore()) {
           <div class="load-more-row">
-            <button
-              ocButton
-              variant="secondary"
-              [loading]="loadingMore()"
-              (click)="loadMore()"
-            >
+            <button ocButton variant="secondary" [loading]="loadingMore()" (click)="loadMore()">
               {{ 'media.deletedLoadMore' | t }}
             </button>
           </div>

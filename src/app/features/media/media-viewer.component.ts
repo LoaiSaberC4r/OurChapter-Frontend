@@ -37,6 +37,7 @@ import {
   shortAssetCode,
   type MediaAsset,
   type PrivateMediaHandle,
+  type StreamMode,
 } from '@domains/media/index';
 import { Button } from '@shared/ui/buttons';
 import { localPreview } from '@shared/ui/cards';
@@ -99,12 +100,18 @@ import {
                   {{ 'media.viewerPosition' | t: { current: index() + 1, total: assets().length } }}
                 </span>
               }
-              <span class="oc-metadata"><bdi>{{ sizeLabel(item) }}</bdi></span>
+              <span class="oc-metadata"
+                ><bdi>{{ sizeLabel(item) }}</bdi></span
+              >
               @if (dateLabel(item); as dateText) {
-                <span class="oc-metadata"><bdi>{{ dateText }}</bdi></span>
+                <span class="oc-metadata"
+                  ><bdi>{{ dateText }}</bdi></span
+                >
               }
               @if (durationLabel(item); as durText) {
-                <span class="oc-metadata"><bdi>{{ durText }}</bdi></span>
+                <span class="oc-metadata"
+                  ><bdi>{{ durText }}</bdi></span
+                >
               }
             </div>
 
@@ -150,7 +157,9 @@ import {
                 ocButton
                 variant="ghost"
                 data-testid="viewer-fullscreen"
-                [iconLabel]="(isFullscreen() ? 'media.viewerExitFullscreen' : 'media.viewerFullscreen') | t"
+                [iconLabel]="
+                  (isFullscreen() ? 'media.viewerExitFullscreen' : 'media.viewerFullscreen') | t
+                "
                 (click)="toggleFullscreen()"
               >
                 @if (isFullscreen()) {
@@ -194,9 +203,7 @@ import {
           }
 
           <div class="viewer-stage" data-testid="viewer-stage">
-            @if (loading()) {
-              <oc-state state="loading" [label]="'media.viewerLoading' | t" />
-            } @else if (loadFailed()) {
+            @if (loadFailed()) {
               <oc-state
                 state="error"
                 [label]="'media.viewerLoadFailed' | t"
@@ -204,7 +211,9 @@ import {
                 (action)="loadCurrent()"
               />
             } @else if (item.kind === 'photo') {
-              @if (safeUrl(); as src) {
+              @if (loading()) {
+                <oc-state state="loading" [label]="'media.viewerLoading' | t" />
+              } @else if (safeUrl(); as src) {
                 <div
                   class="photo-viewport"
                   [class.zoomed]="zoom() > 1"
@@ -228,82 +237,88 @@ import {
                 <oc-state state="unavailable" [label]="'media.viewerLoadFailed' | t" />
               }
             } @else if (item.kind === 'video') {
-              @if (safeUrl(); as src) {
-                <div class="video-container oc-stack">
-                  <video
-                    #videoEl
-                    class="viewer-video"
-                    [src]="src"
-                    [poster]="safePosterUrl() || ''"
-                    playsinline
-                    controls
-                    [attr.aria-label]="'media.viewerVideoLabel' | t"
-                    data-testid="viewer-video"
-                    (loadedmetadata)="syncMediaElement(videoEl)"
-                    (timeupdate)="syncMediaElement(videoEl)"
-                    (play)="playing.set(true)"
-                    (pause)="playing.set(false)"
-                    (ended)="playing.set(false)"
-                    (volumechange)="syncMediaElement(videoEl)"
-                    (error)="loadFailed.set(true)"
-                  ></video>
-                  <div class="media-controls oc-row" data-testid="viewer-media-controls">
-                    <button
-                      ocButton
-                      variant="secondary"
-                      data-testid="viewer-play-toggle"
-                      (click)="togglePlay(videoEl)"
-                    >
-                      @if (playing()) {
-                        <svg lucidePause [size]="16" aria-hidden="true"></svg>
-                        {{ 'media.viewerPause' | t }}
-                      } @else {
-                        <svg lucidePlay [size]="16" aria-hidden="true"></svg>
-                        {{ 'media.viewerPlay' | t }}
-                      }
-                    </button>
-                    <input
-                      type="range"
-                      class="seek-slider"
-                      min="0"
-                      [max]="mediaDuration() || 1"
-                      step="0.1"
-                      [value]="mediaTime()"
-                      [attr.aria-label]="'media.viewerSeek' | t"
-                      (input)="seekMedia(videoEl, $event)"
-                    />
-                    <span class="time-text">
-                      <bdi>{{ timeDisplay() }}</bdi>
-                    </span>
-                    <button
-                      ocButton
-                      variant="ghost"
-                      [iconLabel]="(muted() ? 'media.viewerUnmute' : 'media.viewerMute') | t"
-                      (click)="toggleMute(videoEl)"
-                    >
-                      @if (muted()) {
-                        <svg lucideVolumeX [size]="18" aria-hidden="true"></svg>
-                      } @else {
-                        <svg lucideVolume2 [size]="18" aria-hidden="true"></svg>
-                      }
-                    </button>
-                    <input
-                      type="range"
-                      class="volume-slider"
-                      min="0"
-                      max="1"
-                      step="0.05"
-                      [value]="muted() ? 0 : volume()"
-                      [attr.aria-label]="'media.viewerVolume' | t"
-                      (input)="setVolume(videoEl, $event)"
-                    />
-                  </div>
+              <div class="video-container oc-stack" [attr.data-stream-mode]="streamMode() || ''">
+                @if (loading()) {
+                  <oc-state state="loading" [label]="'media.viewerLoading' | t" />
+                }
+                <video
+                  #videoEl
+                  class="viewer-video"
+                  [class.hidden-until-ready]="loading()"
+                  [poster]="safePosterUrl() || ''"
+                  playsinline
+                  controls
+                  [attr.aria-label]="'media.viewerVideoLabel' | t"
+                  data-testid="viewer-video"
+                  (loadedmetadata)="syncMediaElement(videoEl)"
+                  (durationchange)="syncMediaElement(videoEl)"
+                  (timeupdate)="syncMediaElement(videoEl)"
+                  (play)="playing.set(true)"
+                  (pause)="playing.set(false)"
+                  (ended)="playing.set(false)"
+                  (volumechange)="syncMediaElement(videoEl)"
+                ></video>
+                <div class="media-controls oc-row" data-testid="viewer-media-controls">
+                  <button
+                    ocButton
+                    variant="secondary"
+                    data-testid="viewer-play-toggle"
+                    [blocked]="loading()"
+                    (click)="togglePlay(videoEl)"
+                  >
+                    @if (playing()) {
+                      <svg lucidePause [size]="16" aria-hidden="true"></svg>
+                      {{ 'media.viewerPause' | t }}
+                    } @else {
+                      <svg lucidePlay [size]="16" aria-hidden="true"></svg>
+                      {{ 'media.viewerPlay' | t }}
+                    }
+                  </button>
+                  <input
+                    type="range"
+                    class="seek-slider"
+                    data-testid="viewer-seek-slider"
+                    min="0"
+                    [max]="mediaDuration() || 1"
+                    step="0.1"
+                    [value]="mediaTime()"
+                    [disabled]="loading()"
+                    [attr.aria-label]="'media.viewerSeek' | t"
+                    (input)="seekMedia(videoEl, $event)"
+                  />
+                  <span class="time-text">
+                    <bdi>{{ timeDisplay() }}</bdi>
+                  </span>
+                  <button
+                    ocButton
+                    variant="ghost"
+                    [iconLabel]="(muted() ? 'media.viewerUnmute' : 'media.viewerMute') | t"
+                    (click)="toggleMute(videoEl)"
+                  >
+                    @if (muted()) {
+                      <svg lucideVolumeX [size]="18" aria-hidden="true"></svg>
+                    } @else {
+                      <svg lucideVolume2 [size]="18" aria-hidden="true"></svg>
+                    }
+                  </button>
+                  <input
+                    type="range"
+                    class="volume-slider"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    [value]="muted() ? 0 : volume()"
+                    [attr.aria-label]="'media.viewerVolume' | t"
+                    (input)="setVolume(videoEl, $event)"
+                  />
                 </div>
-              } @else {
-                <oc-state state="unavailable" [label]="'media.viewerLoadFailed' | t" />
-              }
+              </div>
             } @else if (item.kind === 'audio') {
-              <div class="audio-stage oc-stack" data-testid="viewer-audio-stage">
+              <div
+                class="audio-stage oc-stack"
+                data-testid="viewer-audio-stage"
+                [attr.data-stream-mode]="streamMode() || ''"
+              >
                 <div class="audio-hero oc-row">
                   <div class="audio-icon" aria-hidden="true">
                     @if (item.voice) {
@@ -317,104 +332,115 @@ import {
                       {{ (item.voice ? 'media.viewerVoiceBadge' : 'media.viewerAudioBadge') | t }}
                     </span>
                     <strong class="oc-title">{{ viewerTitle() }}</strong>
-                    <span class="oc-metadata" dir="ltr"><bdi>{{ item.mime }}</bdi></span>
+                    <span class="oc-metadata" dir="ltr"
+                      ><bdi>{{ item.mime }}</bdi></span
+                    >
                   </div>
                 </div>
 
-                @if (safeUrl(); as src) {
-                  <audio
-                    #audioEl
-                    class="viewer-audio"
-                    [src]="src"
-                    controls
-                    [attr.aria-label]="'media.viewerAudioLabel' | t"
-                    data-testid="viewer-audio"
-                    (loadedmetadata)="syncMediaElement(audioEl)"
-                    (timeupdate)="syncMediaElement(audioEl)"
-                    (play)="playing.set(true)"
-                    (pause)="playing.set(false)"
-                    (ended)="playing.set(false)"
-                    (volumechange)="syncMediaElement(audioEl)"
-                    (error)="loadFailed.set(true)"
-                  ></audio>
-                  <div class="media-controls oc-row" data-testid="viewer-media-controls">
-                    <button
-                      ocButton
-                      variant="secondary"
-                      data-testid="viewer-play-toggle"
-                      (click)="togglePlay(audioEl)"
-                    >
-                      @if (playing()) {
-                        <svg lucidePause [size]="16" aria-hidden="true"></svg>
-                        {{ 'media.viewerPause' | t }}
-                      } @else {
-                        <svg lucidePlay [size]="16" aria-hidden="true"></svg>
-                        {{ 'media.viewerPlay' | t }}
-                      }
-                    </button>
-                    <input
-                      type="range"
-                      class="seek-slider"
-                      min="0"
-                      [max]="mediaDuration() || 1"
-                      step="0.1"
-                      [value]="mediaTime()"
-                      [attr.aria-label]="'media.viewerSeek' | t"
-                      (input)="seekMedia(audioEl, $event)"
-                    />
-                    <span class="time-text">
-                      <bdi>{{ timeDisplay() }}</bdi>
-                    </span>
-                    <button
-                      ocButton
-                      variant="ghost"
-                      [iconLabel]="(muted() ? 'media.viewerUnmute' : 'media.viewerMute') | t"
-                      (click)="toggleMute(audioEl)"
-                    >
-                      @if (muted()) {
-                        <svg lucideVolumeX [size]="18" aria-hidden="true"></svg>
-                      } @else {
-                        <svg lucideVolume2 [size]="18" aria-hidden="true"></svg>
-                      }
-                    </button>
-                    <input
-                      type="range"
-                      class="volume-slider"
-                      min="0"
-                      max="1"
-                      step="0.05"
-                      [value]="muted() ? 0 : volume()"
-                      [attr.aria-label]="'media.viewerVolume' | t"
-                      (input)="setVolume(audioEl, $event)"
-                    />
-                  </div>
-                } @else {
-                  <oc-state state="unavailable" [label]="'media.viewerLoadFailed' | t" />
+                @if (loading()) {
+                  <oc-state state="loading" [label]="'media.viewerLoading' | t" />
                 }
+
+                <audio
+                  #audioEl
+                  class="viewer-audio"
+                  [class.hidden-until-ready]="loading()"
+                  controls
+                  [attr.aria-label]="'media.viewerAudioLabel' | t"
+                  data-testid="viewer-audio"
+                  (loadedmetadata)="syncMediaElement(audioEl)"
+                  (durationchange)="syncMediaElement(audioEl)"
+                  (timeupdate)="syncMediaElement(audioEl)"
+                  (play)="playing.set(true)"
+                  (pause)="playing.set(false)"
+                  (ended)="playing.set(false)"
+                  (volumechange)="syncMediaElement(audioEl)"
+                ></audio>
+                <div class="media-controls oc-row" data-testid="viewer-media-controls">
+                  <button
+                    ocButton
+                    variant="secondary"
+                    data-testid="viewer-play-toggle"
+                    [blocked]="loading()"
+                    (click)="togglePlay(audioEl)"
+                  >
+                    @if (playing()) {
+                      <svg lucidePause [size]="16" aria-hidden="true"></svg>
+                      {{ 'media.viewerPause' | t }}
+                    } @else {
+                      <svg lucidePlay [size]="16" aria-hidden="true"></svg>
+                      {{ 'media.viewerPlay' | t }}
+                    }
+                  </button>
+                  <input
+                    type="range"
+                    class="seek-slider"
+                    data-testid="viewer-seek-slider"
+                    min="0"
+                    [max]="mediaDuration() || 1"
+                    step="0.1"
+                    [value]="mediaTime()"
+                    [disabled]="loading()"
+                    [attr.aria-label]="'media.viewerSeek' | t"
+                    (input)="seekMedia(audioEl, $event)"
+                  />
+                  <span class="time-text">
+                    <bdi>{{ timeDisplay() }}</bdi>
+                  </span>
+                  <button
+                    ocButton
+                    variant="ghost"
+                    [iconLabel]="(muted() ? 'media.viewerUnmute' : 'media.viewerMute') | t"
+                    (click)="toggleMute(audioEl)"
+                  >
+                    @if (muted()) {
+                      <svg lucideVolumeX [size]="18" aria-hidden="true"></svg>
+                    } @else {
+                      <svg lucideVolume2 [size]="18" aria-hidden="true"></svg>
+                    }
+                  </button>
+                  <input
+                    type="range"
+                    class="volume-slider"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    [value]="muted() ? 0 : volume()"
+                    [attr.aria-label]="'media.viewerVolume' | t"
+                    (input)="setVolume(audioEl, $event)"
+                  />
+                </div>
               </div>
             } @else {
-              <div class="attachment-stage oc-stack" data-testid="viewer-attachment-stage">
-                <div class="oc-row">
-                  <div class="audio-icon" aria-hidden="true">
-                    <svg lucideFileText [size]="32"></svg>
+              @if (loading()) {
+                <oc-state state="loading" [label]="'media.viewerLoading' | t" />
+              } @else {
+                <div class="attachment-stage oc-stack" data-testid="viewer-attachment-stage">
+                  <div class="oc-row">
+                    <div class="audio-icon" aria-hidden="true">
+                      <svg lucideFileText [size]="32"></svg>
+                    </div>
+                    <div class="oc-stack audio-meta">
+                      <strong>{{ 'media.viewerAttachmentInfo' | t }}</strong>
+                      <span class="oc-metadata" dir="ltr">
+                        <bdi>{{ item.mime }}</bdi>
+                      </span>
+                      <span class="oc-metadata">
+                        <bdi>{{ sizeLabel(item) }} · #{{ assetCode(item) }}</bdi>
+                      </span>
+                    </div>
                   </div>
-                  <div class="oc-stack audio-meta">
-                    <strong>{{ 'media.viewerAttachmentInfo' | t }}</strong>
-                    <span class="oc-metadata" dir="ltr">
-                      <bdi>{{ item.mime }}</bdi>
-                    </span>
-                    <span class="oc-metadata">
-                      <bdi>{{ sizeLabel(item) }} · #{{ assetCode(item) }}</bdi>
-                    </span>
-                  </div>
+                  <small class="oc-metadata">{{ 'media.viewerAttachmentSafeNote' | t }}</small>
+                  @if (textPreview() !== null) {
+                    <pre class="text-preview" data-testid="viewer-text-preview">{{
+                      textPreview()
+                    }}</pre>
+                  } @else {
+                    <p class="oc-metadata">{{ 'media.viewerAttachmentNoPreview' | t }}</p>
+                  }
                 </div>
-                <small class="oc-metadata">{{ 'media.viewerAttachmentSafeNote' | t }}</small>
-                @if (textPreview() !== null) {
-                  <pre class="text-preview" data-testid="viewer-text-preview">{{ textPreview() }}</pre>
-                } @else {
-                  <p class="oc-metadata">{{ 'media.viewerAttachmentNoPreview' | t }}</p>
-                }
-              </div>
+              }
             }
           </div>
 
@@ -511,6 +537,9 @@ import {
       background: #1a1613;
       border-radius: var(--r8);
     }
+    .hidden-until-ready {
+      display: none;
+    }
     .audio-hero {
       gap: var(--s4);
       padding: var(--s4);
@@ -584,6 +613,8 @@ export class MediaViewerComponent implements OnDestroy {
 
   private readonly dialog = viewChild.required<Modal>('dialog');
   private readonly stageHost = viewChild<ElementRef<HTMLElement>>('stageHost');
+  private readonly videoEl = viewChild<ElementRef<HTMLVideoElement>>('videoEl');
+  private readonly audioEl = viewChild<ElementRef<HTMLAudioElement>>('audioEl');
 
   protected readonly assets = signal<readonly MediaAsset[]>([]);
   protected readonly index = signal(-1);
@@ -591,6 +622,7 @@ export class MediaViewerComponent implements OnDestroy {
   protected readonly loadFailed = signal(false);
   protected readonly mediaUrl = signal('');
   protected readonly posterUrl = signal('');
+  protected readonly streamMode = signal<StreamMode | null>(null);
   protected readonly textPreview = signal<string | null>(null);
   protected readonly downloading = signal(false);
   protected readonly downloadError = signal('');
@@ -609,6 +641,8 @@ export class MediaViewerComponent implements OnDestroy {
 
   private activeHandle?: PrivateMediaHandle;
   private posterHandle?: PrivateMediaHandle;
+  private activeStreamRelease?: () => void;
+  private attachTimer?: ReturnType<typeof setTimeout>;
   private loadSub?: Subscription;
   private posterSub?: Subscription;
   private downloadSub?: Subscription;
@@ -617,6 +651,7 @@ export class MediaViewerComponent implements OnDestroy {
   private dragOriginX = 0;
   private dragOriginY = 0;
   private activePointerId: number | null = null;
+  private loadGeneration = 0;
   private readonly unregisterLifecycle: () => void;
 
   protected readonly activeAsset = computed(() => this.assets()[this.index()] ?? null);
@@ -780,6 +815,7 @@ export class MediaViewerComponent implements OnDestroy {
 
   protected loadCurrent(): void {
     this.releaseResources();
+    const generation = ++this.loadGeneration;
     this.resetZoom();
     this.playing.set(false);
     this.mediaTime.set(0);
@@ -787,6 +823,7 @@ export class MediaViewerComponent implements OnDestroy {
     this.downloadError.set('');
     this.textPreview.set(null);
     this.loadFailed.set(false);
+    this.streamMode.set(null);
 
     const item = this.activeAsset();
     if (!item) return;
@@ -807,45 +844,46 @@ export class MediaViewerComponent implements OnDestroy {
       return;
     }
 
-    if (item.kind === 'video') {
-      this.loading.set(true);
-      this.posterSub = this.media.loadPreview(item.id).subscribe({
-        next: (handle) => {
-          this.posterHandle = handle;
-          this.posterUrl.set(handle.url);
-        },
-        error: () => {
-          this.posterUrl.set('');
-        },
-      });
-      this.loadSub = this.media.loadPlaybackUrl(item.id).subscribe({
-        next: (handle) => {
-          this.activeHandle = handle;
-          this.mediaUrl.set(handle.url);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.loadFailed.set(true);
-          this.loading.set(false);
-        },
-      });
-      return;
-    }
-
-    if (item.kind === 'audio') {
+    if (item.kind === 'video' || item.kind === 'audio') {
       this.loading.set(true);
       this.mediaDuration.set(numeric(item.seconds));
-      this.loadSub = this.media.loadPlaybackUrl(item.id).subscribe({
-        next: (handle) => {
-          this.activeHandle = handle;
-          this.mediaUrl.set(handle.url);
-          this.loading.set(false);
-        },
-        error: () => {
+      if (item.kind === 'video') {
+        this.posterSub = this.media.loadPreview(item.id).subscribe({
+          next: (handle) => {
+            this.posterHandle = handle;
+            this.posterUrl.set(handle.url);
+          },
+          error: () => {
+            this.posterUrl.set('');
+          },
+        });
+      }
+      // Wait one tick for Angular to mount the <video> / <audio> element, then attach progressive streaming.
+      this.attachTimer = setTimeout(() => {
+        if (generation !== this.loadGeneration) return;
+        const element =
+          item.kind === 'video' ? this.videoEl()?.nativeElement : this.audioEl()?.nativeElement;
+        if (!element) {
           this.loadFailed.set(true);
           this.loading.set(false);
-        },
-      });
+          return;
+        }
+        this.activeStreamRelease = this.media.attachProgressivePlayback(element, item.id, {
+          knownDuration: numeric(item.seconds) || undefined,
+          onMode: (mode) => {
+            if (generation === this.loadGeneration) this.streamMode.set(mode);
+          },
+          onReady: () => {
+            if (generation === this.loadGeneration) this.loading.set(false);
+          },
+          onFailure: () => {
+            if (generation === this.loadGeneration) {
+              this.loadFailed.set(true);
+              this.loading.set(false);
+            }
+          },
+        });
+      }, 0);
       return;
     }
 
@@ -951,6 +989,13 @@ export class MediaViewerComponent implements OnDestroy {
   }
 
   private releaseResources(): void {
+    this.loadGeneration++;
+    if (this.attachTimer !== undefined) {
+      clearTimeout(this.attachTimer);
+      this.attachTimer = undefined;
+    }
+    this.activeStreamRelease?.();
+    this.activeStreamRelease = undefined;
     this.loadSub?.unsubscribe();
     this.loadSub = undefined;
     this.posterSub?.unsubscribe();
@@ -964,6 +1009,7 @@ export class MediaViewerComponent implements OnDestroy {
     this.posterHandle = undefined;
     this.mediaUrl.set('');
     this.posterUrl.set('');
+    this.streamMode.set(null);
     this.textPreview.set(null);
   }
 

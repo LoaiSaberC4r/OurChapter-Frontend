@@ -11,12 +11,16 @@ export {
   type PhotoScope,
   type PhotoUploadTask,
   type PrivateMediaHandle,
+  type ProgressivePlaybackOptions,
+  type StreamMode,
 } from './media-facade';
 export { PhotoUploadController, type UploadUiStatus } from './photo-controller';
 export {
   MediaUploadManager,
   type ManagedUploadEntry,
   type ManagedUploadStatus,
+  type RecoverableUpload,
+  type UploadOwnerContext,
 } from './upload-manager';
 export {
   encodeWavPcm,

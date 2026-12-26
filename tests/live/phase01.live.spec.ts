@@ -110,12 +110,12 @@ function fixtureEnv() {
   return { id, helperUrl, helperKey };
 }
 
-async function waitProof(
+async function waitProofInfo(
   api: APIRequestContext,
   email: string,
   kind: 'code' | 'invite',
   previous?: string,
-): Promise<string> {
+): Promise<{ proof: string; url: string | null }> {
   const { helperUrl, helperKey } = fixtureEnv();
   const prevParam = previous ? `&prev=${encodeURIComponent(previous)}` : '';
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -126,12 +126,22 @@ async function waitProof(
       },
     );
     if (res.ok()) {
-      const data = (await res.json()) as { proof: string };
-      if (data.proof && data.proof !== previous) return data.proof;
+      const data = (await res.json()) as { proof: string; url?: string | null };
+      if (data.proof && data.proof !== previous)
+        return { proof: data.proof, url: data.url ?? null };
     }
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(`Timed out waiting for offline outbox ${kind} proof`);
+}
+
+async function waitProof(
+  api: APIRequestContext,
+  email: string,
+  kind: 'code' | 'invite',
+  previous?: string,
+): Promise<string> {
+  return (await waitProofInfo(api, email, kind, previous)).proof;
 }
 
 async function expireInvitation(api: APIRequestContext, email: string) {
@@ -186,14 +196,10 @@ async function registerAndVerify(
 const suiteStart = Date.now();
 
 test.describe('Phase 01 Real Backend E2E Acceptance', () => {
-  test('E2E-01..07 & E2E-14 & E2E-15: register, verify, onboarding with real scanned photo, invite lifecycle (cancel, reject, resend, expire, accept), shared workspace, tenant isolation, and Arabic RTL', async ({
+  test('E2E-01..07 & E2E-14 & E2E-15: register, verify, onboarding with real validated photo, invite lifecycle using backend /invite#token=... link (cancel, reject, resend, expire, accept), shared workspace, tenant isolation, and Arabic RTL', async ({
     browser,
     request,
   }) => {
-    test.skip(
-      process.env['OC_MEDIA_WORKER_READY'] !== '1',
-      'Set OC_MEDIA_WORKER_READY=1 with ClamAV and FFmpeg to exercise real photo scanning in onboarding.',
-    );
     const passwordA = 'AlphaChapterPass!2026';
     const passwordB = 'BetaChapterPass!2026';
     const passwordC = 'GammaChapterPass!2026';
@@ -231,7 +237,7 @@ test.describe('Phase 01 Real Backend E2E Acceptance', () => {
         mimeType: 'image/png',
         buffer: solidPng(),
       });
-      // Wait for real ClamAV + FFmpeg worker processing to mark photo ready
+      // Wait for real embedded FFmpeg worker processing to mark photo ready
       await expect(pageA.getByTestId('onboarding-next')).toBeEnabled({ timeout: 45_000 });
       await pageA.getByTestId('onboarding-next').click();
 
@@ -260,10 +266,14 @@ test.describe('Phase 01 Real Backend E2E Acceptance', () => {
       await pageA.locator('dialog[open] button.danger').click();
       await expect(pageA.locator('oc-partner-invitation-panel')).toContainText(/cancelled/i);
 
-      // User B signs in and tries cancelled token -> denied
+      // User B signs in and tries cancelled token (via compatible /invite/:token route) -> denied
       await uiLogin(pageB, emailB, passwordB);
       await expect(pageB).toHaveURL(/\/onboarding$/);
-      await spaNavigate(pageB, `/invite/${cancelledToken}`);
+      await pageB.evaluate(
+        (target) => window.ocProof.navigate(target),
+        `/invite/${cancelledToken}`,
+      );
+      await expect(pageB).toHaveURL(/\/invite$/);
       await pageB.getByTestId('invite-accept').click();
       await expect(pageB.getByRole('alert').first()).toBeVisible();
 
@@ -272,7 +282,8 @@ test.describe('Phase 01 Real Backend E2E Acceptance', () => {
       await pageA.getByTestId('invite-send').click();
       await expect(pageA.locator('oc-partner-invitation-panel')).toContainText(/Invitation sent/i);
       const rejectedToken = await waitProof(request, emailB, 'invite', cancelledToken);
-      await spaNavigate(pageB, `/invite/${rejectedToken}`);
+      await pageB.evaluate((target) => window.ocProof.navigate(target), `/invite/${rejectedToken}`);
+      await expect(pageB).toHaveURL(/\/invite$/);
       await pageB.getByTestId('invite-reject').click();
       await pageB.locator('dialog[open] button.danger').click();
       await expect(pageB.locator('oc-invite-landing-page')).toContainText(/declined/i);
@@ -281,40 +292,53 @@ test.describe('Phase 01 Real Backend E2E Acceptance', () => {
       await pageA.getByTestId('dashboard-refresh').click();
       await expect(pageA.getByTestId('invite-email')).toBeVisible({ timeout: 15_000 });
 
-      // E2E-07: Send -> expire -> expired token fails -> resend invalidates old -> B accepts fresh token
+      // E2E-07: Send -> expire -> expired token fails -> resend invalidates old -> B accepts fresh backend /invite#token=... link
       await pageA.getByTestId('invite-email').fill(emailB);
       await pageA.getByTestId('invite-send').click();
       await expect(pageA.locator('oc-partner-invitation-panel')).toContainText(/Invitation sent/i);
       const expiredToken = await waitProof(request, emailB, 'invite', rejectedToken);
       await expireInvitation(request, emailB);
-      await spaNavigate(pageB, `/invite/${expiredToken}`);
+      await pageB.evaluate((target) => window.ocProof.navigate(target), `/invite/${expiredToken}`);
+      await expect(pageB).toHaveURL(/\/invite$/);
       await pageB.getByTestId('invite-accept').click();
       await expect(pageB.getByRole('alert').first()).toBeVisible();
 
-      // Resend replaces old link with fresh valid token
+      // Resend replaces old link with fresh valid token and backend fragment URL
       await pageA.getByTestId('invite-resend').click();
       await pageA.locator('dialog[open] button.oc-btn:not(.secondary):not(.ghost)').last().click();
       await expect(pageA.locator('oc-partner-invitation-panel')).toContainText(
         /new invitation link was sent/i,
       );
-      const activeToken = await waitProof(request, emailB, 'invite', expiredToken);
+      const activeInvite = await waitProofInfo(request, emailB, 'invite', expiredToken);
+      const activeToken = activeInvite.proof;
+      const inviteUrlStr = activeInvite.url ?? '';
+      expect(inviteUrlStr).toContain('/invite#token=');
+      const parsedInviteUrl = new URL(inviteUrlStr);
+      const backendPathWithFragment = parsedInviteUrl.pathname + parsedInviteUrl.hash;
+      expect(backendPathWithFragment).toBe(`/invite#token=${activeToken}`);
 
       // E2E-06: Third unrelated account C cannot accept B's invitation token
       await uiLogin(pageC, emailC, passwordC);
       await expect(pageC).toHaveURL(/\/onboarding$/);
-      await spaNavigate(pageC, `/invite/${activeToken}`);
+      await pageC.evaluate((target) => window.ocProof.navigate(target), `/invite/${activeToken}`);
+      await expect(pageC).toHaveURL(/\/invite$/);
       await pageC.getByTestId('invite-accept').click();
       await expect(pageC.getByRole('alert').first()).toBeVisible();
 
-      // E2E-04 & E2E-05: User B logs out, opens anonymous /invite/:token, signs in via invite handoff, accepts -> both resolve to same active couple space
+      // E2E-04 & E2E-05: User B logs out, opens ACTUAL backend-generated /invite#token=... link,
+      // verifies fragment is scrubbed from browser history, signs in via invite handoff, accepts -> active couple space!
       await liveLogout(pageB);
-      await pageB.goto(`/invite/${activeToken}`);
+      await pageB.goto(backendPathWithFragment);
+      await expect(pageB.getByTestId('invite-go-login')).toBeVisible();
+      expect(await pageB.evaluate(() => window.location.hash)).toBe('');
+      expect(await pageB.evaluate(() => window.location.pathname)).toBe('/invite');
       await pageB.getByTestId('invite-go-login').click();
       await expect(pageB).toHaveURL(/\/auth\/login$/);
       await pageB.getByTestId('login-email').fill(emailB);
       await pageB.getByTestId('login-password').fill(passwordB);
       await pageB.getByTestId('login-submit').click();
-      await expect(pageB).toHaveURL(new RegExp(`/invite/${activeToken}$`));
+      await expect(pageB).toHaveURL(/\/invite$/);
+      expect(await pageB.evaluate(() => window.location.hash)).toBe('');
       await pageB.getByTestId('invite-accept').click();
       await expect(pageB).toHaveURL(/\/app\/home$/, { timeout: 15_000 });
       await expect(pageB.getByTestId('membership-badge')).toContainText(/Active/i);

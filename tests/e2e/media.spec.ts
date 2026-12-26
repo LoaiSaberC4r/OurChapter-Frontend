@@ -174,7 +174,15 @@ async function setupMediaMock(page: Page, ctx: MediaMockContext) {
     route.fulfill({
       json: route.request().url().includes('today')
         ? []
-        : { days: 100, memories: 1, photos: 4, books: 0, locations: 1, byYear: {}, specialDates: 1 },
+        : {
+            days: 100,
+            memories: 1,
+            photos: 4,
+            books: 0,
+            locations: 1,
+            byYear: {},
+            specialDates: 1,
+          },
     }),
   );
   await page.route('**/api/v1/memories*', (route) =>
@@ -271,7 +279,10 @@ async function setupMediaMock(page: Page, ctx: MediaMockContext) {
     const id = route.request().url().split('/').at(-2) ?? '';
     const item = ctx.assets.find((a) => a.id === id);
     if (!item) {
-      await route.fulfill({ status: 404, json: { status: 404, code: 'missing', title: 'Missing' } });
+      await route.fulfill({
+        status: 404,
+        json: { status: 404, code: 'missing', title: 'Missing' },
+      });
       return;
     }
     await route.fulfill({
@@ -378,7 +389,11 @@ async function setupMediaMock(page: Page, ctx: MediaMockContext) {
     const id = url.pathname.split('/').at(-1) ?? '';
     if (id === 'uploads' || id === 'grouping') return route.fallback();
     const item = ctx.assets.find((a) => a.id === id);
-    if (!item && id === ctx.spacePhotoId && (url.searchParams.get('preview') === 'true' || url.searchParams.has('size'))) {
+    if (
+      !item &&
+      id === ctx.spacePhotoId &&
+      (url.searchParams.get('preview') === 'true' || url.searchParams.has('size'))
+    ) {
       return fulfillRange(route, JPEG_1X1, 'image/jpeg');
     }
     if (!item) {
@@ -408,7 +423,11 @@ async function setupMediaMock(page: Page, ctx: MediaMockContext) {
       return;
     }
     if (route.request().method() === 'POST') {
-      const body = route.request().postDataJSON() as { kind: string; target: string; version: number };
+      const body = route.request().postDataJSON() as {
+        kind: string;
+        target: string;
+        version: number;
+      };
       if (ctx.spacePhotoId === body.target || ctx.memoryPhotoIds.has(body.target)) {
         await route.fulfill({
           status: 409,
@@ -439,55 +458,61 @@ async function setupMediaMock(page: Page, ctx: MediaMockContext) {
     return route.fallback();
   });
 
-  await page.route(/\/api\/v1\/deleted\/([^/]+)\/(restore|request|approve|reject)(?:\?.*)?$/, async (route) => {
-    const url = new URL(route.request().url());
-    const parts = url.pathname.split('/');
-    const delId = parts.at(-2) ?? '';
-    const action = parts.at(-1) ?? '';
-    const row = ctx.deleted.find((d) => d.id === delId);
-    if (!row) {
-      await route.fulfill({ status: 404 });
-      return;
-    }
-    if (action === 'restore') {
-      ctx.deleted = ctx.deleted.filter((d) => d.id !== delId);
-      ctx.assets.unshift(
-        makeAsset(99, {
-          id: row.target,
-          mime: row.mime,
-          kind: row.mediaKind as MockAsset['kind'],
-          size: row.size,
-          voice: row.voice,
-        }),
-      );
-      await route.fulfill({ json: { id: row.id, version: row.version + 1 } });
-      return;
-    }
-    if (action === 'request') {
-      row.state = 'pending';
-      row.proposedBy = ctx.currentUserId;
-      row.version++;
-      await route.fulfill({ json: { id: row.id, version: row.version } });
-      return;
-    }
-    if (action === 'approve') {
-      if (row.proposedBy === ctx.currentUserId) {
-        await route.fulfill({ status: 403, json: { status: 403, code: 'deletion.approval', title: 'Partner must approve' } });
+  await page.route(
+    /\/api\/v1\/deleted\/([^/]+)\/(restore|request|approve|reject)(?:\?.*)?$/,
+    async (route) => {
+      const url = new URL(route.request().url());
+      const parts = url.pathname.split('/');
+      const delId = parts.at(-2) ?? '';
+      const action = parts.at(-1) ?? '';
+      const row = ctx.deleted.find((d) => d.id === delId);
+      if (!row) {
+        await route.fulfill({ status: 404 });
         return;
       }
-      row.state = 'approved';
-      row.proposedBy = null;
-      row.version++;
-      await route.fulfill({ json: { id: row.id, version: row.version } });
-      return;
-    }
-    if (action === 'reject') {
-      row.state = 'recoverable';
-      row.proposedBy = null;
-      row.version++;
-      await route.fulfill({ json: { id: row.id, version: row.version } });
-    }
-  });
+      if (action === 'restore') {
+        ctx.deleted = ctx.deleted.filter((d) => d.id !== delId);
+        ctx.assets.unshift(
+          makeAsset(99, {
+            id: row.target,
+            mime: row.mime,
+            kind: row.mediaKind as MockAsset['kind'],
+            size: row.size,
+            voice: row.voice,
+          }),
+        );
+        await route.fulfill({ json: { id: row.id, version: row.version + 1 } });
+        return;
+      }
+      if (action === 'request') {
+        row.state = 'pending';
+        row.proposedBy = ctx.currentUserId;
+        row.version++;
+        await route.fulfill({ json: { id: row.id, version: row.version } });
+        return;
+      }
+      if (action === 'approve') {
+        if (row.proposedBy === ctx.currentUserId) {
+          await route.fulfill({
+            status: 403,
+            json: { status: 403, code: 'deletion.approval', title: 'Partner must approve' },
+          });
+          return;
+        }
+        row.state = 'approved';
+        row.proposedBy = null;
+        row.version++;
+        await route.fulfill({ json: { id: row.id, version: row.version } });
+        return;
+      }
+      if (action === 'reject') {
+        row.state = 'recoverable';
+        row.proposedBy = null;
+        row.version++;
+        await route.fulfill({ json: { id: row.id, version: row.version } });
+      }
+    },
+  );
 }
 
 async function signInAndOpenMedia(page: Page) {
@@ -527,9 +552,29 @@ test('Media Library: empty state, populated grid, server-side search, filtering,
   ctx.assets = [
     ...Array.from({ length: 23 }, (_, i) => makeAsset(i + 1)),
     makeAsset(24, { kind: 'video', mime: 'video/mp4', seconds: 42, size: 5_000_000 }),
-    makeAsset(25, { kind: 'audio', mime: 'audio/mpeg', seconds: 120, voice: false, width: 0, height: 0 }),
-    makeAsset(26, { kind: 'audio', mime: 'audio/wav', seconds: 18, voice: true, width: 0, height: 0 }),
-    makeAsset(27, { kind: 'attachment', mime: 'application/pdf', width: 0, height: 0, size: 900_000 }),
+    makeAsset(25, {
+      kind: 'audio',
+      mime: 'audio/mpeg',
+      seconds: 120,
+      voice: false,
+      width: 0,
+      height: 0,
+    }),
+    makeAsset(26, {
+      kind: 'audio',
+      mime: 'audio/wav',
+      seconds: 18,
+      voice: true,
+      width: 0,
+      height: 0,
+    }),
+    makeAsset(27, {
+      kind: 'attachment',
+      mime: 'application/pdf',
+      width: 0,
+      height: 0,
+      size: 900_000,
+    }),
   ];
 
   await page.getByTestId('media-refresh').click();
@@ -593,15 +638,30 @@ test('Upload Center: multi-file validation, invalid rejection, pause/resume/canc
   let releasePausedChunk: (() => void) | null = null;
   let cancelledId = '';
   let retriedId = '';
-  const states = new Map<string, { size: number; received: number; state: string; duplicateOf?: string }>();
+  const states = new Map<
+    string,
+    { size: number; received: number; state: string; duplicateOf?: string }
+  >();
 
   await page.route('**/api/v1/media/uploads', async (route) => {
-    const items = route.request().postDataJSON() as { scope: string; mime: string; size: number; voice?: boolean }[];
+    const items = route.request().postDataJSON() as {
+      scope: string;
+      mime: string;
+      size: number;
+      voice?: boolean;
+    }[];
     ctx.uploadCalls.push(...items);
     const receipts = items.map((item) => {
       const id = `60000000-0000-4000-9000-${String(++uploadSeq).padStart(12, '0')}`;
       states.set(id, { size: item.size, received: 0, state: 'uploading' });
-      return { id, received: 0, size: item.size, state: 'uploading', version: 1, duplicateOf: null };
+      return {
+        id,
+        received: 0,
+        size: item.size,
+        state: 'uploading',
+        version: 1,
+        duplicateOf: null,
+      };
     });
     await route.fulfill({ json: receipts });
   });
@@ -641,7 +701,14 @@ test('Upload Center: multi-file validation, invalid rejection, pause/resume/canc
       st.received += chunk;
       st.state = st.received >= st.size ? 'processing' : 'uploading';
       await route.fulfill({
-        json: { id, received: st.received, size: st.size, state: st.state, version: 2, duplicateOf: null },
+        json: {
+          id,
+          received: st.received,
+          size: st.size,
+          state: st.state,
+          version: 2,
+          duplicateOf: null,
+        },
       });
       return;
     }
@@ -673,20 +740,30 @@ test('Upload Center: multi-file validation, invalid rejection, pause/resume/canc
   // 1. Multi-file selection: valid PNG + unsupported executable + spoofed PNG magic bytes
   await page.locator('[data-testid="upload-picker"] input[type="file"]').setInputFiles([
     { name: 'valid.png', mimeType: 'image/png', buffer: PNG_1X1 },
-    { name: 'malware.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('MZ1234567890123456') },
-    { name: 'spoofed.png', mimeType: 'image/png', buffer: Buffer.from('not-a-real-png-header-bytes') },
+    {
+      name: 'malware.exe',
+      mimeType: 'application/x-msdownload',
+      buffer: Buffer.from('MZ1234567890123456'),
+    },
+    {
+      name: 'spoofed.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('not-a-real-png-header-bytes'),
+    },
   ]);
 
   await expect(page.getByTestId('upload-partial-notice')).toBeVisible();
   await expect(page.getByTestId('upload-item-error')).toHaveCount(2);
-  await expect(page.getByTestId('media-grid').locator('.media-card')).toHaveCount(2, { timeout: 15_000 });
+  await expect(page.getByTestId('media-grid').locator('.media-card')).toHaveCount(2, {
+    timeout: 15_000,
+  });
   // Only the 1 valid file reached the backend init endpoint
   expect(ctx.uploadCalls).toHaveLength(1);
 
   // 2. Pause -> Resume -> Cancel upload
-  await page.locator('[data-testid="upload-picker"] input[type="file"]').setInputFiles([
-    { name: 'cancel-me.png', mimeType: 'image/png', buffer: PNG_1X1 },
-  ]);
+  await page
+    .locator('[data-testid="upload-picker"] input[type="file"]')
+    .setInputFiles([{ name: 'cancel-me.png', mimeType: 'image/png', buffer: PNG_1X1 }]);
   await expect(page.getByTestId('upload-pause')).toBeVisible();
   await page.getByTestId('upload-pause').click();
   await expect(page.getByTestId('upload-resume')).toBeVisible();
@@ -694,9 +771,9 @@ test('Upload Center: multi-file validation, invalid rejection, pause/resume/canc
   await expect.poll(() => cancelledId).not.toBe('');
 
   // 3. Processing failure -> Retry -> Duplicate detection & reuse existing
-  await page.locator('[data-testid="upload-picker"] input[type="file"]').setInputFiles([
-    { name: 'duplicate.png', mimeType: 'image/png', buffer: PNG_1X1 },
-  ]);
+  await page
+    .locator('[data-testid="upload-picker"] input[type="file"]')
+    .setInputFiles([{ name: 'duplicate.png', mimeType: 'image/png', buffer: PNG_1X1 }]);
   await expect(page.getByTestId('upload-retry')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('upload-retry').click();
   await expect(page.getByTestId('upload-duplicate-notice')).toBeVisible({ timeout: 15_000 });
@@ -708,11 +785,43 @@ test('Upload Center: multi-file validation, invalid rejection, pause/resume/canc
 test('Viewer, Details, Quality/DPI, Similar, Regenerate, Grouping, and controlled Voice Recording', async ({
   page,
 }) => {
-  const photo1 = makeAsset(1, { kind: 'photo', mime: 'image/jpeg', width: 2400, height: 1600, created: '2026-05-10T12:00:00Z' });
-  const photo2 = makeAsset(2, { kind: 'photo', mime: 'image/png', width: 1600, height: 1200, created: '2026-05-09T12:00:00Z' });
-  const video1 = makeAsset(3, { kind: 'video', mime: 'video/mp4', seconds: 35, created: '2026-05-08T12:00:00Z' });
-  const voice1 = makeAsset(4, { kind: 'audio', mime: 'audio/wav', seconds: 2, voice: true, width: 0, height: 0, created: '2026-05-07T12:00:00Z' });
-  const text1 = makeAsset(5, { kind: 'attachment', mime: 'text/plain', width: 0, height: 0, size: TEXT_ATTACHMENT.length, created: '2026-05-06T12:00:00Z' });
+  const photo1 = makeAsset(1, {
+    kind: 'photo',
+    mime: 'image/jpeg',
+    width: 2400,
+    height: 1600,
+    created: '2026-05-10T12:00:00Z',
+  });
+  const photo2 = makeAsset(2, {
+    kind: 'photo',
+    mime: 'image/png',
+    width: 1600,
+    height: 1200,
+    created: '2026-05-09T12:00:00Z',
+  });
+  const video1 = makeAsset(3, {
+    kind: 'video',
+    mime: 'video/mp4',
+    seconds: 35,
+    created: '2026-05-08T12:00:00Z',
+  });
+  const voice1 = makeAsset(4, {
+    kind: 'audio',
+    mime: 'audio/wav',
+    seconds: 2,
+    voice: true,
+    width: 0,
+    height: 0,
+    created: '2026-05-07T12:00:00Z',
+  });
+  const text1 = makeAsset(5, {
+    kind: 'attachment',
+    mime: 'text/plain',
+    width: 0,
+    height: 0,
+    size: TEXT_ATTACHMENT.length,
+    created: '2026-05-06T12:00:00Z',
+  });
 
   const ctx: MediaMockContext = {
     currentUserId: userId,
@@ -760,16 +869,44 @@ test('Viewer, Details, Quality/DPI, Similar, Regenerate, Grouping, and controlle
 
   await setupMediaMock(page, ctx);
   await page.route('**/api/v1/media/uploads', async (route) => {
-    const items = route.request().postDataJSON() as { scope: string; mime: string; size: number; voice?: boolean }[];
+    const items = route.request().postDataJSON() as {
+      scope: string;
+      mime: string;
+      size: number;
+      voice?: boolean;
+    }[];
     ctx.uploadCalls.push(...items);
     const id = '70000000-0000-4000-9000-000000000001';
     await route.fulfill({
-      json: [{ id, received: 0, size: items[0]?.size ?? 1, state: 'uploading', version: 1, duplicateOf: null }],
+      json: [
+        {
+          id,
+          received: 0,
+          size: items[0]?.size ?? 1,
+          state: 'uploading',
+          version: 1,
+          duplicateOf: null,
+        },
+      ],
     });
   });
-  await page.route('**/api/v1/media/uploads/70000000-0000-4000-9000-000000000001*', async (route) => {
-    const size = ctx.uploadCalls.at(-1)?.size ?? 100;
-    if (route.request().method() === 'PUT') {
+  await page.route(
+    '**/api/v1/media/uploads/70000000-0000-4000-9000-000000000001*',
+    async (route) => {
+      const size = ctx.uploadCalls.at(-1)?.size ?? 100;
+      if (route.request().method() === 'PUT') {
+        await route.fulfill({
+          json: {
+            id: '70000000-0000-4000-9000-000000000001',
+            received: size,
+            size,
+            state: 'ready',
+            version: 2,
+            duplicateOf: null,
+          },
+        });
+        return;
+      }
       await route.fulfill({
         json: {
           id: '70000000-0000-4000-9000-000000000001',
@@ -780,19 +917,8 @@ test('Viewer, Details, Quality/DPI, Similar, Regenerate, Grouping, and controlle
           duplicateOf: null,
         },
       });
-      return;
-    }
-    await route.fulfill({
-      json: {
-        id: '70000000-0000-4000-9000-000000000001',
-        received: size,
-        size,
-        state: 'ready',
-        version: 2,
-        duplicateOf: null,
-      },
-    });
-  });
+    },
+  );
 
   await signInAndOpenMedia(page);
 
@@ -820,7 +946,9 @@ test('Viewer, Details, Quality/DPI, Similar, Regenerate, Grouping, and controlle
 
   // Next -> text1 (safe text preview without executing HTML)
   await page.getByTestId('viewer-next').click();
-  await expect(page.getByTestId('viewer-text-preview')).toContainText('Our private note from Cairo.');
+  await expect(page.getByTestId('viewer-text-preview')).toContainText(
+    'Our private note from Cairo.',
+  );
 
   // Original download
   const downloadPromise = page.waitForEvent('download');
@@ -980,7 +1108,14 @@ for (const lang of ['en', 'ar'] as const) {
       assets: [
         makeAsset(1, { kind: 'photo' }),
         makeAsset(2, { kind: 'video', mime: 'video/mp4', seconds: 25 }),
-        makeAsset(3, { kind: 'audio', mime: 'audio/wav', seconds: 15, voice: true, width: 0, height: 0 }),
+        makeAsset(3, {
+          kind: 'audio',
+          mime: 'audio/wav',
+          seconds: 15,
+          voice: true,
+          width: 0,
+          height: 0,
+        }),
         makeAsset(4, { kind: 'attachment', mime: 'application/pdf', width: 0, height: 0 }),
       ],
       deleted: [],

@@ -66,12 +66,7 @@ import { formatAssetDate } from './media-helpers';
             [checked]="form.controls.geographic"
           />
           <div class="oc-row">
-            <button
-              ocButton
-              kind="submit"
-              data-testid="grouping-run"
-              [loading]="loading()"
-            >
+            <button ocButton kind="submit" data-testid="grouping-run" [loading]="loading()">
               {{ 'media.groupingPreviewAction' | t }}
             </button>
           </div>
@@ -248,8 +243,14 @@ export class MediaGroupingDialogComponent implements OnDestroy {
     this.cancelSubs();
     this.loading.set(true);
     this.loadError.set(false);
-    const minutes = Math.max(1, Math.min(1440, Math.round(Number(this.form.controls.minutes.value) || 180)));
-    const meters = Math.max(1, Math.min(100000, Math.round(Number(this.form.controls.meters.value) || 1000)));
+    const minutes = Math.max(
+      1,
+      Math.min(1440, Math.round(Number(this.form.controls.minutes.value) || 180)),
+    );
+    const meters = Math.max(
+      1,
+      Math.min(100000, Math.round(Number(this.form.controls.meters.value) || 1000)),
+    );
     const geographic = this.form.controls.geographic.value;
 
     const sub = this.media

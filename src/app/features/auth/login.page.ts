@@ -294,7 +294,7 @@ export class LoginPage implements OnDestroy {
   private async navigateAfterLogin() {
     const invite = this.session.pendingInvite();
     if (invite) {
-      await this.router.navigate(['/invite', invite]);
+      await this.router.navigate(['/invite']);
       return;
     }
     const membership = this.session.membership();

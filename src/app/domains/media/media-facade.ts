@@ -7,7 +7,12 @@ import {
   type PreviewSize,
   type PrivateUrl,
 } from '@core/media-transport/protected-media';
-import { RangePlayer } from '@core/media-transport/range-player';
+import {
+  RangePlayer,
+  type ProgressivePlaybackOptions,
+  type StreamMode,
+} from '@core/media-transport/range-player';
+import { UploadCheckpointStore } from '@core/media-transport/upload-checkpoints';
 import {
   ALL_ACCEPT,
   CHUNK_BYTES,
@@ -44,6 +49,7 @@ export const MEDIA_MAX_BATCH = MAX_BATCH;
 export const VOICE_MAX_SECONDS = MAX_VOICE_SECONDS;
 
 export type PhotoScope = Extract<Scope, 'staged' | 'shared'>;
+export type { ProgressivePlaybackOptions, StreamMode };
 export type PhotoUploadTask = UploadTask;
 export type PhotoCheckpoint = Checkpoint;
 export type PrivateMediaHandle = PrivateUrl;
@@ -64,6 +70,7 @@ export class MediaDomain {
   private readonly uploads = inject(Uploads);
   private readonly media = inject(ProtectedMedia);
   private readonly rangePlayer = inject(RangePlayer);
+  private readonly checkpointStore = inject(UploadCheckpointStore);
 
   private readonly previewPool = new Map<string, PrivateUrl>();
   private readonly inFlightPreviews = new Map<string, Observable<string>>();
@@ -84,7 +91,7 @@ export class MediaDomain {
   }
 
   createUploadManager(): MediaUploadManager {
-    return new MediaUploadManager(this.uploads, this.media);
+    return new MediaUploadManager(this.uploads, this.media, this.checkpointStore);
   }
 
   loadPreview(id: string, size?: PreviewSize): Observable<PrivateUrl> {
@@ -184,7 +191,9 @@ export class MediaDomain {
   ): Observable<MediaQualityInfo> {
     return this.api.request('GET /api/v1/media/{id}/quality', {
       path: { id },
-      query: dimensions ? { widthMm: dimensions.widthMm, heightMm: dimensions.heightMm } : undefined,
+      query: dimensions
+        ? { widthMm: dimensions.widthMm, heightMm: dimensions.heightMm }
+        : undefined,
     });
   }
 
@@ -236,12 +245,16 @@ export class MediaDomain {
     return this.rangePlayer.supported();
   }
 
-  playAudioRangeStream(
-    element: HTMLAudioElement,
-    id: string,
-    onFailure: () => void,
-  ): () => void {
+  playAudioRangeStream(element: HTMLAudioElement, id: string, onFailure: () => void): () => void {
     return this.rangePlayer.play(element, id, onFailure);
+  }
+
+  attachProgressivePlayback(
+    element: HTMLMediaElement,
+    id: string,
+    options: ProgressivePlaybackOptions,
+  ): () => void {
+    return this.rangePlayer.attachProgressive(element, id, options);
   }
 
   downloadOriginal(
@@ -267,7 +280,10 @@ export class MediaDomain {
       .pipe(map((part) => this.media.objectUrl(part.blob)));
   }
 
-  listDeleted(offset = 0, kind: 'media' | undefined = 'media'): Observable<readonly DeletedMediaItem[]> {
+  listDeleted(
+    offset = 0,
+    kind: 'media' | undefined = 'media',
+  ): Observable<readonly DeletedMediaItem[]> {
     return this.api.request('GET /api/v1/deleted', {
       query: { offset, kind },
     });

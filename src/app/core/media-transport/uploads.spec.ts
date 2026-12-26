@@ -12,6 +12,7 @@ import { Lifecycle } from '@core/auth/lifecycle';
 import { API_BASE } from '@core/config/config';
 import { apiInterceptor } from '@core/http/api-interceptor';
 import { ProtectedMedia, validatePart } from './protected-media';
+import { inspectMp4Header } from './range-player';
 import { CHUNK_BYTES, descriptors, type Selection } from './upload-rules';
 import { Uploads } from './uploads';
 
@@ -189,5 +190,71 @@ describe('private file transport', () => {
     expect(req.request.headers.get('Range')).toBe('bytes=8-10');
     req.flush(null, { status: 416, statusText: 'Range Not Satisfiable' });
     await expect(pending).rejects.toMatchObject({ kind: 'range' });
+  });
+
+  it('parses fragmented MP4 moov/avcC/mp4a and sidx segment byte offsets', () => {
+    const box = (type: string, payload: Uint8Array): Uint8Array => {
+      const out = new Uint8Array(8 + payload.length);
+      new DataView(out.buffer).setUint32(0, out.length, false);
+      for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+      out.set(payload, 8);
+      return out;
+    };
+    const concat = (...parts: Uint8Array[]): Uint8Array => {
+      const len = parts.reduce((sum, p) => sum + p.length, 0);
+      const out = new Uint8Array(len);
+      let pos = 0;
+      for (const p of parts) {
+        out.set(p, pos);
+        pos += p.length;
+      }
+      return out;
+    };
+    const avcC = box('avcC', new Uint8Array([1, 0x4d, 0x40, 0x1f]));
+    const avc1Body = concat(new Uint8Array(78), avcC);
+    const avc1 = box('avc1', avc1Body);
+    const mp4a = box('mp4a', new Uint8Array(28));
+    const stsdHeader = new Uint8Array(8);
+    new DataView(stsdHeader.buffer).setUint32(4, 2, false);
+    const stsd = box('stsd', concat(stsdHeader, avc1, mp4a));
+    const moov = box('moov', concat(box('mvex', new Uint8Array(8)), box('trak', stsd)));
+    const ftyp = box('ftyp', new Uint8Array(12));
+
+    // Build version-0 sidx with 2 segments (timescale 1000, firstOffset 0)
+    const sidxPayload = new Uint8Array(4 + 4 + 4 + 4 + 4 + 4 + 2 * 12);
+    const sv = new DataView(sidxPayload.buffer);
+    sv.setUint32(4, 1, false); // track_id
+    sv.setUint32(8, 1000, false); // timescale
+    sv.setUint32(12, 0, false); // earliest
+    sv.setUint32(16, 0, false); // firstOffset
+    sv.setUint16(22, 2, false); // refCount
+    sv.setUint32(24, 5000, false); // seg 0 size
+    sv.setUint32(28, 2000, false); // seg 0 dur = 2s
+    sv.setUint32(36, 7000, false); // seg 1 size
+    sv.setUint32(40, 3000, false); // seg 1 dur = 3s
+    const sidx = box('sidx', sidxPayload);
+
+    const fileBytes = concat(ftyp, moov, sidx);
+    const info = inspectMp4Header(fileBytes.buffer as ArrayBuffer);
+    expect(info.fragmented).toBe(true);
+    expect(info.codecMime).toBe('video/mp4; codecs="avc1.4d401f, mp4a.40.2"');
+    expect(info.duration).toBe(5);
+    expect(info.segments).toEqual([
+      {
+        startTime: 0,
+        endTime: 2,
+        byteStart: fileBytes.length,
+        byteEnd: fileBytes.length + 4999,
+      },
+      {
+        startTime: 2,
+        endTime: 5,
+        byteStart: fileBytes.length + 5000,
+        byteEnd: fileBytes.length + 11999,
+      },
+    ]);
+
+    const nonFrag = concat(ftyp, box('moov', box('trak', stsd)));
+    expect(inspectMp4Header(nonFrag.buffer as ArrayBuffer).fragmented).toBe(false);
   });
 });

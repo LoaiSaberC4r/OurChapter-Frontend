@@ -221,7 +221,11 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
             }
           </div>
 
-          <div class="oc-row filter-chips" role="group" [attr.aria-label]="'media.filterTypeLabel' | t">
+          <div
+            class="oc-row filter-chips"
+            role="group"
+            [attr.aria-label]="'media.filterTypeLabel' | t"
+          >
             @for (kind of filterKinds; track kind) {
               <button
                 type="button"
@@ -525,9 +529,13 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
                     />
                   </div>
                   <div class="card-meta oc-metadata">
-                    <span><bdi>{{ sizeLabel(item) }}</bdi></span>
+                    <span
+                      ><bdi>{{ sizeLabel(item) }}</bdi></span
+                    >
                     @if (dateLabel(item); as d) {
-                      <span><bdi>{{ d }}</bdi></span>
+                      <span
+                        ><bdi>{{ d }}</bdi></span
+                      >
                     }
                   </div>
                 </div>
@@ -794,7 +802,8 @@ export class MediaLibraryPage implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly viewer = viewChild.required<MediaViewerComponent>('viewer');
   private readonly detailsDrawer = viewChild.required<MediaDetailsDrawerComponent>('detailsDrawer');
   private readonly deleteDialog = viewChild.required<MediaDeleteDialogComponent>('deleteDialog');
-  private readonly groupingDialog = viewChild.required<MediaGroupingDialogComponent>('groupingDialog');
+  private readonly groupingDialog =
+    viewChild.required<MediaGroupingDialogComponent>('groupingDialog');
   private readonly leaveModal = viewChild.required<Modal>('leaveModal');
 
   protected readonly uploadManager = this.media.createUploadManager();
@@ -978,7 +987,9 @@ export class MediaLibraryPage implements OnInit, OnDestroy, HasUnsavedChanges {
           this.refreshing.set(false);
           if (reset) {
             const visibleIds = new Set(merged.map((m) => m.id));
-            this.selectedIds.update((cur) => new Set(Array.from(cur).filter((id) => visibleIds.has(id))));
+            this.selectedIds.update(
+              (cur) => new Set(Array.from(cur).filter((id) => visibleIds.has(id))),
+            );
           }
           this.queuePreviews(page.items);
         },

@@ -107,11 +107,7 @@ export async function verifyFileSignature(file: Blob): Promise<boolean> {
       return startsWithAscii(b, 4, 'ftypqt  ');
     case 'video/webm':
       return (
-        b[0] === 0x1a &&
-        b[1] === 0x45 &&
-        b[2] === 0xdf &&
-        b[3] === 0xa3 &&
-        containsAscii(b, 'webm')
+        b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 && containsAscii(b, 'webm')
       );
     case 'audio/mp4':
       return (

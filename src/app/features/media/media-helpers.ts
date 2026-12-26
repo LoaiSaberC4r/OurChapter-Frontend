@@ -28,14 +28,20 @@ export function mediaKindLabel(
   }
 }
 
-export function mediaAssetTitle(asset: Pick<MediaAsset, 'id' | 'kind' | 'voice'>, i18n: I18n): string {
+export function mediaAssetTitle(
+  asset: Pick<MediaAsset, 'id' | 'kind' | 'voice'>,
+  i18n: I18n,
+): string {
   return i18n.t('media.itemTitle', {
     kind: mediaKindLabel(asset.kind, asset.voice, i18n),
     code: shortAssetCode(asset.id),
   });
 }
 
-export function mediaPreviewAlt(asset: Pick<MediaAsset, 'id' | 'kind' | 'voice'>, i18n: I18n): string {
+export function mediaPreviewAlt(
+  asset: Pick<MediaAsset, 'id' | 'kind' | 'voice'>,
+  i18n: I18n,
+): string {
   return i18n.t('media.itemPreviewAlt', {
     kind: mediaKindLabel(asset.kind, asset.voice, i18n),
     code: shortAssetCode(asset.id),
@@ -113,7 +119,7 @@ export function uploadErrorMessage(code: string, i18n: I18n): string {
     'media.duration': 'media.uploadErrorDuration',
     'media.signature': 'media.uploadErrorSignature',
     'media.corrupt': 'media.uploadErrorSignature',
-    'media.quarantined': 'media.uploadErrorQuarantined',
+    'storage.quota': 'media.uploadErrorQuota',
     'media.codec': 'media.uploadErrorCodec',
     'media.pixels': 'media.uploadErrorPixels',
     'upload.offset': 'media.uploadErrorOffset',

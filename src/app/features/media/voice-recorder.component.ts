@@ -114,11 +114,7 @@ import { NoticeView } from '@shared/ui/feedback';
 
           <div class="oc-row">
             @if (recorder.state() === 'idle' || recorder.state() === 'error') {
-              <button
-                ocButton
-                data-testid="voice-start"
-                (click)="start()"
-              >
+              <button ocButton data-testid="voice-start" (click)="start()">
                 <svg lucideMic [size]="16" aria-hidden="true"></svg>
                 {{ 'media.voiceStart' | t }}
               </button>
@@ -140,12 +136,7 @@ import { NoticeView } from '@shared/ui/feedback';
                 <svg lucidePause [size]="16" aria-hidden="true"></svg>
                 {{ 'media.voicePause' | t }}
               </button>
-              <button
-                ocButton
-                variant="danger"
-                data-testid="voice-stop"
-                (click)="recorder.stop()"
-              >
+              <button ocButton variant="danger" data-testid="voice-stop" (click)="recorder.stop()">
                 <svg lucideSquare [size]="16" aria-hidden="true"></svg>
                 {{ 'media.voiceStop' | t }}
               </button>
@@ -161,12 +152,7 @@ import { NoticeView } from '@shared/ui/feedback';
                 <svg lucidePlay [size]="16" aria-hidden="true"></svg>
                 {{ 'media.voiceResume' | t }}
               </button>
-              <button
-                ocButton
-                variant="danger"
-                data-testid="voice-stop"
-                (click)="recorder.stop()"
-              >
+              <button ocButton variant="danger" data-testid="voice-stop" (click)="recorder.stop()">
                 <svg lucideSquare [size]="16" aria-hidden="true"></svg>
                 {{ 'media.voiceStop' | t }}
               </button>
@@ -183,11 +169,7 @@ import { NoticeView } from '@shared/ui/feedback';
                 data-testid="voice-preview-audio"
               ></audio>
               <div class="oc-row">
-                <button
-                  ocButton
-                  data-testid="voice-upload"
-                  (click)="submitRecording()"
-                >
+                <button ocButton data-testid="voice-upload" (click)="submitRecording()">
                   <svg lucideUpload [size]="16" aria-hidden="true"></svg>
                   {{ 'media.voiceUpload' | t }}
                 </button>
@@ -200,12 +182,7 @@ import { NoticeView } from '@shared/ui/feedback';
                   <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
                   {{ 'media.voiceReRecord' | t }}
                 </button>
-                <button
-                  ocButton
-                  variant="ghost"
-                  data-testid="voice-discard"
-                  (click)="discard()"
-                >
+                <button ocButton variant="ghost" data-testid="voice-discard" (click)="discard()">
                   <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
                   {{ 'media.voiceDiscard' | t }}
                 </button>
@@ -281,7 +258,10 @@ export class VoiceRecorderComponent implements OnDestroy {
       const recorded = this.recorder.recording();
       untracked(() => {
         this.activeStateChange.emit(
-          state === 'requesting' || state === 'recording' || state === 'paused' || state === 'recorded',
+          state === 'requesting' ||
+            state === 'recording' ||
+            state === 'paused' ||
+            state === 'recorded',
         );
         if (state === 'recorded' && recorded) {
           this.releasePreview();

@@ -1,5 +1,9 @@
 import { computed, signal, type Signal } from '@angular/core';
 import { ProtectedMedia, type PrivateUrl } from '@core/media-transport/protected-media';
+import type {
+  PersistedCheckpoint,
+  UploadCheckpointStore,
+} from '@core/media-transport/upload-checkpoints';
 import {
   CHUNK_BYTES,
   MAX_BATCH,
@@ -25,6 +29,17 @@ export type ManagedUploadStatus =
   | 'failed'
   | 'cancelled'
   | 'denied';
+
+export interface UploadOwnerContext {
+  readonly userId: string;
+  readonly spaceId: string | null;
+}
+
+export interface RecoverableUpload {
+  readonly checkpoint: PersistedCheckpoint;
+  readonly received: number;
+  readonly state: 'uploading' | 'processing' | 'failed';
+}
 
 export interface ManagedUploadEntry {
   readonly key: string;
@@ -60,22 +75,29 @@ interface InternalEntry extends ManagedUploadEntry {
   readonly savedCheckpoint: ReturnType<typeof signal<Checkpoint | null>>;
   previewHandle?: PrivateUrl;
   chunkBytes: number;
+  persistedId?: string;
+  persistStarted?: boolean;
 }
 
 /**
  * Multi-file upload coordinator built on top of Uploads and UploadTask.
  * Enforces per-file MIME/size/duration/signature validation, splits selections > 20
  * into supported descriptor batches, tracks individual and overall progress,
- * supports pause/resume/cancel/retry/checkpoint recovery, and releases all
- * temporary previews and checkpoints on dismissal, disposal, or access loss.
+ * automatically persists minimal non-secret recovery metadata scoped to the
+ * authorized user/space so interrupted uploads survive refreshes/restarts, and
+ * releases all temporary previews on dismissal, disposal, or access loss.
  */
 export class MediaUploadManager {
   private readonly entriesSignal = signal<readonly InternalEntry[]>([]);
+  private readonly recoverableSignal = signal<readonly RecoverableUpload[]>([]);
   private readonly unregisterAccessLoss: () => void;
+  private owner: UploadOwnerContext | null = null;
   private nextId = 1;
   private disposed = false;
+  private syncTimer?: ReturnType<typeof setInterval>;
 
   readonly entries = computed<readonly ManagedUploadEntry[]>(() => this.entriesSignal());
+  readonly recoverableCheckpoints = this.recoverableSignal.asReadonly();
 
   readonly totalCount = computed(() => this.entriesSignal().length);
 
@@ -111,7 +133,8 @@ export class MediaUploadManager {
   );
 
   readonly failedCount = computed(
-    () => this.entriesSignal().filter((e) => e.status() === 'failed' || e.status() === 'denied').length,
+    () =>
+      this.entriesSignal().filter((e) => e.status() === 'failed' || e.status() === 'denied').length,
   );
 
   readonly hasActiveUploads = computed(() => this.activeCount() > 0);
@@ -150,8 +173,77 @@ export class MediaUploadManager {
   constructor(
     private readonly uploads: Uploads,
     private readonly media: ProtectedMedia,
+    private readonly checkpointStore?: UploadCheckpointStore,
   ) {
     this.unregisterAccessLoss = this.uploads.onAccessLoss(() => this.clearAll(true));
+    if (this.checkpointStore) {
+      this.syncTimer = setInterval(() => this.syncPersistedCheckpoints(), 1_000);
+    }
+  }
+
+  /**
+   * Binds the authorized user and space scope for persistent recovery metadata
+   * and reconciles any interrupted uploads from previous sessions against the server.
+   */
+  async setOwner(owner: UploadOwnerContext | null): Promise<void> {
+    if (this.disposed) return;
+    this.owner = owner;
+    if (!owner || !this.checkpointStore) {
+      this.recoverableSignal.set([]);
+      return;
+    }
+    await this.loadRecoverableCheckpoints();
+  }
+
+  async loadRecoverableCheckpoints(): Promise<void> {
+    if (this.disposed || !this.owner || !this.checkpointStore) {
+      this.recoverableSignal.set([]);
+      return;
+    }
+    const currentOwner = this.owner;
+    const saved = await this.checkpointStore.listForOwner(
+      currentOwner.userId,
+      currentOwner.spaceId,
+    );
+    if (this.disposed || this.owner !== currentOwner) return;
+
+    const activeIds = new Set(
+      this.entriesSignal()
+        .map((e) => e.task()?.uploadId)
+        .filter((id): id is string => !!id),
+    );
+    const recoverable: RecoverableUpload[] = [];
+
+    for (const cp of saved) {
+      if (this.disposed || this.owner !== currentOwner) return;
+      if (activeIds.has(cp.id)) continue;
+      const status = await this.uploads.probeStatus(cp.id);
+      if (this.disposed || this.owner !== currentOwner) return;
+      if (
+        !status ||
+        status.state === 'ready' ||
+        status.state === 'duplicate' ||
+        status.state === 'cancelled' ||
+        Number(status.size) !== cp.size
+      ) {
+        await this.checkpointStore.remove(cp.id);
+        continue;
+      }
+      if (
+        status.state === 'uploading' ||
+        status.state === 'processing' ||
+        status.state === 'failed'
+      ) {
+        recoverable.push({
+          checkpoint: cp,
+          received: Number(status.received) || 0,
+          state: status.state,
+        });
+      }
+    }
+    if (!this.disposed && this.owner === currentOwner) {
+      this.recoverableSignal.set(recoverable);
+    }
   }
 
   async addFiles(
@@ -223,11 +315,13 @@ export class MediaUploadManager {
         });
       }
     }
+    this.syncPersistedCheckpoints();
   }
 
   pause(key: string): void {
     const entry = this.find(key);
     entry?.task()?.pause();
+    if (entry) void this.persistEntryCheckpoint(entry);
   }
 
   resume(key: string): void {
@@ -237,7 +331,10 @@ export class MediaUploadManager {
 
   pauseAll(): void {
     for (const entry of this.entriesSignal()) {
-      if (entry.canPause()) entry.task()?.pause();
+      if (entry.canPause()) {
+        entry.task()?.pause();
+        void this.persistEntryCheckpoint(entry);
+      }
     }
   }
 
@@ -252,9 +349,11 @@ export class MediaUploadManager {
     if (!entry) return;
     const task = entry.task();
     if (!task) return;
+    const id = task.uploadId;
     await task.cancel();
     if (task.state() === 'cancelled') {
       entry.savedCheckpoint.set(null);
+      if (id) void this.checkpointStore?.remove(id);
       this.releaseEntryPreview(entry);
     }
   }
@@ -271,7 +370,6 @@ export class MediaUploadManager {
       task.resume();
       return;
     }
-    // Only re-initialize if the previous attempt failed before reaching ready/duplicate and passed client validation.
     if (
       entry.status() === 'failed' &&
       !['media.unsupported', 'media.limit', 'media.duration', 'media.signature'].includes(
@@ -281,6 +379,7 @@ export class MediaUploadManager {
       task?.dispose();
       entry.task.set(null);
       entry.localError.set('');
+      entry.persistStarted = false;
       try {
         const [fresh] = this.uploads.select(
           [{ file: entry.file, scope: entry.scope, voiceSeconds: entry.voiceSeconds }],
@@ -307,6 +406,7 @@ export class MediaUploadManager {
     try {
       const cp = await task.checkpoint();
       entry.savedCheckpoint.set(cp);
+      await this.saveCheckpointToStore(cp, entry.name, entry.voiceSeconds);
       return cp;
     } catch {
       return null;
@@ -316,26 +416,46 @@ export class MediaUploadManager {
   async recoverWithFile(checkpoint: Checkpoint, file: File): Promise<boolean> {
     if (this.disposed) return false;
     try {
-      const task = await this.uploads.recover(checkpoint, { file, scope: checkpoint.scope });
+      const task = await this.uploads.recover(checkpoint, {
+        file,
+        scope: checkpoint.scope,
+        filename: file.name || undefined,
+      });
       const entry = this.createEntry(file, checkpoint.scope, checkpoint.chunkBytes);
       entry.task.set(task);
       entry.savedCheckpoint.set(checkpoint);
+      entry.persistedId = checkpoint.id;
+      entry.persistStarted = true;
       this.entriesSignal.update((current) => [entry, ...current]);
+      this.recoverableSignal.update((list) =>
+        list.filter((item) => item.checkpoint.id !== checkpoint.id),
+      );
       return true;
     } catch {
       return false;
     }
   }
 
+  async discardRecoverable(checkpointId: string): Promise<void> {
+    await this.checkpointStore?.remove(checkpointId);
+    this.recoverableSignal.update((list) =>
+      list.filter((item) => item.checkpoint.id !== checkpointId),
+    );
+  }
+
   dismiss(key: string): void {
     const entry = this.find(key);
     if (!entry) return;
     const task = entry.task();
+    const id = task?.uploadId ?? entry.persistedId;
     if (task) {
       const st = task.state();
       if (st !== 'ready' && st !== 'duplicate' && st !== 'cancelled') {
         task.dispose();
       }
+    }
+    if (id && ['ready', 'duplicate', 'cancelled', 'denied'].includes(entry.status())) {
+      void this.checkpointStore?.remove(id);
     }
     this.releaseEntryPreview(entry);
     entry.savedCheckpoint.set(null);
@@ -347,6 +467,8 @@ export class MediaUploadManager {
     for (const entry of this.entriesSignal()) {
       const st = entry.status();
       if (st === 'ready' || st === 'duplicate' || st === 'cancelled') {
+        const id = entry.task()?.uploadId ?? entry.persistedId;
+        if (id) void this.checkpointStore?.remove(id);
         this.releaseEntryPreview(entry);
         entry.savedCheckpoint.set(null);
       } else {
@@ -369,12 +491,70 @@ export class MediaUploadManager {
       entry.savedCheckpoint.set(null);
     }
     this.entriesSignal.set([]);
+    if (fromAccessLoss) {
+      this.recoverableSignal.set([]);
+    }
   }
 
   dispose(): void {
     this.disposed = true;
+    if (this.syncTimer !== undefined) {
+      clearInterval(this.syncTimer);
+      this.syncTimer = undefined;
+    }
     this.unregisterAccessLoss();
     this.clearAll(false);
+  }
+
+  private syncPersistedCheckpoints(): void {
+    if (this.disposed || !this.checkpointStore) return;
+    for (const entry of this.entriesSignal()) {
+      const task = entry.task();
+      if (!task) continue;
+      const st = task.state();
+      const id = task.uploadId ?? entry.persistedId;
+      if ((st === 'uploading' || st === 'paused') && task.uploadId && !entry.persistStarted) {
+        void this.persistEntryCheckpoint(entry);
+      } else if (
+        id &&
+        (st === 'ready' || st === 'duplicate' || st === 'cancelled' || st === 'denied')
+      ) {
+        if (entry.persistedId) {
+          entry.persistedId = undefined;
+          void this.checkpointStore.remove(id);
+        }
+      }
+    }
+  }
+
+  private async persistEntryCheckpoint(entry: InternalEntry): Promise<void> {
+    if (this.disposed || !this.owner || !this.checkpointStore || entry.persistStarted) return;
+    const task = entry.task();
+    if (!task || !task.canCancel) return;
+    entry.persistStarted = true;
+    try {
+      const cp = await task.checkpoint();
+      if (this.disposed || !this.owner) return;
+      entry.persistedId = cp.id;
+      await this.saveCheckpointToStore(cp, entry.name, entry.voiceSeconds);
+    } catch {
+      entry.persistStarted = false;
+    }
+  }
+
+  private async saveCheckpointToStore(
+    cp: Checkpoint,
+    filename: string,
+    voiceSeconds?: number,
+  ): Promise<void> {
+    if (!this.owner || !this.checkpointStore) return;
+    const record = this.checkpointStore.buildRecord(cp, {
+      filename,
+      userId: this.owner.userId,
+      spaceId: this.owner.spaceId,
+      voiceSeconds,
+    });
+    await this.checkpointStore.save(record);
   }
 
   private find(key: string): InternalEntry | undefined {

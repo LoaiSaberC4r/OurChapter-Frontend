@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { I18n } from '@core/i18n/i18n';
 import { API_BASE } from '@core/config/config';
-import { HANDLE_DENIAL } from '@core/http/api-context';
+import { HANDLE_DENIAL, NO_RETRY, REFRESH_MEDIA_READ, STREAM } from '@core/http/api-context';
 import { SessionCoordinator } from './session';
 import { Lifecycle } from './lifecycle';
 import { AuthApi } from './auth-api';
@@ -226,6 +226,35 @@ describe('private context', () => {
     expect(f.auth.refresh).not.toHaveBeenCalled();
     expect(release).toHaveBeenCalledOnce();
     expect(f.session.membership().kind).toBe('unavailable');
+  });
+  it('refreshes expired token on 401 for idempotent protected media range reads', async () => {
+    await f.session.login(body);
+    const context = new HttpContext()
+      .set(STREAM, true)
+      .set(NO_RETRY, true)
+      .set(REFRESH_MEDIA_READ, true);
+    const call = firstValueFrom(
+      f.http.get(base + '/media/10000000-0000-4000-9000-000000000099?playback=true', {
+        context,
+        headers: { Range: 'bytes=0-65535' },
+        responseType: 'blob',
+      }),
+    );
+    const first = f.server.expectOne(
+      base + '/media/10000000-0000-4000-9000-000000000099?playback=true',
+    );
+    expect(first.request.headers.get('Authorization')).toBe('Bearer access-1');
+    first.flush(null, { status: 401, statusText: 'Unauthorized' });
+    await vi.waitFor(() => expect(f.session.accessToken()).toBe('access-2'));
+    const replay = f.server.expectOne(
+      base + '/media/10000000-0000-4000-9000-000000000099?playback=true',
+    );
+    expect(replay.request.headers.get('Authorization')).toBe('Bearer access-2');
+    expect(replay.request.headers.get('Range')).toBe('bytes=0-65535');
+    replay.flush(new Blob(['ok'], { type: 'video/mp4' }));
+    const blob = await call;
+    expect(blob.size).toBe(2);
+    expect(f.auth.refresh).toHaveBeenCalledTimes(1);
   });
   it('preserves session on opt-in domain credential/invitation denials while expiring on http.401', async () => {
     await f.session.login(body);

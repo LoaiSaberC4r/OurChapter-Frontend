@@ -2,12 +2,7 @@ import { signal } from '@angular/core';
 import { MAX_VOICE_SECONDS } from '@core/media-transport/upload-rules';
 
 export type VoiceRecorderState =
-  | 'idle'
-  | 'requesting'
-  | 'recording'
-  | 'paused'
-  | 'recorded'
-  | 'error';
+  'idle' | 'requesting' | 'recording' | 'paused' | 'recorded' | 'error';
 
 export type VoiceRecorderError =
   | 'unsupported'
@@ -293,10 +288,7 @@ export class VoiceRecorderController {
     this.releaseHardware();
     const audioSeconds = this.totalSamples / Math.max(1, this.sampleRate);
     const clockSeconds = this.accumulatedMs / 1000;
-    const durationSeconds = Math.min(
-      this.maxSeconds,
-      Math.max(audioSeconds, clockSeconds),
-    );
+    const durationSeconds = Math.min(this.maxSeconds, Math.max(audioSeconds, clockSeconds));
     if (this.totalSamples < Math.floor(this.sampleRate * 0.05)) {
       // Ensure short captures with valid clock time still produce audible silence only if hardware stalled?
       // Never fabricate audio; report empty capture cleanly so the user can re-record.
@@ -311,7 +303,10 @@ export class VoiceRecorderController {
     const blob = encodeWavPcm(this.chunks, this.sampleRate);
     this.chunks = [];
     const file = new File([blob], recordingFileName(), { type: 'audio/wav' });
-    const roundedDuration = Math.min(this.maxSeconds, Math.max(0.1, Math.round(durationSeconds * 10) / 10));
+    const roundedDuration = Math.min(
+      this.maxSeconds,
+      Math.max(0.1, Math.round(durationSeconds * 10) / 10),
+    );
     const result: VoiceRecordingResult = {
       file,
       mime: 'audio/wav',

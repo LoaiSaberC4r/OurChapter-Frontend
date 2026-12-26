@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -142,6 +143,7 @@ import { Modal } from '@shared/ui/modal';
 export class InviteLandingPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionCoordinator);
   private readonly couple = inject(CoupleDomain);
@@ -149,7 +151,7 @@ export class InviteLandingPage implements OnInit {
 
   protected readonly rejectModal = viewChild.required<Modal>('rejectDialog');
 
-  private readonly rawToken = signal((this.route.snapshot.paramMap.get('token') ?? '').trim());
+  private readonly rawToken = signal(this.extractInitialToken());
   protected readonly tokenValid = computed(() => {
     const token = this.rawToken();
     return token.length > 0 && token.length <= 128 && !/\s/.test(token);
@@ -168,14 +170,28 @@ export class InviteLandingPage implements OnInit {
   });
 
   async ngOnInit() {
+    this.scrubTokenFromAddressBar();
+
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
-      const next = (params.get('token') ?? '').trim();
-      if (next !== this.rawToken()) {
-        this.rawToken.set(next);
+      const fromParam = (params.get('token') ?? '').trim();
+      if (fromParam && fromParam !== this.rawToken()) {
+        this.rawToken.set(fromParam);
         this.errorMessage.set('');
         this.rejected.set(false);
+        this.scrubTokenFromAddressBar();
       }
     });
+
+    this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((fragment) => {
+      const fromFragment = this.parseFragmentToken(fragment);
+      if (fromFragment && fromFragment !== this.rawToken()) {
+        this.rawToken.set(fromFragment);
+        this.errorMessage.set('');
+        this.rejected.set(false);
+        this.scrubTokenFromAddressBar();
+      }
+    });
+
     if (!this.tokenValid()) return;
     if (this.session.accessToken() && this.session.membership().kind === 'unknown') {
       this.revalidating.set(true);
@@ -184,6 +200,46 @@ export class InviteLandingPage implements OnInit {
       } finally {
         this.revalidating.set(false);
       }
+    }
+  }
+
+  private extractInitialToken(): string {
+    const fromFragment = this.parseFragmentToken(
+      this.route.snapshot.fragment ??
+        (typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '') : null),
+    );
+    if (fromFragment) return fromFragment;
+    const fromParam = (this.route.snapshot.paramMap.get('token') ?? '').trim();
+    if (fromParam) return fromParam;
+    return (this.session.pendingInvite() ?? '').trim();
+  }
+
+  private parseFragmentToken(fragment: string | null | undefined): string {
+    if (!fragment) return '';
+    const cleaned = fragment.replace(/^#/, '').trim();
+    if (!cleaned) return '';
+    try {
+      const params = new URLSearchParams(cleaned);
+      const token = (params.get('token') ?? '').trim();
+      if (token) return token;
+    } catch {
+      /* fall through to direct prefix parsing */
+    }
+    if (cleaned.startsWith('token=')) {
+      try {
+        return decodeURIComponent(cleaned.slice('token='.length)).trim();
+      } catch {
+        return cleaned.slice('token='.length).trim();
+      }
+    }
+    return '';
+  }
+
+  private scrubTokenFromAddressBar(): void {
+    const hasHash = typeof window !== 'undefined' && window.location.hash.length > 0;
+    const currentPath = this.location.path(false);
+    if (hasHash || currentPath.startsWith('/invite/')) {
+      this.location.replaceState('/invite');
     }
   }
 

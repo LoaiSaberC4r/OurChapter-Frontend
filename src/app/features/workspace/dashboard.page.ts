@@ -88,7 +88,11 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
               </span>
             </oc-couple-header>
             <div class="oc-row">
-              <a routerLink="/app/media" class="oc-btn secondary" data-testid="dashboard-open-media">
+              <a
+                routerLink="/app/media"
+                class="oc-btn secondary"
+                data-testid="dashboard-open-media"
+              >
                 {{ 'workspace.openMediaLibrary' | t }}
               </a>
               <a routerLink="/app/settings/space" class="oc-btn secondary">
