@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { pair, sessionId, spaceId, userId } from '../fixtures/session';
@@ -450,7 +452,18 @@ async function setupPhase03Mock(page: Page, state: Phase03Mock) {
   });
 
   // Memories
+  const social = {
+    personal: null,
+    shared: null,
+    comments: 0,
+    reaction: null,
+    reactionId: null,
+    reactionVersion: null,
+    reactions: {},
+  };
+  await page.route('**/api/v1/interactions?*', (r) => r.fulfill({ json: [] }));
   const toMemoryView = (m: MockMemory) => ({
+    social,
     id: m.id,
     version: m.version,
     content: {
@@ -612,6 +625,7 @@ async function setupPhase03Mock(page: Page, state: Phase03Mock) {
     await route.fulfill({
       json: {
         items: rows.map((m) => ({
+          social,
           id: m.id,
           title: m.title,
           date: m.date,
@@ -951,3 +965,96 @@ test('@axe Phase 03 screens pass WCAG 2.2 AA in English LTR and Arabic RTL on de
     }
   }
 });
+
+for (const locale of ['en', 'ar'] as const) {
+  test(
+    '@axe Phase 04 accessible workspace, reader, discussion, recovery, map and capsules ' + locale,
+    async ({ page }) => {
+      test.setTimeout(180000);
+      const state = createMockState();
+      await page.route('**/api/**', (r) => r.fulfill({ status: 404, json: { status: 404 } }));
+      await setupPhase03Mock(page, state);
+      await page.route('**/api/v1/journey/today*', (r) => r.fulfill({ json: [] }));
+      await page.route('**/api/v1/live/**', (r) => r.abort());
+      await page.route('**/api/v1/capsules*', (r) => r.fulfill({ json: [] }));
+      await page.route('**/api/v1/notifications*', (r) => r.fulfill({ json: [] }));
+      await page.route('**/api/v1/notifications/unread', (r) => r.fulfill({ json: 0 }));
+      await page.route('**/api/v1/notifications/push', (r) =>
+        r.fulfill({ json: { publicKey: null } }),
+      );
+      await page.route('**/api/v1/journey/places*', (r) =>
+        r.fulfill({
+          json: [{ name: 'Siwa', count: 1, latitude: 29.2, longitude: 25.5, example: MEM_1 }],
+        }),
+      );
+      await page.route('**/api/v1/books/automatic*', (r) =>
+        r.fulfill({ json: { items: state.memories, limit: 2, offset: 0 } }),
+      );
+      await signIn(page);
+      await expect(page.getByTestId('dashboard-create-memory')).toBeVisible();
+      if (locale === 'ar') await page.getByTestId('language').click();
+      await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
+      for (const [path, selector] of [
+        ['memories?view=timeline', 'oc-social'],
+        ['memories?view=category', 'oc-explore-filters'],
+        ['memories?view=book', 'oc-auto-reader'],
+        ['memories/' + MEM_1, 'oc-social textarea'],
+        ['notifications', 'oc-notification-settings'],
+        ['journey?mode=map', 'oc-journey-page .atlas'],
+        ['capsules/new', 'oc-capsules form'],
+        ['recovery', 'oc-recovery h1'],
+      ] as const) {
+        await page.setViewportSize({ width: 1366, height: 880 });
+        await page.evaluate((target) => {
+          window.history.pushState({}, '', target);
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        }, '/app/' + path);
+        await expect(page.locator(selector).first()).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
+        if (path === 'notifications')
+          await page.locator('oc-notification-settings summary').click();
+        if (path.includes('category'))
+          await page.locator('oc-explore-filters button').first().click();
+        const checks = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect
+          .soft(
+            checks.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+            locale + ' ' + path,
+          )
+          .toEqual([]);
+        const dir = process.env['OC_SYNTHETIC_EVIDENCE'];
+        if (dir) await mkdir(dir, { recursive: true });
+        for (const width of [1366, 390, 320]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.evaluate((w) => {
+            document.documentElement.style.fontSize = w === 320 ? '125%' : '';
+          }, width);
+          const extra = await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          );
+          expect.soft(extra, locale + ' ' + path + ' ' + width).toBeLessThanOrEqual(2);
+          if (dir)
+            await page.screenshot({
+              fullPage: true,
+              path: join(
+                dir,
+                locale +
+                  '-' +
+                  (path.includes('timeline') ? 'timeline' : selector.split(' ')[0]) +
+                  '-' +
+                  width +
+                  '.png',
+              ),
+              animations: 'disabled',
+            });
+        }
+        if (path.includes('category')) await page.keyboard.press('Escape');
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '';
+        });
+      }
+    },
+  );
+}
