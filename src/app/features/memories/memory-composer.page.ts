@@ -279,6 +279,7 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
           class="composer-form oc-stack"
           [formGroup]="form"
           (ngSubmit)="submit()"
+          [attr.inert]="saving() ? '' : null"
           novalidate
           data-testid="memory-composer-form"
         >
@@ -857,7 +858,7 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
               kind="submit"
               data-testid="composer-submit"
               [loading]="saving()"
-              [blocked]="saving() || hasPendingUploads()"
+              [blocked]="saving() || hasPendingUploads() || replayed()"
             >
               {{ submitLabel() | t }}
             </button>
@@ -1158,7 +1159,10 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
   protected readonly selectedCategoryIds = signal<readonly string[]>([]);
 
   protected readonly photoIds = signal<readonly string[]>([]);
-  protected readonly primaryPhotoId = signal<string | null>(null);
+  private readonly chosenPrimary = signal<string | null>(null);
+  protected readonly primaryPhotoId = computed(() =>
+    reconcilePrimaryPhoto(this.photoIds(), this.chosenPrimary()),
+  );
   protected readonly extraItems = signal<readonly ExtraItemInfo[]>([]);
   protected readonly tags = signal<readonly string[]>([]);
   protected readonly tagDraft = signal('');
@@ -1194,7 +1198,9 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
 
   private readonly photoPreviews = signal<Readonly<Record<string, string>>>({});
   private readonly tagQuery$ = new Subject<string>();
-  private pendingTicket: CommandTicket<MemoryReceiptModel> | null = null;
+  private readonly pendingTicket = signal<CommandTicket<MemoryReceiptModel> | null>(null);
+  private readonly replayed = signal(false);
+  private attempted = false;
   private pendingTicketSignature = '';
   private leaveResolver: ((allow: boolean) => void) | null = null;
   private skipGuard = false;
@@ -1225,7 +1231,9 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
       this.voiceActive(),
   );
 
-  protected readonly canRetryPendingTicket = computed(() => this.pendingTicket !== null);
+  protected readonly canRetryPendingTicket = computed(
+    () => !!this.pendingTicket() && !this.saving() && !this.replayed() && !this.hasPendingUploads(),
+  );
 
   protected readonly filteredSelectableCategories = computed(() => {
     const q = this.categorySearch().trim().toLowerCase();
@@ -1273,7 +1281,7 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
       if (seed) {
         this.returnToMedia.set(!!seed.returnToMedia);
         this.photoIds.set(seed.photos.slice(0, MEMORY_MAX_PHOTOS));
-        this.primaryPhotoId.set(reconcilePrimaryPhoto(this.photoIds(), null));
+        this.chosenPrimary.set(null);
         this.hydratePhotoPreviews(this.photoIds());
         if (seed.mode === 'grouping-accept') {
           this.mode.set('grouping-accept');
@@ -1426,7 +1434,7 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
 
   protected selectPrimary(photoId: string): void {
     if (!this.photoIds().includes(photoId)) return;
-    this.primaryPhotoId.set(photoId);
+    this.chosenPrimary.set(photoId);
     this.markModified();
   }
 
@@ -1666,7 +1674,7 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
   // --- Submit & Reconciliation ---
 
   protected submit(): void {
-    if (this.saving() || this.hasPendingUploads()) return;
+    if (this.saving() || this.hasPendingUploads() || this.replayed()) return;
     this.submitted.set(true);
     this.saveBanner.set('');
     this.form.markAllAsTouched();
@@ -1684,26 +1692,27 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
     }
 
     const sig = JSON.stringify(content);
-    if (!this.pendingTicket || this.pendingTicketSignature !== sig) {
+    if (!this.pendingTicket() || this.pendingTicketSignature !== sig) {
       this.discardTicket();
-      this.pendingTicket =
+      this.pendingTicket.set(
         this.mode() === 'grouping-accept'
           ? this.memoriesDomain.prepareAcceptGrouping(content)
-          : this.memoriesDomain.prepareCreate(content);
+          : this.memoriesDomain.prepareCreate(content),
+      );
       this.pendingTicketSignature = sig;
     }
     this.sendTicket();
   }
 
   protected retryPendingTicket(): void {
-    if (!this.pendingTicket || this.saving()) return;
+    if (!this.canRetryPendingTicket() || !this.isDraftValid()) return;
     this.saveBanner.set('');
     this.sendTicket();
   }
 
   protected retryDraftAgainstLatest(): void {
     const conflict = this.conflictState();
-    if (!conflict || this.saving()) return;
+    if (!conflict || this.saving() || this.hasPendingUploads() || !this.isDraftValid()) return;
     const latestVersion = memoryNumeric(conflict.server.version);
     this.memoryVersion.set(latestVersion);
     this.conflictState.set(null);
@@ -1731,13 +1740,17 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
   }
 
   private sendTicket(): void {
-    const ticket = this.pendingTicket;
-    if (!ticket) return;
+    const ticket = this.pendingTicket();
+    if (!ticket || this.replayed()) return;
+    this.replayed.set(this.attempted);
+    this.attempted = true;
     this.saving.set(true);
     const sub = ticket.send().subscribe({
       next: (receipt) => {
         this.saving.set(false);
-        this.pendingTicket = null;
+        this.pendingTicket.set(null);
+        this.attempted = false;
+        this.replayed.set(false);
         this.pendingTicketSignature = '';
         this.dirty.set(false);
         this.skipGuard = true;
@@ -1749,7 +1762,11 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
         if (mapped.status === 0 || mapped.status >= 500) {
           // Keep pendingTicket intact for safe replay with the exact same operation UUID.
           this.saveBannerTone.set('warning');
-          this.saveBanner.set(this.i18n.t('memories.saveNetworkRetry'));
+          this.saveBanner.set(
+            this.i18n.t(
+              this.replayed() ? 'memories.saveOperationConflict' : 'memories.saveNetworkRetry',
+            ),
+          );
           return;
         }
         this.discardTicket();
@@ -1843,7 +1860,7 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
     );
     const photos = [...c.photos];
     this.photoIds.set(photos);
-    this.primaryPhotoId.set(reconcilePrimaryPhoto(photos, c.primary ?? null));
+    this.chosenPrimary.set(photos.length > 1 ? (c.primary ?? null) : null);
     this.selectedCategoryIds.set([...c.categories]);
     this.hiddenSummaries.set((view.categorySummaries ?? []).filter((s) => s.hidden));
     this.tags.set(deduplicateTags(c.tags ?? []));
@@ -1896,7 +1913,7 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
       date: this.form.controls.date.value.trim(),
       photos,
       categories: [...this.selectedCategoryIds()],
-      primary: primary ?? photos[0] ?? null,
+      primary,
       description: desc || null,
       location: loc || null,
       tags: cleanTags.length ? cleanTags : null,
@@ -1907,7 +1924,7 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
 
   private updatePhotos(next: readonly string[]): void {
     this.photoIds.set(next);
-    this.primaryPhotoId.set(reconcilePrimaryPhoto(next, this.primaryPhotoId()));
+    if (next.length < 2 || !next.includes(this.chosenPrimary() ?? '')) this.chosenPrimary.set(null);
     this.hydratePhotoPreviews(next);
     this.markModified();
   }
@@ -1932,7 +1949,7 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
   }
 
   private invalidateTicketIfChanged(): void {
-    if (!this.pendingTicket) return;
+    if (!this.pendingTicket()) return;
     if (this.isDraftValid()) {
       const nextSig = JSON.stringify(this.buildPayload());
       if (nextSig !== this.pendingTicketSignature) {
@@ -1944,8 +1961,10 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
   }
 
   private discardTicket(): void {
-    this.pendingTicket?.discard();
-    this.pendingTicket = null;
+    this.pendingTicket()?.discard();
+    this.pendingTicket.set(null);
+    this.attempted = false;
+    this.replayed.set(false);
     this.pendingTicketSignature = '';
   }
 

@@ -809,10 +809,13 @@ test('Memories: unified composer, primary photo rule, concurrent 409 conflict, d
   await page.getByTestId('memory-location-input').fill('Siwa');
   await page.getByTestId('composer-cat-' + CAT_DEFAULT).click();
 
-  // Pick 2 photos -> explicit primary required before submit
+  // Add the photos in separate picker sessions. The first choice is automatic.
   await page.getByTestId('composer-pick-photos').click();
   const openPicker = page.locator('dialog[open]');
   await openPicker.getByTestId(`picker-item-${PHOTO_1}`).locator('button.tile-select').click();
+  await openPicker.getByTestId('picker-confirm').click();
+  await expect(page.getByTestId('primary-photo-badge')).toBeVisible();
+  await page.getByTestId('composer-pick-photos').click();
   await openPicker.getByTestId(`picker-item-${PHOTO_2}`).locator('button.tile-select').click();
   await openPicker.getByTestId('picker-confirm').click();
   await expect(page.getByTestId('composer-primary-required')).toBeVisible();
@@ -829,10 +832,24 @@ test('Memories: unified composer, primary photo rule, concurrent 409 conflict, d
   await page.getByTestId('composer-link-input').fill('https://youtu.be/dQw4w9WgXcQ');
   await page.getByTestId('composer-link-add').click();
 
+  const attempts: { operation: string | null; body: string | null }[] = [];
+  await page.route(/\/api\/v1\/memories\?operation=/, async (route) => {
+    const request = route.request();
+    attempts.push({
+      operation: new URL(request.url()).searchParams.get('operation'),
+      body: request.postData(),
+    });
+    if (attempts.length === 1) await route.abort();
+    else await route.fallback();
+  });
   await page.getByTestId('composer-submit').click();
+  await page.getByTestId('composer-retry-ticket').click();
   await expect(page).toHaveURL(/\/app\/memories\/70000000-/);
   await expect(page.getByTestId('memory-detail-title')).toContainText('Desert Stargazing');
   expect(state.createCalls).toBe(1);
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]?.operation).toBeTruthy();
+  expect(attempts[1]).toEqual(attempts[0]);
 
   // Edit with 409 concurrent conflict -> diff table -> retry draft
   state.forceMemoryConflictOnce = true;
