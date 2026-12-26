@@ -3,7 +3,8 @@ $ErrorActionPreference = 'Stop'
 Remove-Item Env:Platform -ErrorAction SilentlyContinue
 $root = (Resolve-Path "$PSScriptRoot/..").Path
 $backend = (Resolve-Path $BackendCheckout).Path
-if ((git -C $backend rev-parse HEAD) -ne '17991c3192276b26a006a90cf02048cd43e83631' -or (git -C $backend status --porcelain)) { throw 'Use the clean reviewed disposable checkout.' }
+$expectedCommit = (Get-Content "$root/contracts/baseline.json" -Raw | ConvertFrom-Json).commit
+if ((git -C $backend rev-parse HEAD) -ne $expectedCommit -or (git -C $backend status --porcelain)) { throw "Use the clean reviewed disposable checkout ($expectedCommit)." }
 if (Get-NetTCPConnection -LocalPort 5188 -State Listen -ErrorAction SilentlyContinue) { throw 'Fixture API port already in use.' }
 $fixture = Join-Path $root '.tmp/live-harness'
 New-Item -ItemType Directory -Path $fixture -Force | Out-Null

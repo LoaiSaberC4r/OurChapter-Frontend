@@ -1,6 +1,7 @@
 import { computed, Injectable, inject, signal } from '@angular/core';
 import { I18n } from '@core/i18n/i18n';
 import type { ApiOutput } from '@core/http/api-client';
+import { UploadCheckpointStore } from '@core/media-transport/upload-checkpoints';
 import type { components } from '@generated/api';
 import { AuthApi, type Credentials } from './auth-api';
 import { Lifecycle } from './lifecycle';
@@ -95,6 +96,7 @@ export class SessionCoordinator {
   private readonly api = inject(AuthApi);
   private readonly lifecycle = inject(Lifecycle);
   private readonly i18n = inject(I18n);
+  private readonly checkpoints = inject(UploadCheckpointStore);
 
   private readonly phase = signal<AuthState>('initializing');
   readonly state = this.phase.asReadonly();
@@ -438,6 +440,7 @@ export class SessionCoordinator {
   }
 
   async logout() {
+    const userId = this.accountSnapshot()?.id;
     const result = this.lease
       ? this.api.logout().then(
           () => true,
@@ -446,6 +449,7 @@ export class SessionCoordinator {
       : Promise.resolve(false);
     this.pendingInviteState.set(null);
     this.pendingEmailState.set('');
+    if (userId) void this.checkpoints.clearForUser(userId);
     this.clear('anonymous');
     return result;
   }
