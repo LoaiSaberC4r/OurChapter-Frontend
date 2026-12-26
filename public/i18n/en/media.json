@@ -123,7 +123,7 @@
   "uploadErrorGeneric": "This upload could not be completed.",
   "uploadPartialNotice": "Some files could not be uploaded. Review individual statuses below while completed items remain safe.",
   "voiceTitle": "Record a voice note",
-  "voiceSubtitle": "Capture a private voice recording directly from your microphone and upload it to your shared media library.",
+  "voiceSubtitle": "Record a voice note, then listen to it before you decide whether to upload it.",
   "voiceMaxLimit": "Maximum recording length: {duration}",
   "voiceElapsed": "Recording time: {duration}",
   "voiceStart": "Start recording",
