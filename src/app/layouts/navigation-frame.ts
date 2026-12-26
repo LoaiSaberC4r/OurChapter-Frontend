@@ -1,3 +1,4 @@
+import { NotificationBell } from './notification-bell';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,6 +21,7 @@ import { visibleItems, type NavigationItem, type ShellAccess } from './access';
 @Component({
   selector: 'oc-navigation-frame',
   imports: [
+    NotificationBell,
     TranslatePipe,
     RouterLink,
     RouterLinkActive,
@@ -90,6 +92,9 @@ import { visibleItems, type NavigationItem, type ShellAccess } from './access';
               <bdi>{{ name() }}</bdi>
             </div>
             <div class="oc-row header-end">
+              @if (!admin() && accountActions().length && access().kind === 'member') {
+                <oc-bell />
+              }
               @if (accountActions().length && accountLabel()) {
                 <oc-menu
                   id="workspace-account-menu"

@@ -44,6 +44,8 @@ header {
   min-width: 0;
 }
 .header-end {
+  max-inline-size: 100%;
+  justify-content: flex-end;
   flex-shrink: 0;
 }
 header bdi {
@@ -96,10 +98,16 @@ nav a.active {
   text-align: center;
   min-inline-size: 0;
   padding: 0.25rem;
-  flex: 1;
+  flex: 1 1 auto;
 }
 @media (max-width: calc(bp.$phone - 0.01rem)) {
   .frame:has(.bottom) .menu {
+    display: none;
+  }
+}
+@media (max-width: 22rem) {
+  // The full navigation remains available in the More drawer.
+  .bottom a:nth-of-type(n + 3) {
     display: none;
   }
 }

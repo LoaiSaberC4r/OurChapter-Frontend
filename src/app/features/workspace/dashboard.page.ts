@@ -1,3 +1,7 @@
+import { PrivateRequests } from '@core/operations/private-requests';
+import { MemoriesDomain } from '@domains/memories/index';
+import { LiveResource } from '@core/realtime/live-resource';
+import { untracked } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -175,6 +179,42 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
         }
       }
 
+      <div class="oc-journey">
+        @if (nextDate(); as next) {
+          <a routerLink="/app/journey" [queryParams]="{ mode: next.mode }" class="sheet">
+            <small>{{ 'memories.upcoming' | t }}</small>
+            <strong>{{ 'memories.' + next.mode | t }} · {{ formatCivil(next.day) }}</strong>
+          </a>
+        }
+        <nav class="actions" [attr.aria-label]="'memories.journey' | t">
+          <a class="action" routerLink="/app/memories" [queryParams]="{ favorite: 'personal' }">{{
+            'memories.mine' | t
+          }}</a>
+          <a class="action" routerLink="/app/memories" [queryParams]="{ favorite: 'shared' }">{{
+            'memories.shared' | t
+          }}</a>
+          <a class="action accent" routerLink="/app/memories" [queryParams]="{ view: 'book' }">{{
+            'memories.reader' | t
+          }}</a>
+          <a class="action" routerLink="/app/journey">{{ 'memories.journey' | t }}</a>
+          <a class="action" routerLink="/app/notifications">{{ 'memories.inbox' | t }}</a>
+          <a class="action" routerLink="/app/capsules"
+            >{{ 'memories.capsules' | t }}
+            @if (available()) {
+              · {{ 'memories.available' | t }}
+            }
+          </a>
+          @if (space()?.active) {
+            <a class="action" routerLink="/app/capsules/new">{{ 'memories.newCapsule' | t }}</a>
+          }
+          <a class="action" routerLink="/app/recovery"
+            >{{ 'memories.recovery' | t }}
+            @if (requested()) {
+              · {{ 'memories.approval' | t }}
+            }
+          </a>
+        </nav>
+      </div>
       <section class="oc-stack" aria-labelledby="journey-heading" data-testid="journey-section">
         <h2 id="journey-heading" class="oc-row">
           <svg lucideSparkles [size]="20" aria-hidden="true"></svg>
@@ -525,6 +565,46 @@ export class DashboardPage implements OnInit, OnDestroy {
     });
   }
 
+  protected readonly nextDate = computed(() => {
+    const s = this.space();
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: this.i18n.zone(),
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const part = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+    const today = part('year') + '-' + part('month') + '-' + part('day');
+    const dates: { mode: string; day: string }[] = [];
+    for (const [mode, date] of [
+      ['anniversary', s?.since],
+      ['wedding', s?.wedding],
+      ['special', s?.specialDate],
+      ['engagement', s?.engagement],
+    ] as const) {
+      if (!date) continue;
+      const start = Math.max(+part('year'), +date.slice(0, 4));
+      for (let year = start; year <= start + 8 && year <= 9999; year++) {
+        const day = year + date.slice(4);
+        if (day >= today && new Date(day + 'T00:00Z').toISOString().slice(0, 10) === day) {
+          dates.push({ mode, day });
+          break;
+        }
+      }
+    }
+    return dates.sort((a, b) => a.day.localeCompare(b.day))[0];
+  });
+  protected readonly available = signal(false);
+  protected readonly requested = signal(false);
+  private readonly library = inject(MemoriesDomain);
+  private readonly snapshots = new PrivateRequests(() => {
+    this.available.set(false);
+    this.requested.set(false);
+  });
+  private readonly live = inject(LiveResource);
+  private readonly updates = effect(() => {
+    if (this.live.revision()) untracked(() => this.loadSections());
+  });
   ngOnInit() {
     this.loadSections();
   }
@@ -541,6 +621,23 @@ export class DashboardPage implements OnInit, OnDestroy {
   }
 
   private loadSections() {
+    if (this.space()?.active) {
+      this.snapshots.read(
+        this.workspace.capsules(),
+        (rows) => this.available.set(rows.some((c) => c.available)),
+        'capsules',
+        () => this.available.set(false),
+      );
+      this.snapshots.read(
+        this.library.deleted(0),
+        (rows) =>
+          this.requested.set(
+            rows.some((d) => d.state === 'pending' && d.proposedBy !== this.session.account()?.id),
+          ),
+        'approvals',
+        () => this.requested.set(false),
+      );
+    }
     this.loadJourney();
     this.loadMemories();
     this.loadCategories();

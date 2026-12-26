@@ -47,9 +47,19 @@ export const routes: Routes = [
           import('./features/workspace/workspace.routes').then((m) => m.WORKSPACE_ROUTES),
       },
       {
+        path: '',
+        loadChildren: () =>
+          import('./features/journey/journey.routes').then((m) => m.JOURNEY_ROUTES),
+      },
+      {
         path: 'categories',
         loadChildren: () =>
           import('./features/categories/categories.routes').then((m) => m.CATEGORIES_ROUTES),
+      },
+      {
+        path: 'recovery',
+        loadChildren: () =>
+          import('./features/memories/memories.routes').then((m) => m.RECOVERY_ROUTES),
       },
       {
         path: 'memories',
