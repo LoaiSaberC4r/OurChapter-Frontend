@@ -4,7 +4,7 @@ REQ-M08-002,WP-03,01 02 15,/app/books /app/books/new /app/books/:id,POST books/s
 REQ-M08-003,WP-04,03 04 05 06 18,/app/books/new,POST books/generation/jobs / POST books/generation/jobs/{id}/accept,"GenerationRechecksSourceVersionsAndAcceptsOnce, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M08-004,WP-04,03 04 05 06 18,/app/books/new,POST books/generation/jobs / POST books/generation/jobs/{id}/accept,"GenerationRechecksSourceVersionsAndAcceptsOnce, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M08-005,WP-06,07 20,/app/books/:id/studio,PUT books/{id}/canvas,"phase05.live.spec.ts, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-REQ-M08-006,WP-08,09 22,/app/books/:id/studio /app/books/:id/read,PUT books/{id}/canvas / GET books/{id}/manifest,model.spec.ts,Mapped / acceptance open,OC-MASTER-008-visual.csv
+REQ-M08-006,WP-08,09 22,/app/books/:id/studio /app/books/:id/read,PUT books/{id}/canvas / GET books/{id}/manifest,"StudioPrintsPanoramaInBindingOrderAndIndependently, phase05.live.spec.ts, model.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M08-007,WP-09,11 23,/app/books/:id/studio /app/books/:id/read,GET media/{id} / POST media/uploads,"SharedMultimediaSurvivesStudioAndAuthorizedPrint, model.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M08-008,WP-13,15 18 19,/app/books/:id /app/books/:id/studio /app/books/:id/versions,GET books/{id}/versions/compare / POST books/{id}/finalize / POST books/{id}/reopen,"PrivateLibraryWorkflow, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M08-009,WP-13,15 18 19,/app/books/:id /app/books/:id/studio /app/books/:id/versions,GET books/{id}/versions/compare / POST books/{id}/finalize / POST books/{id}/reopen,"PrivateLibraryWorkflow, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
@@ -14,9 +14,9 @@ REQ-M09-002,WP-06,07 20,/app/books/:id/studio,PUT books/{id}/canvas,"phase05.liv
 REQ-M09-003,WP-06,07 20,/app/books/:id/studio,PUT books/{id}/canvas,"phase05.live.spec.ts, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M09-004,WP-06,07 20,/app/books/:id/studio,PUT books/{id}/canvas,"phase05.live.spec.ts, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M09-005,WP-05,05 20,/app/books/new /app/books/:id/studio,GET catalog / POST books/{id}/layout,"PrivateLibraryWorkflow, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-REQ-M09-006,WP-02,07 19,/app/books/:id/studio,PUT books/{id}/pages,"StudioDraftWorkload, model.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+REQ-M09-006,WP-02,07 19,/app/books/:id/studio,PUT books/{id}/pages,"StudioDraftWorkload, StudioRollsCheckpointsWithoutLosingPriorPages, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M09-007,WP-09,11 23,/app/books/:id/studio /app/books/:id/read,GET media/{id} / POST media/uploads,"SharedMultimediaSurvivesStudioAndAuthorizedPrint, model.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-REQ-M09-008,WP-08,09 22,/app/books/:id/studio /app/books/:id/read,PUT books/{id}/canvas / GET books/{id}/manifest,model.spec.ts,Mapped / acceptance open,OC-MASTER-008-visual.csv
+REQ-M09-008,WP-08,09 22,/app/books/:id/studio /app/books/:id/read,PUT books/{id}/canvas / GET books/{id}/manifest,"StudioPrintsPanoramaInBindingOrderAndIndependently, phase05.live.spec.ts, model.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M09-009,WP-05,05 20,/app/books/new /app/books/:id/studio,GET catalog / POST books/{id}/layout,"PrivateLibraryWorkflow, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M10-001,WP-09,11 23,/app/books/:id/studio /app/books/:id/read,GET media/{id} / POST media/uploads,"SharedMultimediaSurvivesStudioAndAuthorizedPrint, model.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M10-002,WP-10,10 11 12,/app/books/:id/read,GET books/{id}/manifest / PUT books/{id}/bookmark,"StudioShelfSaveBookmarkAndQrAreScoped, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
@@ -30,11 +30,11 @@ REQ-M10-009,WP-09,11 23,/app/books/:id/studio /app/books/:id/read,GET media/{id}
 REQ-M10-010,WP-14,13 14 16,/app/books/:id/export /app/books/:id/studio /qr/:id,POST exports / GET exports/{id}/download / PUT qr/{id},"StaticCanvasPrint, inspect-print.py, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M11-001,WP-12,19,Existing platform flow,See operation-coverage.csv by module,No new acceptance assertion,Adjacent / unverified,OC-MASTER-008-visual.csv
 REQ-M11-002,WP-12,19,Existing platform flow,See operation-coverage.csv by module,No new acceptance assertion,Adjacent / unverified,OC-MASTER-008-visual.csv
-REQ-M11-003,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, studio.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-REQ-M11-004,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, studio.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-REQ-M11-005,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, studio.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-REQ-M11-006,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, studio.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-REQ-M11-007,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, studio.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+REQ-M11-003,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+REQ-M11-004,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+REQ-M11-005,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+REQ-M11-006,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+REQ-M11-007,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M11-008,WP-11,17 21,/app/books/:id/read,BookHub.ReadTogether,phase05.live.spec.ts,Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M12-001,WP-14,13 14 16,/app/books/:id/export /app/books/:id/studio /qr/:id,POST exports / GET exports/{id}/download / PUT qr/{id},"StaticCanvasPrint, inspect-print.py, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M12-002,WP-14,13 14 16,/app/books/:id/export /app/books/:id/studio /qr/:id,POST exports / GET exports/{id}/download / PUT qr/{id},"StaticCanvasPrint, inspect-print.py, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
@@ -63,8 +63,8 @@ REQ-M18-006,WP-13,15 18 19,/app/books/:id /app/books/:id/studio /app/books/:id/v
 REQ-M18-007,WP-13,15 18 19,/app/books/:id /app/books/:id/studio /app/books/:id/versions,GET books/{id}/versions/compare / POST books/{id}/finalize / POST books/{id}/reopen,"PrivateLibraryWorkflow, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M18-008,WP-13,15 18 19,/app/books/:id /app/books/:id/studio /app/books/:id/versions,GET books/{id}/versions/compare / POST books/{id}/finalize / POST books/{id}/reopen,"PrivateLibraryWorkflow, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M18-009,WP-13,15 18 19,/app/books/:id /app/books/:id/studio /app/books/:id/versions,GET books/{id}/versions/compare / POST books/{id}/finalize / POST books/{id}/reopen,"PrivateLibraryWorkflow, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-REQ-M19-001,WP-15,01–23,All book routes,See operation-coverage.csv,"RepresentativeWorkload, StudioDraftWorkload, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-REQ-M19-002,WP-15,01–23,All book routes,See operation-coverage.csv,"RepresentativeWorkload, StudioDraftWorkload, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+REQ-M19-001,WP-15,01–23,All book routes,See operation-coverage.csv,"RepresentativeWorkload, StudioDraftWorkload, phase04.live.spec.ts, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+REQ-M19-002,WP-15,01–23,All book routes,See operation-coverage.csv,"RepresentativeWorkload, StudioDraftWorkload, phase04.live.spec.ts, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M19-003,WP-14,13 14 16,/app/books/:id/export /app/books/:id/studio /qr/:id,POST exports / GET exports/{id}/download / PUT qr/{id},"StaticCanvasPrint, inspect-print.py, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M19-004,WP-15,01–23,Existing platform flow,See operation-coverage.csv by module,No new acceptance assertion,Adjacent / unverified,OC-MASTER-008-visual.csv
 REQ-M19-005,WP-15,01–23,Existing platform flow,See operation-coverage.csv by module,No new acceptance assertion,Adjacent / unverified,OC-MASTER-008-visual.csv
@@ -75,7 +75,7 @@ REQ-M19-009,WP-15,01–23,Existing platform flow,See operation-coverage.csv by m
 REQ-M19-010,WP-15,01–23,Existing platform flow,See operation-coverage.csv by module,No new acceptance assertion,Adjacent / unverified,OC-MASTER-008-visual.csv
 REQ-M19-011,WP-14,13 14 16,/app/books/:id/export /app/books/:id/studio /qr/:id,POST exports / GET exports/{id}/download / PUT qr/{id},"StaticCanvasPrint, inspect-print.py, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M19-012,WP-15,01–23,Existing platform flow,See operation-coverage.csv by module,No new acceptance assertion,Adjacent / unverified,OC-MASTER-008-visual.csv
-REQ-M22-001,WP-15,01–23,All book routes,See operation-coverage.csv,"RepresentativeWorkload, StudioDraftWorkload, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+REQ-M22-001,WP-15,01–23,All book routes,See operation-coverage.csv,"RepresentativeWorkload, StudioDraftWorkload, phase04.live.spec.ts, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M22-002,WP-07,08 09 20,/app/books/:id/studio,PUT books/{id}/pages,phase05.spec.ts,Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M22-003,WP-05,05 20,/app/books/new /app/books/:id/studio,GET catalog / POST books/{id}/layout,"PrivateLibraryWorkflow, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 REQ-M22-004,WP-01,07 10 13,/app/books/:id/studio /app/books/:id/read /app/books/:id/export,GET books/{id}/pages/{page} / PUT books/{id}/canvas,"StudioV2Tests, StaticCanvasPrint",Mapped / acceptance open,OC-MASTER-008-visual.csv
@@ -86,19 +86,19 @@ RULE-M08-001,WP-03,01 02 15,/app/books /app/books/new /app/books/:id,POST books/
 RULE-M08-002,WP-03,01 02 15,/app/books /app/books/new /app/books/:id,POST books/search / POST books/{id}/duplicate / POST deleted,"StudioShelfSaveBookmarkAndQrAreScoped, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M08-003,WP-04,03 04 05 06 18,/app/books/new,POST books/generation/jobs / POST books/generation/jobs/{id}/accept,"GenerationRechecksSourceVersionsAndAcceptsOnce, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M08-004,WP-04,03 04 05 06 18,/app/books/new,POST books/generation/jobs / POST books/generation/jobs/{id}/accept,"GenerationRechecksSourceVersionsAndAcceptsOnce, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-RULE-M08-005,WP-08,09 22,/app/books/:id/studio /app/books/:id/read,PUT books/{id}/canvas / GET books/{id}/manifest,model.spec.ts,Mapped / acceptance open,OC-MASTER-008-visual.csv
-RULE-M08-006,WP-08,09 22,/app/books/:id/studio /app/books/:id/read,PUT books/{id}/canvas / GET books/{id}/manifest,model.spec.ts,Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M08-005,WP-08,09 22,/app/books/:id/studio /app/books/:id/read,PUT books/{id}/canvas / GET books/{id}/manifest,"StudioPrintsPanoramaInBindingOrderAndIndependently, phase05.live.spec.ts, model.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M08-006,WP-08,09 22,/app/books/:id/studio /app/books/:id/read,PUT books/{id}/canvas / GET books/{id}/manifest,"StudioPrintsPanoramaInBindingOrderAndIndependently, phase05.live.spec.ts, model.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M08-007,WP-13,15 18 19,/app/books/:id /app/books/:id/studio /app/books/:id/versions,GET books/{id}/versions/compare / POST books/{id}/finalize / POST books/{id}/reopen,"PrivateLibraryWorkflow, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M08-008,WP-13,15 18 19,/app/books/:id /app/books/:id/studio /app/books/:id/versions,GET books/{id}/versions/compare / POST books/{id}/finalize / POST books/{id}/reopen,"PrivateLibraryWorkflow, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M08-009,WP-09,11 23,/app/books/:id/studio /app/books/:id/read,GET media/{id} / POST media/uploads,"SharedMultimediaSurvivesStudioAndAuthorizedPrint, model.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M08-010,WP-03,01 02 15,/app/books /app/books/new /app/books/:id,POST books/search / POST books/{id}/duplicate / POST deleted,"StudioShelfSaveBookmarkAndQrAreScoped, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-RULE-M08-011,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, studio.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M08-011,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M09-001,WP-01,07 10 13,/app/books/:id/studio /app/books/:id/read /app/books/:id/export,GET books/{id}/pages/{page} / PUT books/{id}/canvas,"StudioV2Tests, StaticCanvasPrint",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M09-002,WP-06,07 20,/app/books/:id/studio,PUT books/{id}/canvas,"phase05.live.spec.ts, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M09-003,WP-06,07 20,/app/books/:id/studio,PUT books/{id}/canvas,"phase05.live.spec.ts, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M09-004,WP-06,07 20,/app/books/:id/studio,PUT books/{id}/canvas,"phase05.live.spec.ts, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M09-005,WP-05,05 20,/app/books/new /app/books/:id/studio,GET catalog / POST books/{id}/layout,"PrivateLibraryWorkflow, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-RULE-M09-006,WP-02,07 19,/app/books/:id/studio,PUT books/{id}/pages,"StudioDraftWorkload, model.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M09-006,WP-02,07 19,/app/books/:id/studio,PUT books/{id}/pages,"StudioDraftWorkload, StudioRollsCheckpointsWithoutLosingPriorPages, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M09-007,WP-01,07 10 13,/app/books/:id/studio /app/books/:id/read /app/books/:id/export,GET books/{id}/pages/{page} / PUT books/{id}/canvas,"StudioV2Tests, StaticCanvasPrint",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M09-008,WP-05,05 20,/app/books/new /app/books/:id/studio,GET catalog / POST books/{id}/layout,"PrivateLibraryWorkflow, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M09-009,WP-01,07 10 13,/app/books/:id/studio /app/books/:id/read /app/books/:id/export,GET books/{id}/pages/{page} / PUT books/{id}/canvas,"StudioV2Tests, StaticCanvasPrint",Mapped / acceptance open,OC-MASTER-008-visual.csv
@@ -115,11 +115,11 @@ RULE-M10-010,WP-10,10 11 12,/app/books/:id/read,GET books/{id}/manifest / PUT bo
 RULE-M10-011,WP-14,13 14 16,/app/books/:id/export /app/books/:id/studio /qr/:id,POST exports / GET exports/{id}/download / PUT qr/{id},"StaticCanvasPrint, inspect-print.py, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M11-001,WP-12,19,Existing platform flow,See operation-coverage.csv by module,No new acceptance assertion,Adjacent / unverified,OC-MASTER-008-visual.csv
 RULE-M11-002,WP-12,19,Existing platform flow,See operation-coverage.csv by module,No new acceptance assertion,Adjacent / unverified,OC-MASTER-008-visual.csv
-RULE-M11-003,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, studio.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-RULE-M11-004,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, studio.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-RULE-M11-005,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, studio.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-RULE-M11-006,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, studio.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-RULE-M11-007,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, studio.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M11-003,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M11-004,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M11-005,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M11-006,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M11-007,WP-12,19,/app/books/:id/studio,BookHub.Point / PUT books/{id}/pages,"model.spec.ts, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M11-008,WP-11,17 21,/app/books/:id/read,BookHub.ReadTogether,phase05.live.spec.ts,Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M12-001,WP-14,13 14 16,/app/books/:id/export /app/books/:id/studio /qr/:id,POST exports / GET exports/{id}/download / PUT qr/{id},"StaticCanvasPrint, inspect-print.py, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M12-002,WP-14,13 14 16,/app/books/:id/export /app/books/:id/studio /qr/:id,POST exports / GET exports/{id}/download / PUT qr/{id},"StaticCanvasPrint, inspect-print.py, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
@@ -149,10 +149,10 @@ RULE-M18-005,WP-03,01 02 15,Existing platform flow,See operation-coverage.csv by
 RULE-M18-006,WP-13,15 18 19,/app/books/:id /app/books/:id/studio /app/books/:id/versions,GET books/{id}/versions/compare / POST books/{id}/finalize / POST books/{id}/reopen,"PrivateLibraryWorkflow, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M18-007,WP-13,15 18 19,/app/books/:id /app/books/:id/studio /app/books/:id/versions,GET books/{id}/versions/compare / POST books/{id}/finalize / POST books/{id}/reopen,"PrivateLibraryWorkflow, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M18-008,WP-13,15 18 19,/app/books/:id /app/books/:id/studio /app/books/:id/versions,GET books/{id}/versions/compare / POST books/{id}/finalize / POST books/{id}/reopen,"PrivateLibraryWorkflow, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-RULE-M18-009,WP-02,07 19,/app/books/:id/studio,PUT books/{id}/pages,"StudioDraftWorkload, model.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M18-009,WP-02,07 19,/app/books/:id/studio,PUT books/{id}/pages,"StudioDraftWorkload, StudioRollsCheckpointsWithoutLosingPriorPages, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M18-010,WP-13,15 18 19,/app/books/:id /app/books/:id/studio /app/books/:id/versions,GET books/{id}/versions/compare / POST books/{id}/finalize / POST books/{id}/reopen,"PrivateLibraryWorkflow, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-RULE-M19-001,WP-15,01–23,All book routes,See operation-coverage.csv,"RepresentativeWorkload, StudioDraftWorkload, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
-RULE-M19-002,WP-15,01–23,All book routes,See operation-coverage.csv,"RepresentativeWorkload, StudioDraftWorkload, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M19-001,WP-15,01–23,All book routes,See operation-coverage.csv,"RepresentativeWorkload, StudioDraftWorkload, phase04.live.spec.ts, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M19-002,WP-15,01–23,All book routes,See operation-coverage.csv,"RepresentativeWorkload, StudioDraftWorkload, phase04.live.spec.ts, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M19-003,WP-14,13 14 16,/app/books/:id/export /app/books/:id/studio /qr/:id,POST exports / GET exports/{id}/download / PUT qr/{id},"StaticCanvasPrint, inspect-print.py, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M19-004,WP-15,01–23,Existing platform flow,See operation-coverage.csv by module,No new acceptance assertion,Adjacent / unverified,OC-MASTER-008-visual.csv
 RULE-M19-005,WP-15,01–23,Existing platform flow,See operation-coverage.csv by module,No new acceptance assertion,Adjacent / unverified,OC-MASTER-008-visual.csv
@@ -163,7 +163,7 @@ RULE-M19-009,WP-15,01–23,Existing platform flow,See operation-coverage.csv by 
 RULE-M19-010,WP-15,01–23,Existing platform flow,See operation-coverage.csv by module,No new acceptance assertion,Adjacent / unverified,OC-MASTER-008-visual.csv
 RULE-M19-011,WP-14,13 14 16,/app/books/:id/export /app/books/:id/studio /qr/:id,POST exports / GET exports/{id}/download / PUT qr/{id},"StaticCanvasPrint, inspect-print.py, phase05.live.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M19-012,WP-15,01–23,Existing platform flow,See operation-coverage.csv by module,No new acceptance assertion,Adjacent / unverified,OC-MASTER-008-visual.csv
-RULE-M22-001,WP-15,01–23,All book routes,See operation-coverage.csv,"RepresentativeWorkload, StudioDraftWorkload, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
+RULE-M22-001,WP-15,01–23,All book routes,See operation-coverage.csv,"RepresentativeWorkload, StudioDraftWorkload, phase04.live.spec.ts, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M22-002,WP-07,08 09 20,/app/books/:id/studio,PUT books/{id}/pages,phase05.spec.ts,Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M22-003,WP-05,05 20,/app/books/new /app/books/:id/studio,GET catalog / POST books/{id}/layout,"PrivateLibraryWorkflow, phase05.spec.ts",Mapped / acceptance open,OC-MASTER-008-visual.csv
 RULE-M22-004,WP-01,07 10 13,/app/books/:id/studio /app/books/:id/read /app/books/:id/export,GET books/{id}/pages/{page} / PUT books/{id}/canvas,"StudioV2Tests, StaticCanvasPrint",Mapped / acceptance open,OC-MASTER-008-visual.csv
