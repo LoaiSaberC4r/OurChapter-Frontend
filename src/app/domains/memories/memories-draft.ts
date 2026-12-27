@@ -22,16 +22,17 @@ export class MemoryComposerHandoff {
 
   // One pending operation per surface. Resume with authorized GETs only.
   readonly pendingBulk = new Map<boolean, string>();
-  private readonly filters = new Map<string, MemoryListQuery>();
-  rememberFilters(query: MemoryListQuery) {
-    const key = crypto.randomUUID();
-    if (this.filters.size >= 40) this.filters.delete(this.filters.keys().next().value ?? '');
-    this.filters.set(key, query);
-    return key;
-  }
-  filtersFor(key: string) {
-    return this.filters.get(key);
-  }
+  mapReturn?: {
+    memory: string;
+    pin: string;
+    scale: number;
+    left: number;
+    top: number;
+    offset: number;
+    groupOffset: number;
+    search: string;
+  };
+  returnQuery?: Record<string, string | number>;
   position: { scroll: number; offset: number; count: number; page: number } | null = null;
   private pendingSeed: ComposerSeedPayload | null = null;
   private readonly lastListQueryState = signal<MemoryListQuery | null>(null);
@@ -98,7 +99,8 @@ export class MemoryComposerHandoff {
   clearAll(): void {
     this.pendingSeed = null;
     this.pendingBulk.clear();
-    this.filters.clear();
+    this.mapReturn = undefined;
+    this.returnQuery = undefined;
     this.position = null;
     this.lastListQueryState.set(null);
     this.listBannerState.set('');

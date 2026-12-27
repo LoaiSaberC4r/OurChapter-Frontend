@@ -1,4 +1,8 @@
-# OC-FE-MASTER-006 baseline
+# OC-MASTER-007 baseline
+
+The owner authorized both repositories. Frontend base `d33712b628d6fb4936fa1ee6f8e6b88170c6ed66` and backend base `f2acd8d2b6650e8b0858727997d562060d561c90` were clean and matched the merged remote branches. The reviewed [contract pin](../contracts/baseline.json) is `7e24d9e0130acf6e3a8b7365330897ce15516d88` with 216 operations. See [verification](verification/OC-MASTER-007.md). Earlier entries describe their own releases.
+
+## OC-FE-MASTER-006 baseline
 
 The owner authorized both repositories for Phase 04. The frontend started at `0d718967ebb8e0ffdd1fcb84272429f4b56acbbe` and the server at `52979db7e5994497c939c0a703dd477f6bab9ca7`. The reviewed backend for this delivery is `ab526baba05c008aaee21a44eab2d3391e336dd8`. [Contract fingerprints and pin](../contracts/baseline.json) cover 209 operations. See [current verification](verification/OC-FE-MASTER-006.md). Earlier entries below describe their own releases.
 

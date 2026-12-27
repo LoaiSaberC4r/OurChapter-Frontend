@@ -9,7 +9,7 @@ import { BulkPanel } from './bulk';
 
 function fixture() {
   const pendingBulk = new Map([[false, 'job']]);
-  const api = { bulk: vi.fn(), bulkStatus: vi.fn(), bulkItems: vi.fn() };
+  const api = { recentBulk: vi.fn(), bulk: vi.fn(), bulkStatus: vi.fn(), bulkItems: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
       { provide: MemoriesDomain, useValue: api },
@@ -33,6 +33,19 @@ describe('resuming memory operations', () => {
     expect(panel.outcome(panel.results()[0]?.outcome)).toBe('memories.bulkConflict');
     expect(pendingBulk.size).toBe(0);
     expect(api.bulk).not.toHaveBeenCalled();
+  });
+  it('rediscovers a pending job after refresh without submitting a command', () => {
+    const { api, pendingBulk, make } = fixture();
+    pendingBulk.clear();
+    api.recentBulk.mockReturnValue(of(['pending']));
+    api.bulkStatus.mockReturnValue(of({ id: 'pending', state: 'cancel-requested' }));
+    const panel = make();
+    panel.ngOnInit();
+    expect(api.bulkStatus).toHaveBeenCalledWith('pending');
+    expect(panel.running()).toBe(true);
+    expect(api.bulk).not.toHaveBeenCalled();
+    TestBed.inject(Lifecycle).clear();
+    expect(panel.history()).toEqual([]);
   });
   it('forgets a denied job and never requests its items', () => {
     const { api, make, pendingBulk } = fixture();

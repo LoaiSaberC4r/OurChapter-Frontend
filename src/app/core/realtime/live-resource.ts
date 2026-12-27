@@ -135,16 +135,25 @@ export class LiveResource {
         if (wait !== undefined) this.retry = setTimeout(() => void connect(attempt + 1), wait);
       };
       conn.onclose(fail);
-      let syncing = Promise.resolve();
+      let syncing: Promise<void> | undefined;
+      let queued: string | undefined;
       const sync = (kind: string) => {
-        syncing = syncing
+        queued = kind;
+        syncing ??= Promise.resolve()
           .then(async () => {
-            if (!active()) return;
-            const latest = await refresh(resource.version, kind);
-            if (active() && Number.isSafeInteger(latest) && latest >= resource.version)
-              resource.version = latest;
+            while (active() && queued) {
+              const reason = queued;
+              queued = undefined;
+              const latest = await refresh(resource.version, reason);
+              if (active() && Number.isSafeInteger(latest) && latest >= resource.version)
+                resource.version = latest;
+            }
           })
-          .catch(fail);
+          .catch(fail)
+          .finally(() => {
+            syncing = undefined;
+            if (active() && queued) void sync(queued);
+          });
         return syncing;
       };
       conn.on('changed', (id: unknown, version: unknown, kind: unknown) => {

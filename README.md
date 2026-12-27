@@ -1,6 +1,6 @@
 # OurChapter frontend
 
-Angular application for a private, bilingual space for two. [Phase 04](docs/verification/OC-FE-MASTER-006.md) adds memory discovery, collaboration, journeys, notifications, recovery and time capsules to the media library and memory composer. Phase 01 delivers the production identity, couple onboarding, partner invitation, workspace dashboard, and account/security/space settings journeys (`/auth/*`, `/onboarding`, `/invite/:token`, `/app/home`, `/app/settings/*`) alongside the public cover and neutral unavailable recovery page. Working examples, synthetic data, and the live integration harness remain development-only. See [Phase 01 execution](docs/development/OC-FE-MASTER-002.md), [Phase 01 verification](docs/verification/OC-FE-MASTER-002.md), and the [Phase 0 foundation record](docs/verification/OC-FE-MASTER-001.md).
+Angular application for a private, bilingual space for two. [Phase 04.1](docs/verification/OC-MASTER-007.md) covers private navigation, map groups, operation recovery and the coordinated publishing checks. [Phase 04](docs/verification/OC-FE-MASTER-006.md) adds memory discovery, collaboration, journeys, notifications, recovery and time capsules to the media library and memory composer. Phase 01 delivers the production identity, couple onboarding, partner invitation, workspace dashboard, and account/security/space settings journeys (`/auth/*`, `/onboarding`, `/invite/:token`, `/app/home`, `/app/settings/*`) alongside the public cover and neutral unavailable recovery page. Working examples, synthetic data, and the live integration harness remain development-only. See [Phase 01 execution](docs/development/OC-FE-MASTER-002.md), [Phase 01 verification](docs/verification/OC-FE-MASTER-002.md), and the [Phase 0 foundation record](docs/verification/OC-FE-MASTER-001.md).
 
 ## Start locally
 
@@ -68,7 +68,7 @@ Serve index, config, dictionaries and all private responses with no-store. Only 
 
 ## Phase 04 verification
 
-See the [delivery ledger](docs/verification/OC-FE-MASTER-006.md) and [published-site measurement procedure](docs/verification/OC-FE-MASTER-006-resources.md). Use isolated cohorts when the combined synthetic traffic hits the normal server rate limits.
+See the [delivery ledger](docs/verification/OC-MASTER-007.md) and [published-site measurement procedure](docs/verification/OC-MASTER-007-resources.md). Use isolated cohorts when the combined synthetic traffic hits the normal server rate limits.
 
 ## Handoff
 

@@ -65,9 +65,8 @@ if (published != null)
         };
         settings["ConnectionStrings:Database"] = secure.ConnectionString;
     }
-    settings["Storage:EncryptedVolumes"]="true";
-    settings["Database:AtRestEncryption"]="ProviderManaged";
-    settings["Database:ProviderManagedEncryptionConfirmed"]="true";
+    // Never assert provider or volume encryption on behalf of the operator.
+    // Production keeps its startup gates and default live TDE check.
     settings["Keys:CertificatePath"]=Path.Combine(temp.FullName,"test.pfx");
     settings["Keys:CertificatePassword"]=Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     using var rsa=RSA.Create(2048);
@@ -111,9 +110,14 @@ using var server = new Process { StartInfo = info };
 info.RedirectStandardOutput = true;
 server.OutputDataReceived += (_, line) => {
     var match = System.Text.RegularExpressions.Regex.Match(line.Data ?? "", @"Failure (\w+Exception) ([a-f0-9]{32})");
-    if (match.Success) Console.Error.WriteLine("Failure " + match.Groups[1].Value);
+    if (match.Success) {
+        var safe = System.Text.RegularExpressions.Regex.Match(line.Data!, @"cause=\w+ source=\w+ aborted=\w+ started=\w+ sql=[\d-]*");
+        Console.Error.WriteLine("Failure " + match.Groups[1].Value + " " + safe.Value);
+    }
     if (line.Data?.Contains("certificate chain was issued by an authority that is not trusted",StringComparison.OrdinalIgnoreCase)==true)
         Console.Error.WriteLine("Published host rejected the SQL certificate chain.");
+    if (line.Data?.Contains("Confirm encrypted private volumes before startup.",StringComparison.Ordinal)==true)
+        Console.Error.WriteLine("Published host requires verified encrypted private volumes.");
     var endpoint = System.Text.RegularExpressions.Regex.Match(line.Data ?? "", @"\b(GET|POST|PUT|DELETE).*?(/api/v1/[a-z-]+).*?\s(?:500|429)\s+[a-f0-9]{32}");
     if(endpoint.Success)Console.Error.WriteLine("Failed route "+endpoint.Groups[1].Value+" "+endpoint.Groups[2].Value);
 };
@@ -133,7 +137,7 @@ try {
     launched = server.Start();
     server.BeginOutputReadLine();
     for (var attempt = 0; ; attempt++) {
-        if (server.HasExited || attempt > 100) throw new InvalidOperationException("Fixture API did not start.");
+        if (server.HasExited || attempt > 240) throw new InvalidOperationException("Fixture API did not start.");
         try { if ((await client.GetAsync("health/ready")).IsSuccessStatusCode) break; }
         catch (HttpRequestException) { }
         await Task.Delay(500);
@@ -283,6 +287,10 @@ try {
     });
     var run=new ProcessStartInfo("node"){WorkingDirectory=args[1],UseShellExecute=false,CreateNoWindow=true};
     foreach(var arg in new[]{"node_modules/playwright/cli.js","test","-c","playwright.live.config.ts"})run.ArgumentList.Add(arg);
+    if (Environment.GetEnvironmentVariable("OC_LIVE_GREP") is { Length: > 0 } grep) {
+        run.ArgumentList.Add("--grep");
+        run.ArgumentList.Add(grep);
+    }
     var filter = Environment.GetEnvironmentVariable("OC_LIVE_FILTER");
     if (transportOnly) run.ArgumentList.Add("transport.spec.ts");
     else if (!string.IsNullOrWhiteSpace(filter)) run.ArgumentList.Add(filter);
@@ -309,6 +317,21 @@ try {
     if(samples!=null){
         Stage("settle");await Task.Delay(6000);
         server.Kill(true);await server.WaitForExitAsync();
+        if (tests.ExitCode == 0 && Environment.GetEnvironmentVariable("OC_STABILITY") == "1")
+        {
+            static string Digest(string path)
+            {
+                using var stream = File.OpenRead(path);
+                return Convert.ToHexString(SHA256.HashData(stream));
+            }
+            var album = Path.Combine(Environment.GetEnvironmentVariable("OC_RESOURCE_FIXTURES")!, "print");
+            var actual = Directory.EnumerateFiles(files.Root, "*.original").Select(Digest).ToHashSet();
+            if (Enumerable.Range(0, 12).Any(i => !actual.Contains(Digest(Path.Combine(album, $"{i:00}.jpg")))))
+                throw new InvalidOperationException("An original synthetic photograph changed or is missing.");
+            if (Directory.EnumerateFiles(files.Root, "*.tmp").Any())
+                throw new InvalidOperationException("Unreleased private spool after the workload.");
+            Console.WriteLine("All twelve synthetic originals matched byte-for-byte and private staging was empty.");
+        }
         Stage("restart");
         using var restart=Process.Start(info)!;
         restart.BeginOutputReadLine();
@@ -319,6 +342,15 @@ try {
                 await Task.Delay(500);
             }
             Stage("recovered");
+            if(Environment.GetEnvironmentVariable("OC_STABILITY") == "1" || Environment.GetEnvironmentVariable("OC_VERIFY_HISTORY") == "1"){
+                client.DefaultRequestHeaders.Authorization=null;
+                As((await (await Post("auth/login",new Login(Email("founder"),password))).Content.ReadFromJsonAsync<AuthPair>())!);
+            }
+            if(Environment.GetEnvironmentVariable("OC_VERIFY_HISTORY") == "1"){
+                var history=await client.GetFromJsonAsync<Guid[]>("api/v1/memories/bulk-operations?restore=false");
+                if(history is not { Length: > 0 }) throw new InvalidOperationException("Missing restart history.");
+                (await client.GetAsync("api/v1/memories/bulk-operations/"+history[0])).EnsureSuccessStatusCode();
+            }
             var check=await client.GetAsync("api/v1/memories?limit=1");
             check.EnsureSuccessStatusCode();await Task.Delay(3000);
         }finally{if(!restart.HasExited){restart.Kill(true);await restart.WaitForExitAsync();}}

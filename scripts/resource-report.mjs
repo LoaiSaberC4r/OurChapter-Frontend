@@ -26,6 +26,10 @@ for (const file of files) {
     if (!/^[A-Za-z0-9-]+$/.test(s.stage) || !Number.isFinite(s.private))
       throw Error('Invalid fixture data');
     s.elapsed = s.ms - (last?.ms ?? 0);
+    s.sqlDelta = s.sql - (last?.sql ?? 0);
+    s.alloc = s.allocated - (last?.allocated ?? 0);
+    for (const key of ['gen0', 'gen1', 'gen2', 'byteTicks', 'stringTicks'])
+      s[key + 'Delta'] = s[key] - (last?.[key] ?? 0);
     s.cpu = s.cpuMs - (last?.cpuMs ?? 0);
     s.total = s.chromium >= 0 && s.ffmpeg >= 0 ? s.private + s.chromium + s.ffmpeg : NaN;
     add(s.stage, s);
@@ -125,5 +129,69 @@ if (existsSync(join(dir, 'http.csv'))) {
       'of which aborted',
       errors.filter((r) => r[2] === 'aborted').length,
     );
+  }
+}
+
+if (Number.isFinite(summary[0]?.loh)) {
+  console.log(
+    '|Stage|Allocated MiB/s|SQL commands|LOH after GC max MiB|Temporary peak MiB|Concurrent p50 MiB|GC 0/1/2 delta|Large byte samples MiB|Large string samples MiB|',
+  );
+  console.log('|---|---:|---:|---:|---:|---:|---|---:|---:|');
+  const mb = (n) => (n / 1048576).toFixed(1);
+  for (const [name, rows] of groups) {
+    if (name === 'overall') continue;
+    const sum = (k) => rows.reduce((n, r) => n + r[k], 0);
+    const maximum = (k) =>
+      mb(
+        pct(
+          rows.map((r) => r[k]),
+          1,
+        ),
+      );
+    const gc = [0, 1, 2].map((i) => sum('gen' + i + 'Delta')).join('/');
+    console.log(
+      '|' +
+        [
+          name,
+          mb((1000 * sum('alloc')) / sum('elapsed')),
+          sum('sqlDelta'),
+          maximum('loh'),
+          maximum('tempBytes'),
+          mb(
+            pct(
+              rows.map((r) => r.total),
+              0.5,
+            ),
+          ),
+          gc,
+          mb(sum('byteTicksDelta')),
+          mb(sum('stringTicksDelta')),
+        ].join('|') +
+        '|',
+    );
+  }
+  const rest = groups.get('rest');
+  if (rest) {
+    console.log(
+      '|Rest s|Private MiB|RSS MiB|Managed MiB|LOH MiB|GC committed MiB|Fragmentation MiB|Gen 0/1/2|Children|Temp files|',
+    );
+    console.log('|---|---:|---:|---:|---:|---:|---:|---|---:|---:|');
+    for (const seconds of [0, 10, 30, 60, 120, 300]) {
+      const s = rest.find((r) => r.ms >= rest[0].ms + seconds * 1000);
+      if (s)
+        console.log(
+          '|' +
+            [
+              seconds,
+              ...['private', 'rss', 'managed', 'loh', 'committed', 'fragmented'].map((k) =>
+                mb(s[k]),
+              ),
+              [s.gen0, s.gen1, s.gen2].join('/'),
+              s.children,
+              s.tempCount,
+            ].join('|') +
+            '|',
+        );
+    }
   }
 }

@@ -5,7 +5,8 @@ $root = (Resolve-Path "$PSScriptRoot/..").Path
 $backend = (Resolve-Path $BackendCheckout).Path
 $expectedCommit = (Get-Content "$root/contracts/baseline.json" -Raw | ConvertFrom-Json).commit
 if ((git -C $backend rev-parse HEAD) -ne $expectedCommit -or (git -C $backend status --porcelain)) { throw "Use the clean reviewed disposable checkout ($expectedCommit)." }
-if (Get-NetTCPConnection -LocalPort 5188 -State Listen -ErrorAction SilentlyContinue) { throw 'Fixture API port already in use.' }
+$listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+if ($listeners.Port -contains 5188 -or $listeners.Port -contains 5189) { throw 'Fixture API or helper port already in use.' }
 $fixture = Join-Path $root '.tmp/live-harness'
 New-Item -ItemType Directory -Path $fixture -Force | Out-Null
 Copy-Item "$root/tests/fixtures/backend/*" -Destination $fixture -Force

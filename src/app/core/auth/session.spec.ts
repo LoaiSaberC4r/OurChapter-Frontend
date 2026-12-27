@@ -455,6 +455,8 @@ describe('private context', () => {
       '/dev/catalog',
     ])
       expect(safeReturn(value)).toBe('/');
+    const reference = '/app/memories?filters=3e42647d-a527-4404-a760-7982233ffe04&page=2&view=book';
+    expect(safeReturn(reference + '&location=private&sort=secret#data')).toBe(reference);
     expect(safeReturn('/app/memories?q=private#secret')).toBe('/app/memories');
     expect(safeReturn('/app/settings/profile')).toBe('/app/settings/profile');
 
