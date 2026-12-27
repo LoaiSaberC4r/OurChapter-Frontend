@@ -127,7 +127,12 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
   template: `
     <div class="detail-page oc-stack" data-testid="memory-detail-page">
       <div class="oc-row oc-between top-bar">
-        <a class="back-link oc-row" routerLink="/app/memories" data-testid="memory-detail-back">
+        <a
+          class="back-link oc-row"
+          [routerLink]="fromMap() ? '/app/journey' : '/app/memories'"
+          [queryParams]="fromMap() ? { mode: 'map' } : handoff.returnQuery"
+          data-testid="memory-detail-back"
+        >
           <svg lucideArrowLeft [size]="16" class="oc-direction" aria-hidden="true"></svg>
           {{ 'memories.detailBack' | t }}
         </a>
@@ -789,7 +794,10 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
   private readonly memoriesDomain = inject(MemoriesDomain);
   private readonly media = inject(MediaDomain);
   private readonly session = inject(SessionCoordinator);
-  private readonly handoff = inject(MemoryComposerHandoff);
+  protected readonly handoff = inject(MemoryComposerHandoff);
+  protected fromMap() {
+    return this.handoff.mapReturn?.memory === this.currentId;
+  }
   private readonly lifecycle = inject(Lifecycle);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

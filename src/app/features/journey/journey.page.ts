@@ -1,4 +1,13 @@
-import { Component, inject, effect, untracked, signal, computed } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  viewChild,
+  inject,
+  effect,
+  untracked,
+  signal,
+  computed,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -88,6 +97,7 @@ type Mode = 'today' | 'anniversary' | 'wedding' | 'engagement' | 'special';
         </div>
         <div
           dir="ltr"
+          #viewport
           class="viewport"
           tabindex="0"
           role="region"
@@ -97,6 +107,7 @@ type Mode = 'today' | 'anniversary' | 'wedding' | 'engagement' | 'special';
             <img src="land.svg" [alt]="'memories.map' | t" />
             @for (p of places(); track p.example) {
               <button
+                [attr.aria-pressed]="pin()?.example === p.example"
                 (click)="place(p)"
                 [attr.aria-label]="(p.name || ('memories.pin' | t)) + ' ' + i18n.number(+p.count)"
                 [style.inset-inline-start.%]="(180 + +(p.longitude ?? 0)) / 3.6"
@@ -110,7 +121,10 @@ type Mode = 'today' | 'anniversary' | 'wedding' | 'engagement' | 'special';
       }
       <div class="actions">
         @for (p of places(); track p.example) {
-          <button (click)="place(p)">
+          <button
+            [attr.aria-pressed]="mode === 'map' ? pin()?.example === p.example : null"
+            (click)="place(p)"
+          >
             <bdi>{{ p.name || ('memories.pin' | t) }}</bdi> · {{ i18n.number(+p.count) }}
           </button>
         }
@@ -129,17 +143,30 @@ type Mode = 'today' | 'anniversary' | 'wedding' | 'engagement' | 'special';
         }
       </div>
     }
+    @if (pin(); as selected) {
+      <h2 #pinTitle tabindex="-1" aria-live="polite">
+        <bdi>{{ selected.name || ('memories.pin' | t) }}</bdi> · {{ i18n.number(+selected.count) }}
+      </h2>
+      <div class="actions">
+        @if (groupOffset) {
+          <button (click)="place(selected, groupOffset - 50)">{{ 'common.previous' | t }}</button>
+        }
+        @if (groupOffset + rows().length < +selected.count && rows().length) {
+          <button (click)="place(selected, groupOffset + 50)">{{ 'common.next' | t }}</button>
+        }
+      </div>
+    }
     @if (io.loading()) {
       <p role="status">{{ 'common.loading' | t }}</p>
     }
     @if (io.error(); as e) {
       <p role="alert">
-        {{ e | t }} <button (click)="load(offset)">{{ 'common.retry' | t }}</button>
+        {{ e | t }} <button (click)="retry()">{{ 'common.retry' | t }}</button>
       </p>
     }
     <div class="flow">
       @for (row of rows(); track row.id) {
-        <a class="sheet" [routerLink]="['/app/memories', row.id]">
+        <a class="sheet" (click)="remember(row.id)" [routerLink]="['/app/memories', row.id]">
           @if (images()[row.primary]; as image) {
             <img [src]="image" alt="" loading="lazy" />
           }
@@ -149,7 +176,7 @@ type Mode = 'today' | 'anniversary' | 'wedding' | 'engagement' | 'special';
           }
         </a>
       } @empty {
-        @if (!io.loading() && !io.error() && !places().length) {
+        @if (!io.loading() && !io.error() && (pin() || !places().length)) {
           <p>{{ 'memories.none' | t }}</p>
         }
       }
@@ -244,7 +271,15 @@ export class JourneyPage {
     this.images.set({});
     this.places.set([]);
     this.stats.set(null);
+    this.search = '';
+    this.applied = '';
+    this.pin.set(null);
   });
+  readonly pin = signal<Place | null>(null);
+  private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
+  private readonly pinTitle = viewChild<ElementRef<HTMLElement>>('pinTitle');
+  private applied = '';
+  groupOffset = 0;
   mode = 'today';
   year = 0;
   offset = 0;
@@ -256,14 +291,17 @@ export class JourneyPage {
         const mode = q.get('mode') ?? 'today';
         this.mode = mode === 'year' || this.modes().some((x) => x.key === mode) ? mode : 'today';
         this.year = Number(q.get('year'));
-        this.search = '';
-        this.load();
+        const saved = this.mode === 'map' ? this.handoff.mapReturn : undefined;
+        this.handoff.mapReturn = undefined;
+        this.search = saved?.search ?? '';
+        this.scale.set(saved?.scale ?? 1);
+        this.load(saved?.offset ?? 0, saved);
       });
     effect(() => {
       const revision = this.live.revision();
       untracked(() => {
         this.io.read(this.workspace.journeyStats(), (s) => this.stats.set(s), 'stats');
-        if (revision) this.load(this.offset);
+        if (revision) this.load(this.offset, this.context(''));
       });
     });
   }
@@ -277,27 +315,52 @@ export class JourneyPage {
       'year',
     );
   }
-  place(p: Place) {
-    if (!p.name || this.mode === 'map') {
-      this.io.read(this.memories.get(p.example), (m) =>
-        this.show(
-          [
-            {
-              id: m.id,
-              title: m.content.title,
-              date: m.content.date,
-              version: m.version,
-              location: m.content.location ?? null,
-              primary: m.content.primary ?? m.content.photos[0] ?? '',
-            },
-          ],
-          false,
-        ),
-      );
+  context(memory: string) {
+    const view = this.viewport()?.nativeElement;
+    const selected = this.pin();
+    return selected
+      ? {
+          memory,
+          pin: selected.example,
+          scale: this.scale(),
+          left: view?.scrollLeft ?? 0,
+          top: view?.scrollTop ?? 0,
+          offset: this.offset,
+          groupOffset: this.groupOffset,
+          search: this.applied,
+        }
+      : undefined;
+  }
+  remember(id: string) {
+    this.handoff.mapReturn = this.context(id);
+    this.handoff.returnQuery = undefined;
+    this.handoff.position = null;
+  }
+  retry() {
+    const selected = this.pin();
+    if (selected) this.place(selected, this.groupOffset);
+    else this.load(this.offset);
+  }
+  place(p: Place, offset = 0, focus = true) {
+    if (this.mode === 'map') {
+      this.pin.set(p);
+      this.groupOffset = offset;
+      this.show([], false);
+      this.io.read(this.workspace.pin(p.example, this.applied, offset), (r) => {
+        if (!r.items.length && offset && +r.total > 0) {
+          this.place(p, 0);
+          return;
+        }
+        this.pin.set({ ...p, count: r.total });
+        this.show(r.items, false);
+        if (focus) requestAnimationFrame(() => this.pinTitle()?.nativeElement.focus());
+      });
       return;
     }
-    const filters = this.handoff.rememberFilters({ location: p.name });
-    void this.router.navigate(['/app/memories'], { queryParams: { filters } });
+    if (p.name)
+      this.io.read(this.memories.saveFilters({ location: p.name }), (r) => {
+        void this.router.navigate(['/app/memories'], { queryParams: { filters: r.id } });
+      });
   }
   chooseMonth(key: string) {
     if (this.activeMonth() === key) {
@@ -334,7 +397,10 @@ export class JourneyPage {
         row.primary,
       );
   }
-  load(offset = 0) {
+  load(offset = 0, saved?: MemoryComposerHandoff['mapReturn']) {
+    this.pin.set(null);
+    this.images.set({});
+    this.applied = saved?.search ?? this.search;
     this.offset = offset;
     this.places.set([]);
     this.rows.set([]);
@@ -354,9 +420,16 @@ export class JourneyPage {
           this.show(r.memories.items);
         });
     } else if (this.mode === 'places' || this.mode === 'map') {
-      this.io.read(this.workspace.places(this.search, offset, this.mode === 'map'), (list) => {
+      this.io.read(this.workspace.places(this.applied, offset, this.mode === 'map'), (list) => {
         this.places.set(list);
         this.more.set(list.length === 50);
+        if (saved) {
+          const selected = list.find((p) => p.example === saved.pin);
+          if (selected) this.place(selected, saved.groupOffset, !!saved.memory);
+          requestAnimationFrame(() =>
+            this.viewport()?.nativeElement.scrollTo(saved.left, saved.top),
+          );
+        }
       });
     } else
       this.io.read(this.workspace.journeyDiscover(this.mode as Mode, offset), (list) =>

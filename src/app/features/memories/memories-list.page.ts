@@ -15,7 +15,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { type ParamMap, ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   LucideCalendar,
   LucideFolderOpen,
@@ -404,6 +404,14 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
             [label]="'memories.unauthorizedError' | t"
             data-testid="memories-unauthorized"
           />
+        } @else if (expiredReference()) {
+          <oc-state
+            state="unavailable"
+            [label]="'memories.expiredFilters' | t"
+            [actionLabel]="'memories.clearFilters' | t"
+            (action)="clearFilters()"
+            data-testid="memories-expired"
+          />
         } @else if (loadError()) {
           <oc-state
             state="error"
@@ -577,9 +585,9 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
           }
         }
       } @else if (activeTab() === 'tags') {
-        <oc-tags-manager (filterByTag)="applyTagFromManager($event)" (tagsChanged)="reloadNow()" />
+        <oc-tags-manager (filterByTag)="applyTagFromManager($event)" (tagsChanged)="refresh()" />
       } @else {
-        <oc-memory-recovery-panel (restored)="reloadNow()" />
+        <oc-memory-recovery-panel (restored)="refresh()" />
       }
     </div>
   `,
@@ -777,6 +785,7 @@ export class MemoriesListPage implements OnInit, OnDestroy {
   protected readonly loading = signal(true);
   protected readonly loadingMore = signal(false);
   protected readonly refreshing = signal(false);
+  protected readonly expiredReference = signal(false);
   protected readonly loadError = signal(false);
   protected readonly unauthorized = signal(false);
   protected readonly hasMore = signal(false);
@@ -790,6 +799,7 @@ export class MemoriesListPage implements OnInit, OnDestroy {
   protected readonly extra = signal<MemoryListQuery>({});
   protected readonly page = signal(0);
   protected readonly displayedPage = signal(0);
+  private filterPending = false;
   private turning = false;
   protected readonly selection = signal<BulkRow[]>([]);
   protected readonly visibleRows = computed(() => [...this.items()]);
@@ -884,6 +894,13 @@ export class MemoriesListPage implements OnInit, OnDestroy {
       this.items.set([]);
       this.categories.set([]);
       this.previewUrls.set({});
+      this.searchText.set('');
+      this.tagFilter.set('');
+      this.locationFilter.set('');
+      this.fromDate.set('');
+      this.untilDate.set('');
+      this.categoryFilter.set('');
+      this.years.set([]);
     });
   }
 
@@ -893,60 +910,125 @@ export class MemoriesListPage implements OnInit, OnDestroy {
 
     this.loadCategories();
     this.track(this.searchDebounce$.pipe(debounceTime(280)).subscribe(() => this.syncUrlAndLoad()));
-    let initial = true;
-    this.track(
-      this.route.queryParamMap.subscribe((qp) => {
-        const pos = initial ? this.handoff.position : null;
-        const saved = qp.get('filters')
-          ? this.handoff.filtersFor(qp.get('filters') ?? '')
-          : initial && pos
-            ? this.handoff.lastListQuery()
-            : null;
-        if (qp.has('filters') && !saved)
-          this.bannerMessage.set(this.i18n.t('memories.expiredFilters'));
-        this.handoff.position = null;
-        initial = false;
-        const mode = qp.get('view') ?? saved?.view;
-        this.viewMode.set(
-          mode === 'timeline' || mode === 'category' || mode === 'book' ? mode : 'gallery',
-        );
-        const sort = qp.get('sort') ?? saved?.sort;
-        this.sortMode.set(
-          sort === 'oldest' || (mode !== 'timeline' && (sort === 'created' || sort === 'title'))
-            ? sort
-            : 'newest',
-        );
-        const tab = qp.get('tab');
-        this.activeTab.set(tab === 'tags' || tab === 'deleted' ? tab : 'memories');
-        this.searchText.set(saved?.search ?? '');
-        this.tagFilter.set(qp.get('tag') ?? saved?.tag ?? '');
-        this.locationFilter.set(saved?.location ?? '');
-        this.categoryFilter.set(qp.get('category') ?? saved?.category ?? '');
-        this.fromDate.set(qp.get('from') ?? saved?.from ?? '');
-        this.untilDate.set(qp.get('until') ?? saved?.until ?? '');
-        const fav = qp.get('favorite') ?? saved?.favorite;
-        this.extra.set({
-          categories: saved?.categories,
-          tags: saved?.tags,
-          allTags: saved?.allTags,
-          allCategories: saved?.allCategories,
-          creator: saved?.creator,
-          book: saved?.book,
-          mediaType: saved?.mediaType,
-          modifiedFrom: saved?.modifiedFrom,
-          modifiedUntil: saved?.modifiedUntil,
-          favorite: fav === 'personal' || fav === 'shared' ? fav : undefined,
-          favorites: saved?.favorites,
+    this.track(this.route.queryParamMap.subscribe((qp) => this.restore(qp)));
+  }
+
+  private restore(qp: ParamMap) {
+    this.io.cancel('main');
+    this.io.cancel('filters');
+    this.io.cancel('saveFilters');
+    const pos = this.handoff.position;
+    this.handoff.position = null;
+    const id = qp.get('filters');
+    this.filterPending = !!id;
+    this.expiredReference.set(false);
+    const apply = (saved?: MemoryListQuery) => {
+      this.filterPending = false;
+      const mode = qp.get('view') ?? saved?.view;
+      this.viewMode.set(
+        mode === 'timeline' || mode === 'category' || mode === 'book' ? mode : 'gallery',
+      );
+      const sort = qp.get('sort') ?? saved?.sort;
+      this.sortMode.set(
+        sort === 'oldest' || (mode !== 'timeline' && (sort === 'created' || sort === 'title'))
+          ? sort
+          : 'newest',
+      );
+      const tab = qp.get('tab');
+      this.activeTab.set(tab === 'tags' || tab === 'deleted' ? tab : 'memories');
+      this.searchText.set(saved?.search ?? '');
+      this.tagFilter.set(saved?.tag ?? '');
+      this.locationFilter.set(saved?.location ?? '');
+      this.categoryFilter.set(qp.get('category') ?? saved?.category ?? '');
+      this.fromDate.set(qp.get('from') ?? saved?.from ?? '');
+      this.untilDate.set(qp.get('until') ?? saved?.until ?? '');
+      const fav = qp.get('favorite') ?? saved?.favorite;
+      this.extra.set({
+        categories: saved?.categories,
+        tags: saved?.tags,
+        allTags: saved?.allTags,
+        allCategories: saved?.allCategories,
+        creator: saved?.creator,
+        book: saved?.book,
+        mediaType: saved?.mediaType,
+        modifiedFrom: saved?.modifiedFrom,
+        modifiedUntil: saved?.modifiedUntil,
+        favorite: fav === 'personal' || fav === 'shared' ? fav : undefined,
+        favorites: saved?.favorites,
+      });
+      this.start = Math.max(
+        0,
+        Math.min(1000000, Math.trunc(Number(qp.get('offset') ?? pos?.offset) || 0)),
+      );
+      this.scroll = pos?.scroll ?? 0;
+      this.page.set(
+        Math.max(0, Math.min(1000000, Math.trunc(Number(qp.get('page') ?? pos?.page) || 0))),
+      );
+      this.selection.set([]);
+      if (!this.turning || mode !== 'book') this.items.set([]);
+      this.triggerLoad(Math.min(96, Math.max(0, Number(qp.get('count') ?? pos?.count) || 0)));
+    };
+    if (!id) {
+      apply(pos ? (this.handoff.lastListQuery() ?? undefined) : undefined);
+      return;
+    }
+    this.loading.set(true);
+    if (!this.turning) this.items.set([]);
+    const expired = (missing = true) => {
+      this.expiredReference.set(missing);
+      this.loadError.set(!missing);
+      this.loading.set(false);
+      this.turning = false;
+      this.previewUrls.set({});
+      this.items.set([]);
+      this.hasMore.set(false);
+      this.selection.set([]);
+      this.extra.set({});
+      this.searchText.set('');
+      this.locationFilter.set('');
+      this.tagFilter.set('');
+      this.categoryFilter.set('');
+      this.fromDate.set('');
+      this.untilDate.set('');
+    };
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) {
+      expired();
+      return;
+    }
+    this.io.read(
+      this.memoriesDomain.filters(id),
+      (f) => {
+        this.bannerMessage.set('');
+        apply({
+          search: f.search ?? undefined,
+          category: f.category ?? undefined,
+          tag: f.tag ?? undefined,
+          location: f.location ?? undefined,
+          from: f.from ?? undefined,
+          until: f.until ?? undefined,
+          categories: f.categories ?? undefined,
+          tags: f.tags ?? undefined,
+          creator: f.creator ?? undefined,
+          book: f.book ?? undefined,
+          allCategories: f.allCategories,
+          allTags: f.allTags,
+          modifiedFrom: f.modifiedFrom ?? undefined,
+          modifiedUntil: f.modifiedUntil ?? undefined,
+          mediaType: f.mediaType ?? undefined,
+          favorite: f.favorite ?? undefined,
+          favorites: f.favorites,
+          view:
+            f.view === 'timeline' || f.view === 'book' || f.view === 'category'
+              ? f.view
+              : 'gallery',
+          sort:
+            f.sort === 'oldest' || f.sort === 'created' || f.sort === 'title' ? f.sort : 'newest',
         });
-        this.start = pos?.offset ?? 0;
-        this.scroll = pos?.scroll ?? 0;
-        this.page.set(
-          Math.max(0, Math.min(1000000, Math.trunc(Number(qp.get('page') ?? pos?.page) || 0))),
-        );
-        this.selection.set([]);
-        if (!this.turning || mode !== 'book') this.items.set([]);
-        this.triggerLoad(pos?.count);
-      }),
+      },
+      'filters',
+      (e) => {
+        expired(e.status === 404 || e.status === 403);
+      },
     );
   }
 
@@ -959,6 +1041,11 @@ export class MemoriesListPage implements OnInit, OnDestroy {
   }
 
   protected refresh(): void {
+    if (this.expiredReference()) return;
+    if (this.filterPending) {
+      this.restore(this.route.snapshot.queryParamMap);
+      return;
+    }
     if (this.refreshing()) return;
     this.refreshing.set(true);
     this.loadCategories();
@@ -967,7 +1054,7 @@ export class MemoriesListPage implements OnInit, OnDestroy {
 
   protected reloadNow(): void {
     this.loadCategories();
-    this.triggerLoad();
+    this.restore(this.route.snapshot.queryParamMap);
   }
 
   protected onSearchInput(event: Event): void {
@@ -1052,6 +1139,17 @@ export class MemoriesListPage implements OnInit, OnDestroy {
   }
 
   protected rememberContext(): void {
+    this.handoff.mapReturn = undefined;
+    this.handoff.returnQuery = {
+      ...Object.fromEntries(
+        ['filters', 'view', 'sort', 'page', 'favorite'].flatMap((key) => {
+          const value = this.route.snapshot.queryParamMap.get(key);
+          return value ? [[key, value]] : [];
+        }),
+      ),
+      offset: this.start,
+      count: this.items().length,
+    };
     this.handoff.saveListQuery(this.currentQuery());
     this.handoff.position = {
       scroll: window.scrollY,
@@ -1094,21 +1192,38 @@ export class MemoriesListPage implements OnInit, OnDestroy {
   protected syncUrlAndLoad(turn = false) {
     if (this.dateRangeError()) return;
     const q = this.currentQuery();
-    const filters = Object.entries(q).some(
-      ([k, v]) => !['view', 'sort', 'favorite'].includes(k) && !!v,
-    )
-      ? this.handoff.rememberFilters(q)
-      : null;
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: {
-        filters,
-        view: q.view,
-        sort: q.sort,
-        favorite: q.favorite,
-        page: turn ? this.page() : null,
+    this.io.cancel('filters');
+    this.io.cancel('saveFilters');
+    const navigate = (filters: string | null) => {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: {
+          filters,
+          view: q.view,
+          sort: q.sort,
+          favorite: q.favorite,
+          page: turn ? this.page() : null,
+        },
+      });
+    };
+    const id = this.route.snapshot.queryParamMap.get('filters');
+    if (turn && id) {
+      navigate(id);
+      return;
+    }
+    if (!this.memoriesDomain.hasCriteria(q)) {
+      navigate(null);
+      return;
+    }
+    this.io.read(
+      this.memoriesDomain.saveFilters(q),
+      (r) => navigate(r.id),
+      'saveFilters',
+      () => {
+        this.turning = false;
+        this.bannerMessage.set(this.i18n.t('errors.unavailable'));
       },
-    });
+    );
   }
   protected triggerLoad(count?: number, more = false) {
     if (this.dateRangeError()) return;
@@ -1137,6 +1252,16 @@ export class MemoriesListPage implements OnInit, OnDestroy {
         ];
         if (combined.length > 96) this.start += combined.length - 96;
         this.items.set(combined.slice(-96));
+        if (!book && (more || this.start || this.route.snapshot.queryParamMap.has('offset'))) {
+          const url = this.router.serializeUrl(
+            this.router.createUrlTree([], {
+              relativeTo: this.route,
+              queryParamsHandling: 'merge',
+              queryParams: { offset: this.start, count: this.items().length },
+            }),
+          );
+          history.replaceState(history.state, '', url);
+        }
         this.displayedPage.set(this.page());
         this.turning = false;
         this.hasMore.set(result.items.length > size);

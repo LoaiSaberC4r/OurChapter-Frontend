@@ -69,6 +69,22 @@ describe('MemoriesDomain, TagsDomain, and business rules', () => {
     http.verify();
   });
 
+  it('keeps criteria out of request URLs across all views', async () => {
+    for (const view of ['gallery', 'category', 'timeline', 'book'] as const) {
+      const result = firstValueFrom(
+        memories.list({ search: 'secret phrase', location: 'somewhere', view }),
+      );
+      const req = http.expectOne(base + '/memories/explore');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toMatchObject({
+        view,
+        search: 'secret phrase',
+        location: 'somewhere',
+      });
+      req.flush({ items: [], offset: 0, limit: 24 });
+      await result;
+    }
+  });
   it('enforces primary photo rules across single, multiple, reorder, and removal', () => {
     expect(reconcilePrimaryPhoto([], null)).toBeNull();
     expect(reconcilePrimaryPhoto(['p1'], null)).toBe('p1');

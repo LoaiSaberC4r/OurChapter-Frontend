@@ -1,13 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { firstValueFrom, from } from 'rxjs';
+import { from } from 'rxjs';
 import { BrowserPush } from '@core/operations/browser-push';
-import { Lifecycle } from '@core/auth/lifecycle';
 import { SessionCoordinator } from '@core/auth/session';
 import { TranslatePipe } from '@core/i18n/i18n';
 import { PrivateRequests } from '@core/operations/private-requests';
 import { AccountDomain, mergePreferences } from '@domains/account/index';
-import { WorkspaceDomain } from '@domains/workspace/index';
 
 @Component({
   selector: 'oc-notification-settings',
@@ -54,6 +52,14 @@ import { WorkspaceDomain } from '@domains/workspace/index';
     } @else {
       <p>{{ 'memories.pushOff' | t }}</p>
     }
+    @if (subscriptions.failed()) {
+      <p role="alert">
+        {{ 'errors.unavailable' | t }}
+        <button (click)="subscriptions.bindExisting()" [disabled]="pending()">
+          {{ 'common.retry' | t }}
+        </button>
+      </p>
+    }
     @if (io.error(); as e) {
       <p role="alert">{{ e | t }}</p>
     }
@@ -71,10 +77,8 @@ export class NotificationSettings {
     'joined',
   ];
   private readonly session = inject(SessionCoordinator);
-  private readonly api = inject(WorkspaceDomain);
-  private readonly subscriptions = inject(BrowserPush);
+  readonly subscriptions = inject(BrowserPush);
   private readonly account = inject(AccountDomain);
-  private readonly life = inject(Lifecycle);
   readonly needsName = !this.session.account()?.displayName.trim();
   displayName = '';
   readonly muted = new Set(this.session.account()?.muted ?? []);
@@ -84,34 +88,12 @@ export class NotificationSettings {
     this.displayName = '';
   });
   readonly saved = signal(false);
-  readonly key = signal('');
-  readonly enabled = signal(false);
-  readonly pending = signal(false);
-  readonly denied = signal(false);
+  readonly key = this.subscriptions.key;
+  readonly enabled = this.subscriptions.enabled;
+  readonly pending = this.subscriptions.pending;
+  readonly denied = this.subscriptions.denied;
   constructor() {
-    if (
-      'serviceWorker' in navigator &&
-      'PushManager' in window &&
-      'Notification' in window &&
-      window.isSecureContext
-    ) {
-      this.denied.set(Notification.permission === 'denied');
-      this.io.read(this.api.pushKey(), (r) => {
-        this.key.set(r.publicKey ?? '');
-      });
-      this.io.read(
-        from(
-          navigator.serviceWorker.getRegistration().then((r) => r?.pushManager.getSubscription()),
-        ),
-        (s) => {
-          if (s) {
-            this.enabled.set(true);
-            this.subscriptions.rememberPush(s);
-          }
-        },
-        'push',
-      );
-    }
+    void this.subscriptions.bindExisting();
   }
   toggle(key: string) {
     if (this.muted.has(key)) this.muted.delete(key);
@@ -137,65 +119,7 @@ export class NotificationSettings {
       },
     );
   }
-  async push() {
-    if (this.pending()) return;
-    this.pending.set(true);
-    let created: PushSubscription | undefined;
-    const epoch = this.life.epoch();
-    try {
-      if (this.enabled()) {
-        const registration = await navigator.serviceWorker.getRegistration();
-        const subscription = await registration?.pushManager.getSubscription();
-        if (epoch !== this.life.epoch()) return;
-        const id = subscription && this.subscriptions.pushReceipt(subscription.endpoint);
-        if (subscription && !(await subscription.unsubscribe())) throw Error();
-        if (epoch !== this.life.epoch()) return;
-        this.enabled.set(false);
-        this.subscriptions.forgetPush();
-        if (id) await firstValueFrom(this.api.unsubscribe(id));
-        return;
-      }
-      if ((await Notification.requestPermission()) !== 'granted') {
-        this.denied.set(true);
-        return;
-      }
-      const registration = await navigator.serviceWorker.register('/push-worker.js', {
-        updateViaCache: 'none',
-      });
-      await navigator.serviceWorker.ready;
-      if (epoch !== this.life.epoch()) return;
-      const subscription =
-        (await registration.pushManager.getSubscription()) ??
-        (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: this.key(),
-        }));
-      if (epoch !== this.life.epoch()) {
-        await subscription.unsubscribe();
-        return;
-      }
-      const keys = subscription.toJSON().keys;
-      if (!keys?.['auth'] || !keys['p256dh']) throw Error();
-      created = subscription;
-      this.subscriptions.rememberPush(subscription);
-      const receipt = await firstValueFrom(
-        this.api.subscribe({
-          endpoint: subscription.endpoint,
-          auth: keys['auth'],
-          p256dh: keys['p256dh'],
-        }),
-      );
-      if (epoch !== this.life.epoch()) return;
-      this.subscriptions.rememberPush(subscription, receipt.id);
-      this.enabled.set(true);
-    } catch {
-      if (created && this.life.epoch() === epoch) {
-        this.subscriptions.forgetPush();
-        await created.unsubscribe().catch(() => false);
-      }
-      this.io.error.set('errors.unavailable');
-    } finally {
-      this.pending.set(false);
-    }
+  push() {
+    void this.subscriptions.toggle();
   }
 }

@@ -28,6 +28,9 @@ export class PrivateRequests {
       stop();
     });
   }
+  cancel(key: string) {
+    this.active.get(key)?.unsubscribe();
+  }
   read<T>(
     request: Observable<T>,
     accept: (result: T) => void,

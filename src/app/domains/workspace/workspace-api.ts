@@ -40,7 +40,10 @@ export class WorkspaceDomain {
     });
   }
   places(search: string, offset: number, pins: boolean) {
-    return this.api.request('GET /api/v1/journey/places', { query: { search, offset, pins } });
+    return this.api.request('POST /api/v1/journey/places', { body: { search, offset, pins } });
+  }
+  pin(example: string, search: string, offset: number) {
+    return this.api.request('POST /api/v1/journey/pin', { body: { example, search, offset } });
   }
   notices(unread = false, offset = 0) {
     return this.api.request('GET /api/v1/notifications', { query: { unread, offset } });
@@ -59,15 +62,6 @@ export class WorkspaceDomain {
   }
   dismiss(id: string) {
     return this.api.request('DELETE /api/v1/notifications/{id}', { path: { id } });
-  }
-  pushKey() {
-    return this.api.request('GET /api/v1/notifications/push');
-  }
-  subscribe(body: components['schemas']['Subscribe']) {
-    return this.api.request('POST /api/v1/notifications/push', { body });
-  }
-  unsubscribe(id: string) {
-    return this.api.request('DELETE /api/v1/notifications/push/{id}', { path: { id } });
   }
   capsules(offset = 0) {
     return this.api.request('GET /api/v1/capsules', { query: { offset } });

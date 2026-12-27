@@ -29,35 +29,40 @@ export class MemoriesDomain {
   list(query: MemoryListQuery = {}): Observable<MemoryPageModel> {
     const offset = Math.max(0, query.offset ?? 0);
     const limit = Math.min(100, Math.max(1, query.limit ?? 24));
+    if (this.hasCriteria(query)) {
+      return this.api.request('POST /api/v1/memories/explore', {
+        body: { ...query, offset: query.after ? 0 : offset, limit },
+      });
+    }
     return this.api.request(
       query.view === 'book' ? 'GET /api/v1/books/automatic' : 'GET /api/v1/memories',
       {
         query: {
-          Search: query.search?.trim() || undefined,
-          Category: query.category || undefined,
-          Tag: query.tag?.trim() || undefined,
-          Location: query.location?.trim() || undefined,
-          From: query.from || undefined,
-          Until: query.until || undefined,
-          Categories: query.categories,
-          Tags: query.tags,
-          AllCategories: query.allCategories,
-          AllTags: query.allTags,
-          ModifiedFrom: query.modifiedFrom,
-          ModifiedUntil: query.modifiedUntil,
-          Creator: query.creator,
-          MediaType: query.mediaType,
-          Favorite: query.favorite,
-          Favorites: query.favorites,
-          Book: query.book,
-          After: query.after,
-          Offset: query.after ? 0 : offset,
+          Offset: offset,
           Limit: limit,
           View: query.view ?? 'gallery',
           Sort: query.sort ?? 'newest',
         },
       },
     );
+  }
+
+  hasCriteria(query: MemoryListQuery) {
+    return Object.entries(query).some(
+      ([key, v]) => !['view', 'sort', 'limit', 'offset'].includes(key) && !!v,
+    );
+  }
+  saveFilters(body: MemoryListQuery) {
+    return this.api.request('POST /api/v1/memories/filters', { body });
+  }
+  filters(id: string) {
+    return this.api.request('GET /api/v1/memories/filters/{id}', {
+      path: { id },
+      context: this.denialHandled(),
+    });
+  }
+  recentBulk(restore: boolean, offset = 0) {
+    return this.api.request('GET /api/v1/memories/bulk-operations', { query: { restore, offset } });
   }
 
   get(id: string): Observable<MemoryViewModel> {

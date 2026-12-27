@@ -649,6 +649,7 @@ async function setupPhase03Mock(page: Page, state: Phase03Mock) {
     });
   });
 
+  await page.route('**/api/v1/memories/bulk-operations?*', (r) => r.fulfill({ json: [] }));
   // Tags
   await page.route(/\/api\/v1\/tags\/suggestions(?:\?.*)?$/, (route) => {
     const q = new URL(route.request().url()).searchParams.get('q')?.toLowerCase() ?? '';
@@ -984,7 +985,18 @@ for (const locale of ['en', 'ar'] as const) {
       );
       await page.route('**/api/v1/journey/places*', (r) =>
         r.fulfill({
-          json: [{ name: 'Siwa', count: 1, latitude: 29.2, longitude: 25.5, example: MEM_1 }],
+          json: [{ name: 'Siwa', count: 2, latitude: 29.2, longitude: 25.5, example: MEM_1 }],
+        }),
+      );
+      await page.route('**/api/v1/journey/pin', (r) =>
+        r.fulfill({
+          json: {
+            total: 2,
+            items: [
+              state.memories[0],
+              { ...state.memories[0], id: CAT_CUSTOM, title: 'Another day' },
+            ],
+          },
         }),
       );
       await page.route('**/api/v1/books/' + MEM_1, (r) =>
@@ -1033,6 +1045,11 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
         if (path === 'notifications')
           await page.locator('oc-notification-settings summary').click();
+        if (path.includes('map')) {
+          await page.locator('.atlas button').first().focus();
+          await page.keyboard.press('Enter');
+          await expect(page.locator('oc-journey-page a.sheet')).toHaveCount(2);
+        }
         if (path.includes('category'))
           await page.locator('oc-explore-filters button').first().click();
         const checks = await new AxeBuilder({ page })
@@ -1078,3 +1095,55 @@ for (const locale of ['en', 'ar'] as const) {
     },
   );
 }
+
+test('A private search and a completed job survive reauthentication after reload', async ({
+  page,
+}) => {
+  const state = createMockState();
+  await setupPhase03Mock(page, state);
+  const reference = '71900000-0000-4000-9000-000000000003';
+  const term = 'unlisted phrase';
+  let body: unknown;
+  let writes = 0;
+  await page.route('**/api/v1/memories/filters', (route) => {
+    body = route.request().postDataJSON() as unknown;
+    return route.fulfill({ json: { id: reference, version: 1 } });
+  });
+  await page.route('**/api/v1/memories/filters/' + reference, (route) =>
+    route.fulfill({ json: body }),
+  );
+  await page.route('**/api/v1/memories/explore', (route) => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON()).toMatchObject({ search: term });
+    return route.fulfill({ json: { items: [], offset: 0, limit: 25 } });
+  });
+  await page.route(/\/api\/v1\/memories\/bulk-operations(?:[/?].*)?$/, (route) => {
+    if (route.request().method() !== 'GET') writes++;
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({
+      json: path.endsWith('/items')
+        ? [{ source: MEM_1, outcome: 'succeeded' }]
+        : path.endsWith(MEM_1)
+          ? { id: MEM_1, state: 'completed', processed: 1, succeeded: 1, total: 1, progress: 100 }
+          : [MEM_1],
+    });
+  });
+  await signIn(page);
+  await page.evaluate(() => {
+    history.pushState(null, '', '/app/memories');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  const field = page.getByTestId('memories-search-input');
+  await field.fill(term);
+  await expect(page).toHaveURL(new RegExp(reference));
+  await expect(page.getByTestId('memories-no-results')).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(/auth\/login/);
+  expect(decodeURIComponent(page.url())).not.toContain(term);
+  await page.getByTestId('login-email').fill('layla@example.test');
+  await page.getByTestId('login-password').fill('ValidPassphrase123!');
+  await page.getByTestId('login-submit').click();
+  await expect(field).toHaveValue(term);
+  await expect(page.locator('oc-bulk [role=status]')).toContainText('1 succeeded');
+  expect(writes).toBe(0);
+});

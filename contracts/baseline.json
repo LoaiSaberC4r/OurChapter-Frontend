@@ -1,9 +1,9 @@
 {
-  "operations": 209,
+  "operations": 216,
   "files": {
-    "docs/api/openapi-v1.json": "17f542fa4df65ac99744c39e542d78a1ac9c92c895c37334bdcdbb5b1f2f0210",
-    "docs/api/Operations.md": "fed2454a245837f20b9e8a9d50850b35a1a22d8997907654120e95adaaa697eb"
+    "docs/api/openapi-v1.json": "84bd160b0f79848f418028e10aeae7d022b9460f158cc022504e7d940ae6f779",
+    "docs/api/Operations.md": "e73b77d50d82773eaab1d12d0e4a17b75a7cc3b809d64670edb213d6408c9943"
   },
-  "commit": "ab526baba05c008aaee21a44eab2d3391e336dd8",
+  "commit": "7e24d9e0130acf6e3a8b7365330897ce15516d88",
   "repository": "https://github.com/LoaiSaberC4r/OurChapter"
 }

@@ -1,6 +1,6 @@
 # Screen inventory and delivery boundaries
 
-Use the [operation ledger](../api/operation-coverage.csv) for current transport ownership and the [Phase 04 ledger](../verification/OC-FE-MASTER-006.md) for implemented scope and limits. Earlier planning rows are historical. Authenticated paths below are relative to /app. The proof applications remain development-only.
+Use the [operation ledger](../api/operation-coverage.csv) for current transport ownership and the [Phase 04.1 ledger](../verification/OC-MASTER-007.md) for implemented scope and limits. The Phase 04.1 additions cover the explorer, timeline and reader (body-only exploration and opaque filters), bulk and recovery (recent jobs), S23 (places and exact pin members) and notification settings (push reconciliation). Earlier planning rows are historical. Authenticated paths below are relative to /app. The proof applications remain development-only.
 
 | Surface | Entry | Reads and actions |
 |---|---|---|

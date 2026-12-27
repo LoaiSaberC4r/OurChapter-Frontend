@@ -83,10 +83,32 @@ export interface BulkRow {
         </button>
       </div>
     }
+    @if (history().length && !uncertain()) {
+      <div class="actions">
+        <label
+          >{{ 'memories.recentJobs' | t }}
+          <select [ngModel]="job" (ngModelChange)="resume($event)" [disabled]="io.busy()">
+            @for (id of history(); track id) {
+              <option [value]="id">{{ i18n.number(historyOffset + $index + 1) }}</option>
+            }
+          </select>
+        </label>
+        @if (historyOffset) {
+          <button (click)="lookup(historyOffset - 20)">{{ 'common.previous' | t }}</button>
+        }
+        @if (history().length === 20) {
+          <button (click)="lookup(historyOffset + 20)">{{ 'common.next' | t }}</button>
+        }
+      </div>
+    }
     @if (status(); as s) {
       <div class="sheet">
         <p role="status">
-          {{ 'memories.' + (running() ? 'pending' : s.state) | t }} ·
+          {{
+            'memories.' +
+              (s.state === 'cancel-requested' ? 'cancelling' : running() ? 'pending' : s.state) | t
+          }}
+          ·
           {{
             'memories.bulkProgress'
               | t: { done: +s.processed, total: +s.total, success: +s.succeeded }
@@ -119,6 +141,8 @@ export interface BulkRow {
         {{ e | t }}
         @if (job) {
           <button (click)="poll()">{{ 'common.retry' | t }}</button>
+        } @else if (!uncertain()) {
+          <button (click)="lookup()">{{ 'common.retry' | t }}</button>
         }
       </p>
     }
@@ -128,10 +152,29 @@ export class BulkPanel implements OnInit {
   private readonly handoff = inject(MemoryComposerHandoff);
   ngOnInit() {
     const pending = this.handoff.pendingBulk.get(this.restore());
-    if (pending) {
-      this.job = pending;
-      this.poll();
-    }
+    if (pending) this.resume(pending);
+    else this.lookup();
+  }
+  readonly history = signal<string[]>([]);
+  historyOffset = 0;
+  lookup(offset = 0) {
+    this.io.read(this.api.recentBulk(this.restore(), offset), (ids) => {
+      if (!ids.length && offset) return this.lookup(offset - 20);
+      this.history.set(ids);
+      this.historyOffset = offset;
+      if (ids[0]) this.resume(ids[0]);
+    });
+  }
+  resume(id: string) {
+    this.io.cancel('items');
+    this.names.clear();
+    for (const row of this.visible()) this.names.set(row.id, row.title);
+    this.results.set([]);
+    this.status.set(null);
+    this.job = id;
+    this.resultOffset = 0;
+    this.attempts = 0;
+    this.poll();
   }
   outcome(value?: string | null) {
     switch (value) {
@@ -151,7 +194,7 @@ export class BulkPanel implements OnInit {
     }
   }
   readonly selection = input.required<BulkRow[]>();
-  readonly visible = input.required<BulkRow[]>();
+  readonly visible = input<BulkRow[]>([]);
   readonly categories = input<readonly CategoryModel[]>([]);
   readonly restore = input(false);
   readonly changed = output<BulkRow[]>();
@@ -194,6 +237,7 @@ export class BulkPanel implements OnInit {
     this.ticket?.discard();
     this.ticket = undefined;
     this.uncertain.set(false);
+    this.lookup();
     this.io.error.set(null);
     this.names.clear();
     this.changed.emit([]);
@@ -201,6 +245,7 @@ export class BulkPanel implements OnInit {
   }
   readonly io = new PrivateRequests(() => {
     this.timer?.unsubscribe();
+    this.history.set([]);
     this.ticket?.discard();
     this.ticket = undefined;
     this.job = '';
@@ -250,6 +295,9 @@ export class BulkPanel implements OnInit {
       )
     )
       return;
+    this.io.cancel('main');
+    this.io.cancel('items');
+    this.history.set([]);
     this.names = new Map(rows.map((r) => [r.id, r.title]));
     this.results.set([]);
     this.status.set(null);

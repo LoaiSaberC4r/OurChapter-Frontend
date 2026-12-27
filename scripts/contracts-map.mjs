@@ -51,7 +51,8 @@ function journey(route, method) {
   }
   if (group === 'media' && !resource) return ['M06', '/app/media', 2, 'UX-G02'];
   if (group === 'journey' && resource === '{mode}') return ['M14', '/app/journey', 4, 'UX-G05'];
-  if (group === 'memories' && !resource) return ['M05 M07', '/app/memories', 4];
+  if (group === 'memories' && (!resource || ['explore', 'filters'].includes(resource)))
+    return ['M05 M07', '/app/memories', 4];
   if (group === 'memories' && resource === 'bulk-operations')
     return ['M05 M18', '/app/memories /app/recovery', 4];
   if (group === 'memories' && resource === '{id}') return ['M05', '/app/memories/:id', 2];
@@ -92,7 +93,7 @@ export function coverage(rows) {
           ? 'job'
           : '';
     const integrated =
-      /^\/api\/v1\/(?:journey|capsules|notifications|deleted|interactions|memories\/bulk-operations|books\/automatic)(?:\/|$)/.test(
+      /^\/api\/v1\/(?:journey|capsules|notifications|deleted|interactions|memories\/(?:bulk-operations|filters|explore)|books\/automatic)(?:\/|$)/.test(
         path,
       ) ||
       (method === 'GET' && (path === '/api/v1/memories' || path === '/api/v1/books/{id}'));
@@ -114,7 +115,7 @@ export function coverage(rows) {
       gap,
       fields.includes('operation') ? 'operation' : '',
       [...new Set([...fields, ...params].filter((p) => /version$/i.test(p)))].join(' '),
-      params.filter((p) => /^(offset|limit|before|after)$/i.test(p)).join(' '),
+      fields.filter((p) => /^(offset|limit|before|after)$/i.test(p)).join(' '),
       workflow,
     ]);
   }

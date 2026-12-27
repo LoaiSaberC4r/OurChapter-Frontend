@@ -68,6 +68,15 @@ test('Gallery, combined filters, timeline, categories, keyboard reader and bulk 
   page.once('dialog', (d) => d.accept());
   await button(bulk, 'Apply').click();
   await expect(bulk.getByRole('status')).toContainText('1 succeeded', { timeout: 45000 });
+  const href = new URL(page.url());
+  expect(href.searchParams.get('filters')).toMatch(/^[0-9a-f-]{36}$/);
+  expect(href.search).not.toContain('Fixture');
+  await page.reload();
+  await liveLogin(page, 'founder');
+  await go(page, 'memories' + href.search);
+  await expect(page.getByTestId('memories-search-input')).toHaveValue('Fixture');
+  await expect(card).toBeVisible();
+  await expect(bulk.getByRole('status')).toContainText('1 succeeded');
   await liveLogout(page);
 });
 
@@ -184,6 +193,17 @@ test('Year, places, map, recovery center and locked time capsule', async ({ page
       data: { ...original.content, date, location: 'Siwa', latitude: 29.2, longitude: 25.5 },
     });
     expect(edit.ok()).toBeTruthy();
+    const other = await editor.post('/api/v1/memories', {
+      data: {
+        ...original.content,
+        title: 'Second entry',
+        date,
+        location: null,
+        latitude: 29.2,
+        longitude: 25.5,
+      },
+    });
+    expect(other.ok()).toBeTruthy();
     const stale = await editor.put(path + '?version=' + original.version, {
       data: original.content,
     });
@@ -204,6 +224,11 @@ test('Year, places, map, recovery center and locked time capsule', async ({ page
   const pin = journey.locator('.atlas button').first();
   await expect(pin).toHaveAccessibleName(/Siwa/);
   await pin.click();
+  await expect(journey.locator('a.sheet')).toHaveCount(2);
+  await journey.locator('a.sheet').filter({ hasText: 'Second entry' }).click();
+  await expect(page.getByTestId('memory-detail-title')).toContainText('Second entry');
+  await page.getByTestId('memory-detail-back').click();
+  await expect(journey.locator('a.sheet')).toHaveCount(2);
   await expect(journey.locator('a.sheet').filter({ hasText: 'Fixture' })).toBeVisible();
   await page.getByTestId('language').click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -331,21 +356,58 @@ test('Mixed bulk result, partner rejection and unified recovery', async ({ page 
   }
 });
 
+test('Workspace reconnects after a dropped negotiation and retires on rapid navigation and logout', async ({
+  page,
+}) => {
+  let attempts = 0;
+  let completedFailures = 0;
+  await page.route('**/api/v1/live/negotiate*', async (route) => {
+    if (++attempts === 1) await route.abort('connectionreset');
+    else await route.continue();
+  });
+  page.on('response', (res) => {
+    if (new URL(res.url()).pathname.startsWith('/api/v1/') && res.status() >= 500)
+      completedFailures++;
+  });
+  const connected = page.waitForResponse(
+    (res) => new URL(res.url()).pathname === '/api/v1/live/negotiate' && res.ok(),
+    { timeout: 30000 },
+  );
+  stage('reconnect');
+  const { memory } = await liveLogin(page, 'founder');
+  await go(page, 'home');
+  await connected;
+  expect(attempts).toBeGreaterThanOrEqual(2);
+  for (const path of [
+    'journey',
+    'memories',
+    'journey',
+    'notifications',
+    'memories/' + memory,
+    'journey',
+  ])
+    await go(page, path);
+  await liveLogout(page);
+  await expect(page.locator('oc-journey-page article')).toHaveCount(0);
+  expect(completedFailures).toBe(0);
+});
+
 const mediaFolder = process.env['OC_RESOURCE_FIXTURES'];
 const sampleDir = process.env['OC_SAMPLE_DIR'];
 if (mediaFolder && sampleDir) {
   test('Release workload with repeated uploads, video processing, audio playback and simultaneous PDF job', async ({
     page,
   }) => {
-    test.setTimeout(300000);
+    const extended = process.env['OC_STABILITY'] === '1';
+    test.setTimeout(extended ? 2100000 : 750000);
     // Separate the workload from the previous scenarios' one-minute rate window.
     stage('quiet');
-    await new Promise((resolve) => setTimeout(resolve, 62000));
+    await new Promise((resolve) => setTimeout(resolve, 62_000));
     stage('dashboard');
     const { book, memory } = await liveLogin(page, 'founder');
     await go(page, 'home');
     await expect(page.getByTestId('dashboard-manage-categories')).toBeVisible();
-    const actor = await liveRequest('partner');
+    let actor = await liveRequest('partner');
     const duration = async <T>(name: string, work: () => Promise<T>) => {
       const start = Date.now();
       const result = await work();
@@ -391,9 +453,10 @@ if (mediaFolder && sampleDir) {
         .poll(
           async () =>
             ((await (await actor.get('/api/v1/exports/' + id)).json()) as { state: string }).state,
-          { timeout: 90000, intervals: [500, 1000, 2000] },
+          { timeout: 240000, intervals: [500, 1000, 2000] },
         )
         .toBe('ready');
+      return id;
     };
     const cycle = async () => {
       for (const path of [
@@ -426,6 +489,8 @@ if (mediaFolder && sampleDir) {
       }
     };
     try {
+      stage('connected');
+      await page.waitForTimeout(18000);
       stage('photos');
       const photos = await duration('photos', () =>
         Promise.all(['01', '02', '03'].map((f) => upload('print/' + f + '.jpg', 'image/jpeg'))),
@@ -471,17 +536,72 @@ if (mediaFolder && sampleDir) {
       stage('pdf');
       await duration('pdf', pdf);
       stage('heavy');
-      await Promise.all([
+      const [, heavy] = await Promise.all([
         duration('video', () => upload('workload.mp4', 'video/mp4')),
         duration('parallel-pdf', () => pdf(albumId)),
         cycle(),
       ]);
+      stage('post-heavy');
+      await page.waitForTimeout(11000);
+      stage('download');
+      const result = await actor.get('/api/v1/exports/' + heavy + '/download', { timeout: 180000 });
+      expect(result.ok()).toBeTruthy();
+      writeFileSync(join(sampleDir, 'album.pdf'), await result.body());
+      await result.dispose();
       stage('repeat');
       for (const f of ['04', '05'])
         await Promise.all([
           duration('repeat', () => upload('print/' + f + '.jpg', 'image/jpeg')),
           cycle(),
         ]);
+      if (!extended) {
+        stage('rest');
+        await new Promise((resolve) => setTimeout(resolve, 302000));
+      }
+      if (extended) {
+        await actor.dispose();
+        actor = await liveRequest('partner');
+        for (let i = 1; i <= 5; i++) {
+          stage('export-' + i);
+          await duration('export', () => pdf(albumId));
+        }
+        stage('rest');
+        await new Promise((resolve) => setTimeout(resolve, 302000));
+        stage('distinct');
+        await actor.dispose();
+        actor = await liveRequest('partner');
+        for (const file of ['06', '07', '08', '09', '10', '11'])
+          photos.push(await upload('print/' + file + '.jpg', 'image/jpeg'));
+        const larger = await actor.post('/api/v1/books', {
+          data: {
+            operation: randomUUID(),
+            design: {
+              title: 'Larger',
+              pages: Array.from({ length: 40 }, (_, i) => ({
+                id: randomUUID(),
+                width: 1000,
+                height: 1000,
+                elements: [
+                  {
+                    id: randomUUID(),
+                    kind: 'photo',
+                    x: 50,
+                    y: 100,
+                    width: 900,
+                    height: 675,
+                    layer: 1,
+                    media: photos[i % photos.length],
+                  },
+                ],
+              })),
+            },
+          },
+        });
+        expect(larger.ok()).toBeTruthy();
+        stage('larger');
+        const largerId = ((await larger.json()) as { id: string }).id;
+        await duration('larger', () => pdf(largerId));
+      }
       await liveLogout(page);
     } finally {
       await actor.dispose();

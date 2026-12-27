@@ -42,6 +42,24 @@ export function safeReturn(value: string | null): string {
   const path = value.split(/[?#]/)[0] ?? '/';
   if (/\/\//.test(path) || /(?:^|\/)(?:invite|qr|reset|verify|auth|dev)(?:\/|$)/i.test(path))
     return '/';
+  if (path === '/app/memories') {
+    const raw = new URLSearchParams(value.split('#')[0]?.split('?')[1] ?? '');
+    const allowed: Record<string, RegExp> = {
+      filters: /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i,
+      page: /^\d{1,7}$/,
+      offset: /^\d{1,7}$/,
+      count: /^\d{1,2}$/,
+      view: /^(?:gallery|timeline|category|book)$/,
+      sort: /^(?:newest|oldest|created|title)$/,
+      favorite: /^(?:personal|shared)$/,
+    };
+    const safe = new URLSearchParams();
+    for (const [key, pattern] of Object.entries(allowed)) {
+      const part = raw.get(key);
+      if (part && pattern.test(part)) safe.set(key, part);
+    }
+    if (safe.size) return path + '?' + safe.toString();
+  }
   return path;
 }
 
