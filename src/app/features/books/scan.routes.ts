@@ -6,10 +6,11 @@ import { TranslatePipe } from '@core/i18n/i18n';
 import { validateExternalMediaUrl } from '@domains/media/index';
 import { Surface } from './base';
 import { Player } from './player';
+import { Scene } from './scene';
 import type { Schema } from './model';
 @Component({
   selector: 'oc-scan',
-  imports: [TranslatePipe, RouterLink, Player],
+  imports: [TranslatePipe, RouterLink, Player, Scene],
   template: ` <main class="bookspace stack pane">
     @if (!session.accessToken()) {
       <button (click)="login()">{{ 'books.login' | t }}</button>
@@ -20,7 +21,11 @@ import type { Schema } from './model';
           <oc-player [id]="t.id" [kind]="kind()" />
         }
         @case ('book') {
-          <a [routerLink]="['/app/books', t.id, 'read']">{{ 'books.read' | t }}</a>
+          @if (preview(); as cover) {
+            <oc-scene [page]="cover.page" [printing]="true" [codes]="false" />
+            <h2 dir="auto">{{ cover.title }}</h2>
+          }
+          <a class="primary" [routerLink]="['/app/books', t.id, 'read']">{{ 'books.read' | t }}</a>
         }
         @case ('memory') {
           <a [routerLink]="['/app/memories', t.id]">{{ 'books.memory' | t }}</a>
@@ -42,9 +47,28 @@ import type { Schema } from './model';
   </main>`,
   styles: `
     main {
-      max-inline-size: 440px;
-      margin: 10dvh auto;
+      inline-size: min(440px, 92vi);
+      margin: 6dvh auto;
       text-align: center;
+      padding: 24px;
+      border: 1px solid var(--bk-line);
+      background: var(--bk-panel);
+      border-radius: 16px;
+    }
+    h1 {
+      font-family: inherit;
+      font-size: 15px;
+      justify-self: center;
+      padding: 6px 16px;
+      border-radius: 40px;
+      background: var(--bk-success-bg);
+      color: var(--bk-success);
+    }
+    oc-scene {
+      inline-size: min(80%, 240px);
+      margin: 8px auto;
+      border: 6px solid var(--bk-paper);
+      box-shadow: 0 8px 18px #30231c26;
     }
   `,
 })
@@ -54,6 +78,7 @@ export class ScanPage extends Surface {
   readonly target = signal<Schema['TargetInfo'] | null>(null);
   readonly url = signal<URL | null>(null);
   readonly kind = signal('audio');
+  readonly preview = signal<{ title: string; page: Schema['Canvas'] } | null>(null);
   constructor() {
     super();
     if (this.session.accessToken() && this.resume.valid(this.id)) void this.resolve();
@@ -64,6 +89,7 @@ export class ScanPage extends Surface {
   override clear() {
     this.target.set(null);
     this.url.set(null);
+    this.preview.set(null);
   }
   async resolve() {
     if (!(await this.session.revalidate()) || this.inactive()) return;
@@ -72,6 +98,34 @@ export class ScanPage extends Surface {
         const href = validateExternalMediaUrl(t.destination ?? '').normalizedUrl;
         if (!href) return;
         this.url.set(new URL(href));
+      }
+      if (t.kind === 'book') {
+        const id = t.id;
+        this.io.read(
+          this.api.request('GET /api/v1/books/{id}/manifest', {
+            path: { id },
+            query: { revision: 0 },
+          }),
+          (m) => {
+            if (m.id !== id) return;
+            const page = m.pages[0]?.id;
+            if (!page) return;
+            this.io.read(
+              this.api.request('GET /api/v1/books/{id}/pages/{page}', {
+                path: { id, page },
+                query: { revision: m.version },
+              }),
+              (p) => {
+                if (p.id !== page) return;
+                this.preview.set({ title: m.title, page: p });
+                this.target.set(t);
+              },
+              'page',
+            );
+          },
+          'manifest',
+        );
+        return;
       }
       if (t.kind === 'media') {
         this.io.read(

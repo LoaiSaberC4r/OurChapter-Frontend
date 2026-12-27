@@ -101,6 +101,19 @@ async function prepare(page: Page) {
     }),
   );
   const fixture: Record<string, unknown> = {
+    'books/generation/preview': { id: key(100) },
+    ['books/generation/jobs/' + key(101)]: {
+      id: key(101),
+      state: 'completed',
+      processed: 1,
+      total: 1,
+      succeeded: 1,
+    },
+    ['books/generation/jobs/' + key(101) + '/items']: [{ outcome: 'succeeded' }],
+    ['books/generation/jobs/' + key(101) + '/proposals']: { choices: [{ design, warnings: [] }] },
+    ['books/generation/jobs/' + key(101) + '/accept']: { id },
+    ['qr/' + key(110)]: { id, kind: 'book', version: 1 },
+    exports: { id: key(102) },
     [root]: book,
     books: rows,
     'books/search': rows,
@@ -128,9 +141,23 @@ async function prepare(page: Page) {
     },
     ...Object.fromEntries(pages.map((p) => [root + '/pages/' + p.id, p])),
   };
+  let releasing = false;
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname.slice('/api/v1/'.length);
-    if (path.startsWith('media/')) {
+    if (path === 'books/generation/jobs' && route.request().method() === 'POST') {
+      await route.fulfill({ json: { id: key(101) } });
+    } else if (path === 'exports/' + key(102)) {
+      await route.fulfill({
+        json: {
+          id: key(102),
+          kind: 'pdf',
+          state: releasing ? 'ready' : 'queued',
+          until: '2033-02-01T12:00:00Z',
+        },
+      });
+    } else if (path.startsWith('media/') && path.endsWith('/metadata')) {
+      await route.fulfill({ json: { id: path.split('/')[1], width: 3000, height: 2000 } });
+    } else if (path.startsWith('media/')) {
       const n = Number(path.split('/')[1]?.slice(-1)) || 0;
       await route.fulfill({
         contentType: 'image/jpeg',
@@ -140,6 +167,9 @@ async function prepare(page: Page) {
   });
   await page.goto('/');
   await mockLogin(page);
+  return () => {
+    releasing = true;
+  };
 }
 async function go(page: Page, path: string, ready: string) {
   expect(await page.evaluate((path) => window.ocProof.navigate('/app/' + path), path)).toBe(true);
@@ -149,7 +179,7 @@ for (const locale of ['en', 'ar'])
   test('Book surfaces and private note isolation in ' + locale, async ({ page }) => {
     test.setTimeout(110000);
     const capture = process.env['OC_BOOK_PROOF'] === '1';
-    await prepare(page);
+    const ready = await prepare(page);
     await go(page, 'books', 'oc-library .shelf .tile');
     if (locale === 'ar') await page.getByTestId('language').click();
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
@@ -163,6 +193,11 @@ for (const locale of ['en', 'ar'])
             requestAnimationFrame(() => requestAnimationFrame(() => r())),
           );
         });
+        if (frame.startsWith('14')) {
+          await page
+            .locator('oc-print .pane')
+            .evaluate((panel) => panel.scrollIntoView({ block: 'start' }));
+        }
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - innerWidth,
         );
@@ -187,6 +222,12 @@ for (const locale of ['en', 'ar'])
     await proof('04D');
     await page.locator('oc-wizard footer .primary').click();
     await proof('05D');
+    await page.locator('oc-wizard footer .primary').click();
+    await expect(page.locator('oc-wizard oc-scene')).toBeVisible();
+    await proof('06D');
+    await page.locator('oc-wizard footer .primary').click();
+    await expect(page.locator('oc-wizard article.choices')).toBeVisible();
+    await proof('18R');
     await go(page, root, 'oc-details oc-cover');
     await proof('15R');
     await go(page, root + '/versions', 'oc-versions input');
@@ -197,6 +238,21 @@ for (const locale of ['en', 'ar'])
     await proof('15L');
     await go(page, root + '/export', 'oc-print oc-scene');
     await proof('13D');
+    const settings = page.locator('oc-print .pane');
+    await settings.locator('input[type=text]').fill('2-3');
+    await settings.locator('select').selectOption('A5');
+    await settings.locator('input[type=checkbox]').nth(1).check();
+    await page.locator('oc-print .zoom button').nth(2).click();
+    await expect(page.locator('oc-print .zoom')).toContainText(/125|١٢٥/);
+    await page.locator('oc-print .zoom button').nth(1).click();
+    await expect(page.locator('oc-print .strip button')).toHaveCount(2);
+    await proof('14R');
+    await settings.locator('button.primary').click();
+    await expect(settings.locator('progress')).toBeVisible();
+    await proof('14C');
+    ready();
+    await expect(settings.locator('.good')).toBeVisible({ timeout: 20000 });
+    await proof('14L');
     await go(page, root + '/studio', 'oc-studio .paper-wrap .hit');
     await proof('07D');
     const tools = page.locator('oc-studio .rail button');
@@ -208,6 +264,8 @@ for (const locale of ['en', 'ar'])
     await page.keyboard.press('Escape');
     await tools.nth(3).click();
     await proof('09R');
+    await page.locator('oc-studio .tools select').first().focus();
+    await proof('23L');
     await tools.nth(2).click();
     await proof('09C');
     await tools.nth(4).click();
@@ -220,6 +278,8 @@ for (const locale of ['en', 'ar'])
     await page.locator('.paper-wrap [data-kind=photo] .hit').press('Enter');
     await expect(page.locator('oc-studio .tools input[type=range]').first()).toBeVisible();
     await proof('08C');
+    await page.locator('oc-studio .tools details[open] input[type=range]').first().focus();
+    await proof('20L');
     await page.locator('.paper-wrap [data-kind=note] .hit').press('Enter');
     await expect(page.locator('oc-studio textarea')).toHaveValue(/Until next summer/);
     await proof('23C');
@@ -244,6 +304,103 @@ for (const locale of ['en', 'ar'])
     await expect(page.locator('dialog[open] .letter')).toContainText('Until next summer');
     await proof('11L');
     await page.keyboard.press('Escape');
+    await page.route('**/api/v1/' + root, (route) =>
+      route.fulfill({
+        json: {
+          ...book,
+          design: {
+            ...design,
+            pages: pages.slice(0, 2).map((p, n) => ({
+              ...p,
+              details: { ...p.details, spread: key(90) },
+              elements: [
+                {
+                  ...p.elements[0],
+                  media: key(20),
+                  panorama: true,
+                  style: { fit: 'cover', locked: true, panX: 0.5, panY: 0.5, zoom: 1 },
+                  x: n === 0 ? -800 : 0,
+                  y: 0,
+                  width: 1600,
+                  height: 1132,
+                },
+              ],
+            })),
+          },
+        },
+      }),
+    );
+    await go(page, root + '/studio', 'oc-studio .paper-wrap .hit');
+    await tools.nth(3).click();
+    await page.locator('oc-studio .tools button.panorama').click();
+    const crop = page.locator('.panorama-preview');
+    await expect(crop.locator('img')).toHaveCount(2);
+    await expect(crop.locator('.fold')).toBeVisible();
+    await expect(crop).toHaveAttribute('dir', 'rtl');
+    await proof('22L');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.spread-editor')).toHaveCount(0);
+    await page.route('**/api/v1/' + root, (route) =>
+      route.fulfill({ json: { ...book, final: true } }),
+    );
+    await go(page, root, 'oc-details oc-cover');
+    await go(page, root + '/studio', 'oc-studio h1');
+    await proof('18L');
+    await page.evaluate((code) => window.ocProof.navigate('/qr/' + code), key(110));
+    await expect(page.locator('oc-scan a')).toBeVisible();
+    await proof('16M');
     await page.evaluate(() => window.ocProof.logout());
+    await expect(page.locator('oc-studio .paper')).toHaveCount(0);
     await expect(page.locator('oc-book-reader .paper')).toHaveCount(0);
   });
+
+test('Two touches zoom and pan the paper without moving artwork or saving a draft', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
+  try {
+    await prepare(page);
+    await go(page, root + '/studio', 'oc-studio .paper-wrap .hit');
+    await page.locator('oc-studio .rail button').first().click();
+    const paper = page.locator('oc-studio .paper-wrap');
+    const client = await context.newCDPSession(page);
+    const rect = await paper.boundingBox();
+    if (!rect) throw new Error('The artboard should be visible');
+    const x = rect.x + rect.width / 2,
+      y = rect.y + rect.height * 0.35;
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', r = 0, offset = 0) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          type === 'touchEnd'
+            ? []
+            : [
+                { id: 1, x: x - r + offset, y },
+                { id: 2, x: x + r + offset, y },
+              ],
+      });
+    await touch('touchStart', 24);
+    await touch('touchMove', 72);
+    await expect
+      .poll(async () => (await paper.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(rect.width * 2.5);
+    await touch('touchMove', 72, -24);
+    await expect
+      .poll(() => page.locator('oc-studio .viewport').evaluate((el) => el.scrollLeft))
+      .toBeGreaterThan(0);
+    await touch('touchEnd');
+    await expect(page.locator('oc-studio header [role=status]')).toHaveText('Saved');
+    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+    await expect(page.locator('oc-studio .tools')).toHaveCount(0);
+    await page.evaluate(() => window.ocProof.logout());
+  } finally {
+    await context.close();
+  }
+});

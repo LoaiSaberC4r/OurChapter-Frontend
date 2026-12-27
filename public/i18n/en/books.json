@@ -273,5 +273,20 @@
   "record": "Record voice",
   "recordScope": "Uploading shares the recording with your partner. Choose a ready recording to add it to this page.",
   "voiceLeave": "Leave this recording or upload before it finishes?",
-  "useRecording": "Use recording {number}"
+  "useRecording": "Use recording {number}",
+  "panorama": "Panoramic photo",
+  "foldGuide": "Show the 5 mm guide on each side of the fold",
+  "selectPhoto": "Choose a photo",
+  "pairHint": "Choose two adjacent inside pages of the same size and chapter.",
+  "staleSpread": "The spread changed. Close this preview and reopen it to use the latest pages.",
+  "panoramaLimit": "Use pages up to 5,000 units wide with room for one photo on each page.",
+  "separateHint": "Separate these pages? Each half of the photo will keep its crop and become editable independently.",
+  "portrait": "Portrait",
+  "on": "On",
+  "off": "Off",
+  "refreshPreview": "Refresh preview",
+  "editPage": "Edit this page",
+  "originalResolution": "Check original photo resolution",
+  "dpi": "DPI",
+  "exportContinue": "You can leave this page. Return to export settings to check this job."
 }

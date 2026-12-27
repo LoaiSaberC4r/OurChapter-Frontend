@@ -36,6 +36,10 @@ import {
   reordered,
   updateChapter,
   reorderChapter,
+  movePages,
+  separate,
+  panoramaPages,
+  type Panorama,
   type Canvas,
   type Schema,
   type Item,
@@ -76,6 +80,17 @@ import { QrDesigner } from './qr';
 })
 export class Studio extends Draft {
   readonly auth = inject(SessionCoordinator);
+  private readonly arrival = this.router.currentNavigation()?.extras.state;
+  protected override onLoaded(book: Schema['BookView']) {
+    const position = this.arrival?.['position'];
+    if (
+      this.arrival?.['version'] === +book.version &&
+      typeof position === 'number' &&
+      Number.isSafeInteger(position) &&
+      book.design.pages[position]
+    )
+      this.selectPage(position);
+  }
   readonly invalid = computed(() =>
     this.warnings().some((w) => w.code === 'media.missing' || w.code === 'qr.invalid'),
   );
@@ -148,7 +163,24 @@ export class Studio extends Draft {
         .map((page, i) => ({ page, i: start + i })) ?? []
     );
   });
-  readonly remote = signal<string | null>(null);
+  readonly pointer = signal<{ page: string; element: string | null; x: number; y: number } | null>(
+    null,
+  );
+  readonly peer = computed(() => {
+    const p = this.pointer();
+    return this.live.state() === 'connected' &&
+      this.live.people() !== 1 &&
+      p?.page === this.page()?.id
+      ? p
+      : null;
+  });
+  private pointerExpiry?: ReturnType<typeof setTimeout>;
+  private pointerSequence = 0;
+  private resetPointer() {
+    clearTimeout(this.pointerExpiry);
+    this.pointerSequence++;
+    this.pointer.set(null);
+  }
   readonly tentative = signal<Canvas | null>(null);
   readonly properties = ['x', 'y', 'width', 'height', 'rotation'] as const;
   readonly qrOpen = signal(false);
@@ -188,7 +220,11 @@ export class Studio extends Draft {
   };
   constructor() {
     super();
-    this.destroy.onDestroy(() => this.uploads.dispose());
+    this.destroy.onDestroy(() => {
+      this.stopGesture();
+      clearTimeout(this.pointerExpiry);
+      this.uploads.dispose();
+    });
     this.io.read(
       this.api.request('GET /api/v1/catalog', {}),
       (a) =>
@@ -220,11 +256,12 @@ export class Studio extends Draft {
     super.clear();
     this.uploads.clearAll(true);
     this.voiceOpen.set(false);
+    this.closePanorama();
     this.recording.set(false);
     this.clipboard = [];
     this.source.set(null);
-    this.drag = undefined;
-    this.tentative.set(null);
+    this.stopGesture();
+    this.resetPointer();
     this.photos.set([]);
     this.selection.set([]);
   }
@@ -243,7 +280,7 @@ export class Studio extends Draft {
   }
   setItem(patch: Partial<Item>, typing = false, unlock = false) {
     const selected = this.selected();
-    if (!selected || (selected.style?.locked && !unlock)) return;
+    if (!selected || selected.panorama || (selected.style?.locked && !unlock)) return;
     this.patch(
       {
         elements: present(this.page()).elements.map((e) =>
@@ -321,7 +358,7 @@ export class Studio extends Draft {
   openPicker(intent = 'insert') {
     this.placement.set(intent);
     this.allowed.set(
-      intent === 'cover'
+      intent === 'cover' || intent === 'panorama'
         ? ['photo']
         : intent === 'track' || intent === 'audio'
           ? ['audio', 'voice']
@@ -337,6 +374,9 @@ export class Studio extends Draft {
     const item = items[0];
     if (!item) return;
     switch (this.placement()) {
+      case 'panorama':
+        this.crop.update((c) => c && { ...c, media: item.id, panX: 0.5, panY: 0.5, zoom: 1 });
+        break;
       case 'track':
         this.change({ soundtrack: item.id });
         break;
@@ -367,6 +407,8 @@ export class Studio extends Draft {
     }
   }
   selectPage(n: number) {
+    this.stopGesture();
+    this.resetPointer();
     this.index.set(clamp(n, 0, Math.max(0, present(this.work()).pages.length - 1)));
     this.selection.set([]);
     this.source.set(null);
@@ -401,29 +443,24 @@ export class Studio extends Draft {
     else this.addPage(side);
     this.panel.set('insert');
   }
+  movable(direction: number) {
+    const pages = present(this.work()).pages;
+    return movePages(pages, this.index(), direction) !== pages;
+  }
   orderPage(direction: number) {
     const d = present(this.work()),
-      i = this.index();
-    if (
-      this.page()?.details?.coverSide ||
-      d.pages[i + direction]?.details?.coverSide ||
-      this.page()?.details?.spread ||
-      d.pages[i + direction]?.details?.spread
-    )
-      return;
-    this.change({ pages: reordered(d.pages, i, direction) });
-    this.selectPage(i + direction);
+      selected = this.page()?.id;
+    const pages = movePages(d.pages, this.index(), direction);
+    if (pages === d.pages) return;
+    this.change({ pages });
+    this.selectPage(pages.findIndex((p) => p.id === selected));
   }
   removePage() {
     if (!confirm(this.i.t('books.deletePageConfirm'))) return;
     const spread = this.page()?.details?.spread;
     const pages = present(this.work())
       .pages.filter((_, i) => i !== this.index())
-      .map((p) =>
-        spread && p.details?.spread === spread
-          ? { ...p, details: { ...p.details, spread: null } }
-          : p,
-      );
+      .map((p) => (spread && p.details?.spread === spread ? separate(p) : p));
     this.change({ pages });
     this.selectPage(this.index());
   }
@@ -469,15 +506,86 @@ export class Studio extends Draft {
     const p = present(this.page()),
       pair = p.details?.spread;
     if (!pair && !this.canPair()) return;
+    if (pair && !confirm(this.i.t('books.separateHint'))) return;
     const spread = pair ? null : uid(),
       n = this.index();
     this.change({
       pages: present(this.work()).pages.map((x, j) =>
         (pair ? x.details?.spread === pair : j === n || j === n + 1)
-          ? { ...x, details: { ...x.details, spread } }
+          ? pair
+            ? separate(x)
+            : { ...x, details: { ...x.details, spread } }
           : x,
       ),
     });
+  }
+  readonly crop = signal<Panorama | null>(null);
+  readonly guide = signal(true);
+  readonly preview = computed(() => {
+    const crop = this.crop(),
+      design = this.work();
+    return design && crop ? panoramaPages(design, crop) : null;
+  });
+  readonly foldWidth = computed(() => {
+    const d = this.work(),
+      p = this.page();
+    if (!p || !d) return 0;
+    const w = d.size === 'A5' ? 148 : 210;
+    const h = d.size === 'A4' || !d.size ? 297 : 210;
+    const scale = Math.min((d.landscape ? h : w) / +p.width, (d.landscape ? w : h) / +p.height);
+    return 500 / (scale * +p.width);
+  });
+  readonly currentPanorama = computed(() => this.page()?.elements.find((e) => e.panorama));
+  private cropPages: Canvas[] = [];
+  readonly cropFields = ['panX', 'panY', 'zoom'] as const;
+  previewBlank() {
+    return this.cropPages;
+  }
+  setCropField(field: (typeof this.cropFields)[number], value: number) {
+    this.updateCrop({ [field]: value });
+  }
+  openPanorama(dialog: Modal) {
+    const spread = this.page()?.details?.spread;
+    if (!spread) return;
+    const originals = present(this.work()).pages.filter((p) => p.details?.spread === spread);
+    if (originals.length !== 2) return;
+    this.cropPages = originals;
+    const [a, b] = originals.map((p) => p.elements.find((e) => e.panorama));
+    this.crop.set({
+      spread,
+      media: a?.media ?? '',
+      ids: [a?.id ?? uid(), b?.id ?? uid()],
+      panX: Number(a?.style?.panX ?? 0.5),
+      panY: Number(a?.style?.panY ?? 0.5),
+      zoom: Number(a?.style?.zoom ?? 1),
+    });
+    this.guide.set(true);
+    dialog.open();
+  }
+  closePanorama() {
+    this.cropPages = [];
+    this.crop.set(null);
+  }
+  updateCrop(patch: Partial<Panorama>) {
+    this.crop.update((c) => c && { ...c, ...patch });
+  }
+  staleCrop() {
+    const current = this.work()?.pages.filter((p) => p.details?.spread === this.crop()?.spread);
+    return !current || current.length !== 2 || current.some((p, n) => p !== this.cropPages[n]);
+  }
+  commitPanorama(dialog: Modal, remove = false) {
+    const crop = this.crop(),
+      preview = this.preview();
+    if (!crop || !preview || this.staleCrop() || this.conflict() || this.inactive()) return;
+    const pages = present(this.work()).pages.map((p) => {
+      if (p.details?.spread !== crop.spread) return p;
+      return remove
+        ? { ...p, elements: p.elements.filter((e) => !e.panorama) }
+        : present(preview.find((next) => next.id === p.id));
+    });
+    this.change({ pages });
+    this.selection.set([]);
+    dialog.close();
   }
   assign(id: string) {
     const d = present(this.work()),
@@ -493,12 +601,16 @@ export class Studio extends Draft {
     });
   }
   order(delta: number) {
-    const items = this.layers();
+    const items = this.layers().filter((e) => !e.panorama);
+    const background = this.currentPanorama();
     const index = items.findIndex((e) => e.id === this.selected()?.id);
     this.patch({
-      elements: reordered(items, index, delta)
-        .reverse()
-        .map((e, layer) => ({ ...e, layer })),
+      elements: [
+        ...(background ? [{ ...background, layer: -1 }] : []),
+        ...reordered(items, index, delta)
+          .reverse()
+          .map((e, layer) => ({ ...e, layer })),
+      ],
     });
   }
   group(yes: boolean) {
@@ -523,6 +635,7 @@ export class Studio extends Draft {
     return items.map((e) => ({
       ...e,
       id: uid(),
+      panorama: false,
       x: +e.x + (offset ? 12 : 0),
       y: +e.y + (offset ? 12 : 0),
       style: { ...e.style, group: null, locked: false },
@@ -538,11 +651,84 @@ export class Studio extends Draft {
     this.copy();
     this.paste();
   }
+  private fingers = new Map<number, { x: number; y: number }>();
+  private pinch?: { distance: number; zoom: number; x: number; y: number };
+  private hold?: ReturnType<typeof setTimeout>;
+  private frame = 0;
+  private ignoreTap = false;
+  private stopGesture() {
+    clearTimeout(this.hold);
+    cancelAnimationFrame(this.frame);
+    this.fingers.clear();
+    this.pinch = undefined;
+    this.ignoreTap = false;
+    this.end(true);
+  }
+  tap(item: Item) {
+    if (!this.ignoreTap) this.pick(item);
+    this.ignoreTap = false;
+  }
+  touchDown(event: PointerEvent, paper: HTMLElement) {
+    if (event.pointerType !== 'touch') return;
+    if (!this.fingers.size) this.ignoreTap = false;
+    this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const [a, b] = this.fingers.values();
+    if (!a || !b) return;
+    clearTimeout(this.hold);
+    this.end(true);
+    this.ignoreTap = true;
+    const rect = paper.getBoundingClientRect();
+    this.pinch = {
+      distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+      zoom: this.zoom(),
+      x: ((a.x + b.x) / 2 - rect.left) / rect.width,
+      y: ((a.y + b.y) / 2 - rect.top) / rect.height,
+    };
+  }
+  touchMove(event: PointerEvent, paper: HTMLElement, viewport: HTMLElement) {
+    const last = this.fingers.get(event.pointerId);
+    if (!last) return;
+    this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const [a, b] = this.fingers.values();
+    const pinch = this.pinch;
+    if (pinch && a && b) {
+      this.setZoom(Math.round((pinch.zoom * Math.hypot(b.x - a.x, b.y - a.y)) / pinch.distance));
+      cancelAnimationFrame(this.frame);
+      this.frame = requestAnimationFrame(() => {
+        if (!paper.isConnected) return;
+        const r = paper.getBoundingClientRect();
+        viewport.scrollBy(
+          r.left + pinch.x * r.width - (a.x + b.x) / 2,
+          r.top + pinch.y * r.height - (a.y + b.y) / 2,
+        );
+      });
+    } else if (!this.drag && !pinch) {
+      viewport.scrollBy(last.x - event.clientX, last.y - event.clientY);
+    }
+  }
+  release(event: PointerEvent, cancel = false) {
+    clearTimeout(this.hold);
+    this.fingers.delete(event.pointerId);
+    if (!this.fingers.size) this.pinch = undefined;
+    if (this.drag?.id === event.pointerId) this.end(cancel);
+  }
   start({ e, event }: { e: Item; event: PointerEvent }) {
+    if (event.pointerType !== 'touch') this.ignoreTap = false;
     if (e.style?.locked || this.multi() || !event.isPrimary) return;
     const node = event.currentTarget as HTMLElement;
     node.setPointerCapture(event.pointerId);
+    const panel = this.panel();
     this.pick(e);
+    if (event.pointerType === 'touch') {
+      // Keep the artboard stationary while dragging. A tap opens the inspector.
+      this.panel.set(panel);
+      this.hold = setTimeout(() => {
+        if (this.drag?.id !== event.pointerId || this.page() !== this.drag.page) return;
+        this.end(true);
+        this.ignoreTap = true;
+        this.panel.set('layers');
+      }, 550);
+    }
     const page = present(this.page());
     this.drag = {
       id: event.pointerId,
@@ -569,7 +755,16 @@ export class Studio extends Draft {
   move(event: PointerEvent) {
     const g = this.drag;
     if (g && event.pointerId === g.id) {
-      const e = present(this.selected());
+      const e = this.selected();
+      if (!e || this.page() !== g.page) {
+        this.end(true);
+        return;
+      }
+      if (event.pointerType === 'touch') {
+        if (!g.dx && !g.dy && Math.hypot(event.clientX - g.x, event.clientY - g.y) < 5) return;
+        this.ignoreTap = true;
+        clearTimeout(this.hold);
+      }
       g.dx = Math.round((event.clientX - g.x) * g.scale);
       g.dy = Math.round((event.clientY - g.y) * g.scale);
       const cx = (+g.page.width - +e.width) / 2 - +e.x,
@@ -578,11 +773,18 @@ export class Studio extends Draft {
       if (Math.abs(g.dy - cy) < 6 * g.scale) g.dy = cy;
       this.tentative.set(this.moved(g.page, g.dx, g.dy));
     }
-    if (this.live.state() === 'connected' && Date.now() - this.pointerTime > 450 && this.page()) {
+    if (
+      !this.pinch &&
+      this.live.state() === 'connected' &&
+      this.live.people() !== 1 &&
+      Date.now() - this.pointerTime > 450 &&
+      this.page()
+    ) {
       this.pointerTime = Date.now();
+      const seq = ++this.pointerSequence;
       const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
       void this.live
-        .bookEvent<{ page: string; element: string } | null>(
+        .bookEvent<{ page: string; element: string | null; x: number; y: number } | null>(
           'Point',
           present(this.page()).id,
           this.selected()?.id ?? null,
@@ -590,9 +792,16 @@ export class Studio extends Draft {
           (event.clientY - rect.top) / rect.height,
         )
         .then((p) => {
-          this.remote.set(p && p.page === this.page()?.id ? p.element : null);
+          if (seq !== this.pointerSequence || this.inactive()) return;
+          this.resetPointer();
+          if (!p || p.page !== this.page()?.id || !(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1))
+            return;
+          this.pointer.set(p);
+          this.pointerExpiry = setTimeout(() => this.pointer.set(null), 5000);
         })
-        .catch(() => this.remote.set(null));
+        .catch(() => {
+          if (seq === this.pointerSequence) this.resetPointer();
+        });
     }
   }
   end(cancel = false) {

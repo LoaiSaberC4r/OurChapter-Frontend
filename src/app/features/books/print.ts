@@ -6,7 +6,7 @@ import { TranslatePipe } from '@core/i18n/i18n';
 import { Jobs, type JobResult } from '@core/operations/jobs';
 import { Surface } from './base';
 import { Scene } from './scene';
-import { ranges, type Schema, type Design } from './model';
+import { ranges, originalDpi, type Item, type Schema, type Design } from './model';
 @Component({
   selector: 'oc-print',
   imports: [TranslatePipe, RouterLink, FormsModule, Scene],
@@ -29,13 +29,22 @@ import { ranges, type Schema, type Design } from './model';
       <p role="status">{{ 'common.loading' | t }}</p>
     }
     @if (design(); as d) {
-      <div class="two">
+      <div class="two" [class.job]="!!job()">
         <div class="stack pane">
           <h2 dir="auto">{{ d.title }}</h2>
           @if (job()) {
+            @if (pages()[0]; as cover) {
+              <div class="proof-cover">
+                <oc-scene [page]="cover" [printing]="true" [codes]="codes()" />
+                @if (outcome() === 'ready') {
+                  <b aria-hidden="true">✓</b>
+                }
+              </div>
+            }
             @if (outcome() === 'pending') {
               <progress></progress>
               <p role="status">{{ 'books.preparing' | t }}</p>
+              <p>{{ 'books.exportContinue' | t }}</p>
               <button class="risk" [disabled]="io.busy()" (click)="cancel()">
                 {{ 'books.cancel' | t }}
               </button>
@@ -51,12 +60,15 @@ import { ranges, type Schema, type Design } from './model';
               <p role="alert">{{ 'books.' + outcome() | t }}</p>
             }
             @if (outcome() !== 'pending') {
-              <button (click)="job.set(''); outcome.set('pending')">
+              <button (click)="settings()">
                 {{ 'books.settings' | t }}
               </button>
             }
             <a routerLink="/app/books">{{ 'books.library' | t }}</a>
           } @else {
+            <a [routerLink]="['/app/books', id, 'versions']"
+              >{{ 'books.revision' | t }} {{ i.number(revision || +(book()?.version ?? 0)) }}</a
+            >
             <label
               >{{ 'books.size' | t
               }}<select [(ngModel)]="size" (ngModelChange)="landscape.set(false)">
@@ -88,10 +100,15 @@ import { ranges, type Schema, type Design } from './model';
             <button
               class="primary"
               (click)="submit()"
-              [disabled]="io.busy() || !!retry() || !pages().length"
+              [disabled]="io.busy() || !!retry() || !pages().length || unsafe().length > 0"
             >
               {{ 'books.export' | t }}
             </button>
+            @for (n of unsafe(); track n) {
+              <button class="risk" (click)="index.set(n)">
+                {{ 'books.qr.invalid' | t }} · {{ i.number(n + 1) }}
+              </button>
+            }
             @for (receipt of recent(); track receipt.id) {
               <button (click)="recover(receipt)">
                 {{ 'books.resumeJob' | t }} · {{ i.instant(receipt.until) }}
@@ -101,7 +118,17 @@ import { ranges, type Schema, type Design } from './model';
           <p>
             {{ 'books.pages' | t: { count: pages().length } }} · {{ size() }} ·
             {{ (high() ? 'books.high' : 'books.standard') | t }}
+            @if (size() !== 'square') {
+              · {{ (landscape() ? 'books.landscape' : 'books.portrait') | t }}
+            }
           </p>
+          @if (job()) {
+            <p>
+              {{ 'books.revision' | t }} {{ i.number(revision || +(book()?.version ?? 0)) }} ·
+              {{ 'books.numbers' | t }} {{ (numbers() ? 'books.on' : 'books.off') | t }} ·
+              {{ 'books.codes' | t }} {{ (codes() ? 'books.on' : 'books.off') | t }}
+            </p>
+          }
         </div>
         <div class="stack preview">
           <div class="row split">
@@ -111,15 +138,52 @@ import { ranges, type Schema, type Design } from './model';
             </button>
           </div>
           @if (pages()[index()]; as p) {
-            <div class="paper" [class.guide]="guides()" [style.aspect-ratio]="ratio()">
-              <oc-scene
-                [style.inline-size.%]="width()"
-                [page]="p"
-                [printing]="true"
-                [codes]="codes()"
-              />
-              @if (numbers()) {
-                <span>{{ i.number(index() + 1) }}</span>
+            <div class="row zoom">
+              <button
+                (click)="zoom.set(zoom() - 25)"
+                [disabled]="zoom() <= 50"
+                [attr.aria-label]="'books.zoomOut' | t"
+              >
+                −
+              </button>
+              <button (click)="zoom.set(100)">
+                {{ 'books.fit' | t }} · {{ i.number(zoom()) }}%
+              </button>
+              <button
+                (click)="zoom.set(zoom() + 25)"
+                [disabled]="zoom() >= 300"
+                [attr.aria-label]="'books.zoomIn' | t"
+              >
+                +
+              </button>
+              <button (click)="refreshPreview()">{{ 'books.refreshPreview' | t }}</button>
+            </div>
+            <div class="zoomport">
+              @for (render of [previewKey()]; track render) {
+                <div
+                  class="paper"
+                  [style.inline-size]="
+                    'min(' +
+                    zoom() +
+                    '%, ' +
+                    zoom() * 3.6 +
+                    'px, calc(var(--height) * ' +
+                    (ratio() * zoom()) / 100 +
+                    '))'
+                  "
+                  [class.guide]="guides()"
+                  [style.aspect-ratio]="ratio()"
+                >
+                  <oc-scene
+                    [style.inline-size.%]="width()"
+                    [page]="p"
+                    [printing]="true"
+                    [codes]="codes()"
+                  />
+                  @if (numbers()) {
+                    <span>{{ i.number(index() + 1) }}</span>
+                  }
+                </div>
               }
             </div>
             <div class="row split">
@@ -129,6 +193,22 @@ import { ranges, type Schema, type Design } from './model';
                 {{ 'common.next' | t }}
               </button>
             </div>
+            @if (!revision && !book()?.final && !job()) {
+              <button (click)="editPage(p.id)">{{ 'books.editPage' | t }}</button>
+            }
+            @for (photo of photos(); track photo.id) {
+              <button (click)="inspect(photo)">
+                {{ 'books.originalResolution' | t }} · {{ i.number($index + 1) }}
+                @if (quality(); as q) {
+                  @if (q.id === photo.id) {
+                    {{ i.number(q.dpi) }} {{ 'books.dpi' | t }}
+                    @if (q.dpi < 300) {
+                      · {{ 'books.print.resolution' | t }}
+                    }
+                  }
+                }
+              </button>
+            }
             <div class="strip">
               @for (x of pages().slice(start(), start() + 9); track x.id) {
                 <button (click)="index.set(start() + $index)" [attr.aria-pressed]="x.id === p.id">
@@ -149,6 +229,38 @@ import { ranges, type Schema, type Design } from './model';
       padding: 16px;
       border-radius: 12px;
     }
+    .proof-cover {
+      position: relative;
+      inline-size: min(55%, 150px);
+      margin: auto;
+    }
+    .proof-cover b {
+      position: absolute;
+      inset-inline-end: -10px;
+      inset-block-end: -10px;
+      border-radius: 50%;
+      background-color: var(--bk-success);
+      color: white;
+      font-size: 24px;
+      inline-size: 40px;
+      text-align: center;
+    }
+    .job progress {
+      inline-size: 100%;
+      accent-color: var(--bk-primary);
+    }
+    .job .pane {
+      text-align: center;
+    }
+    .zoomport {
+      --height: 58dvh;
+      max-block-size: var(--height);
+      overflow: auto;
+      min-inline-size: 0;
+    }
+    .zoom {
+      justify-content: center;
+    }
     .paper {
       position: relative;
       display: grid;
@@ -168,11 +280,16 @@ import { ranges, type Schema, type Design } from './model';
       inset-block-end: 1%;
     }
     @media (max-width: 767px) {
-      .preview {
+      .two:not(.job) .preview {
         grid-row: 1;
       }
-      .paper {
-        max-inline-size: 180px;
+      .zoomport {
+        --height: 40dvh;
+      }
+      .zoom button {
+        min-inline-size: 44px;
+        min-block-size: 44px;
+        padding-inline: 10px;
       }
     }
   `,
@@ -189,6 +306,78 @@ export class Print extends Surface {
   readonly range = signal('');
   readonly index = signal(0);
   readonly guides = signal(false);
+  readonly zoom = signal(100);
+  readonly previewKey = signal(0);
+  readonly photos = computed(
+    () =>
+      this.pages()[this.index()]?.elements.filter(
+        (e) => e.kind === 'photo' && e.media && e.print !== false && !e.style?.hidden,
+      ) ?? [],
+  );
+  readonly inspected = signal<{ id: string; width: number; height: number } | null>(null);
+  readonly quality = computed(() => {
+    const row = this.inspected(),
+      page = this.pages()[this.index()];
+    const element = this.photos().find((p) => p.id === row?.id);
+    return row && page && element
+      ? { id: row.id, dpi: originalDpi(element, row.width, row.height, this.scale(page)) }
+      : null;
+  });
+  private scale(p: Schema['Canvas']) {
+    const w = this.size() === 'A5' ? 148 : 210,
+      h = this.size() === 'A4' ? 297 : 210;
+    return Math.min((this.landscape() ? h : w) / +p.width, (this.landscape() ? w : h) / +p.height);
+  }
+  readonly unsafe = computed(() =>
+    this.codes()
+      ? this.pages().flatMap((p, n) =>
+          p.elements.some(
+            (e) =>
+              e.qr &&
+              e.print !== false &&
+              !e.style?.hidden &&
+              (+e.width * this.scale(p) < 25 ||
+                +e.x < 0 ||
+                +e.y < 0 ||
+                +e.x + +e.width > +p.width ||
+                +e.y + +e.height > +p.height),
+          )
+            ? [n]
+            : [],
+        )
+      : [],
+  );
+  inspect(photo: Item) {
+    if (!photo.media) return;
+    this.inspected.set(null);
+    this.io.read(
+      this.media.metadata(photo.media),
+      (v) => {
+        if (v.id === photo.media && this.photos().some((p) => p === photo))
+          this.inspected.set({ id: photo.id, width: +v.width, height: +v.height });
+      },
+      'resolution',
+    );
+  }
+  refreshPreview() {
+    this.inspected.set(null);
+    this.io.cancel('resolution');
+    this.previewKey.update((k) => k + 1);
+  }
+  editPage(id: string) {
+    const position = this.design()?.pages.findIndex((p) => p.id === id);
+    if (position === undefined || position < 0) return;
+    void this.router.navigate(['/app/books', this.id, 'studio'], {
+      state: { position, version: Number(this.book()?.version) },
+    });
+  }
+  settings() {
+    this.io.cancel('job');
+    this.io.cancel('download');
+    this.job.set('');
+    this.outcome.set('pending');
+    this.io.error.set(null);
+  }
   readonly recent = signal<Schema['PrintReceipt'][]>([]);
   readonly job = signal('');
   readonly until = signal('');
@@ -216,6 +405,9 @@ export class Print extends Surface {
   }
   override clear() {
     this.design.set(null);
+    this.inspected.set(null);
+    this.job.set('');
+    this.until.set('');
     this.recent.set([]);
     this.releases.forEach((f) => f());
     this.releases.clear();
@@ -263,6 +455,7 @@ export class Print extends Surface {
     this.watch(receipt.id);
   }
   submit() {
+    if (this.unsafe().length || !this.pages().length) return;
     this.send(
       this.commands.prepare('POST /api/v1/exports', {
         body: {
@@ -284,6 +477,7 @@ export class Print extends Surface {
     );
   }
   watch(id: string) {
+    this.io.error.set(null);
     this.job.set(id);
     this.io.read(
       this.jobs.watch('export', id),

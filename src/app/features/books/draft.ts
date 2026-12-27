@@ -39,6 +39,7 @@ export abstract class Draft extends Surface {
     this.read(() => {
       const b = present(this.book());
       this.work.set(upgrade(b.design));
+      this.onLoaded(b);
       void this.live.follow(
         { kind: 'book', id: this.id, version: +b.version },
         async (version) => {
@@ -49,6 +50,7 @@ export abstract class Draft extends Surface {
       );
     });
   }
+  protected abstract onLoaded(book: Book): void;
   private deny() {
     this.inactive.set(true);
     this.book.set(null);

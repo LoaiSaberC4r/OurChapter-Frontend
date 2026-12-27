@@ -29,7 +29,7 @@ export function upgrade(d: Design): Design {
       elements: p.elements.map((e) => {
         const id = used.has(e.id) ? uid() : e.id;
         used.add(id);
-        return { ...e, id };
+        return { ...e, id, kind: e.kind === 'note' && !e.text?.trim() ? 'placeholder' : e.kind };
       }),
     };
   });
@@ -166,8 +166,88 @@ export function reorderChapter(d: Design, from: number, delta: number): Design {
   const binding = present(d.binding),
     chapters = reordered(binding.chapters, from, delta);
   if (chapters === binding.chapters) return d;
-  const assigned = chapters.flatMap((c) => d.pages.filter((p) => p.details?.chapterId === c.id));
+  // Keep each pair together when an unassigned page interrupts the sequence.
+  const units = pageUnits(d.pages);
+  const assigned = chapters.flatMap((c) => units.filter(([p]) => p?.details?.chapterId === c.id));
   let slot = 0;
-  const pages = d.pages.map((p) => (p.details?.chapterId ? present(assigned[slot++]) : p));
+  const pages = units.flatMap((unit) =>
+    unit[0]?.details?.chapterId ? present(assigned[slot++]) : unit,
+  );
   return { ...d, binding: { ...binding, chapters }, pages };
+}
+
+function pageUnits(pages: Canvas[]) {
+  const units: Canvas[][] = [];
+  for (const page of pages) {
+    const prior = units.at(-1);
+    if (prior && page.details?.spread && prior[0]?.details?.spread === page.details.spread)
+      prior.push(page);
+    else units.push([page]);
+  }
+  return units;
+}
+export function movePages(pages: Canvas[], index: number, step: number) {
+  const units = pageUnits(pages);
+  const from = units.findIndex((u) => u.some((p) => p === pages[index]));
+  const dest = units[from + step];
+  if (from < 0 || !dest || pages[index]?.details?.coverSide || dest[0]?.details?.coverSide)
+    return pages;
+  return reordered(units, from, step).flat();
+}
+export function separate(page: Canvas): Canvas {
+  return {
+    ...page,
+    details: { ...page.details, spread: null },
+    elements: page.elements.map((e) =>
+      e.panorama ? { ...e, panorama: false, style: { ...e.style, locked: false } } : e,
+    ),
+  };
+}
+
+export type Panorama = {
+  spread: string;
+  media: string;
+  panX: number;
+  panY: number;
+  zoom: number;
+  ids: [string, string];
+};
+export function panoramaPages(d: Design, crop: Panorama): Canvas[] | null {
+  const pages = d.pages.filter((p) => p.details?.spread === crop.spread);
+  if (
+    !crop.media ||
+    !crop.spread ||
+    pages.length !== 2 ||
+    pages.some(
+      (p) => +p.width > 5000 || (p.elements.length >= 500 && !p.elements.some((e) => e.panorama)),
+    )
+  )
+    return null;
+  const style = { locked: true, fit: 'cover', zoom: crop.zoom, panX: crop.panX, panY: crop.panY };
+  return pages.map((p, n) => {
+    const rest = p.elements.filter((e) => !e.panorama);
+    const first = n === 0;
+    const right = first === (d.binding?.direction === 'rtl');
+    const photo: Item = {
+      id: first ? crop.ids[0] : crop.ids[1],
+      panorama: true,
+      kind: 'photo',
+      media: crop.media,
+      style,
+      layer: Math.max(-2147483648, Math.min(0, ...rest.map((e) => +e.layer)) - 1),
+      x: right ? -Number(p.width) : 0,
+      y: 0,
+      width: 2 * Number(p.width),
+      height: +p.height,
+    };
+    return { ...p, elements: [photo, ...rest] };
+  });
+}
+
+export function originalDpi(item: Item, width: number, height: number, mmPerUnit: number) {
+  const horizontal = width / (+item.width * mmPerUnit);
+  const vertical = height / (+item.height * mmPerUnit);
+  const pixelsPerMm =
+    item.style?.fit === 'cover' ? Math.min(horizontal, vertical) : Math.max(horizontal, vertical);
+  return Math.floor((pixelsPerMm * 25.4) / Number(item.style?.zoom ?? 1) + 1e-7);
 }

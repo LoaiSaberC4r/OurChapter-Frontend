@@ -235,13 +235,28 @@
                     <button [attr.aria-label]="'books.duplicate' | t" (click)="duplicate()">
                       <svg lucideCopy></svg>
                     </button>
-                    <button (click)="style({ locked: !e.style?.locked })">
-                      {{ (e.style?.locked ? 'books.unlock' : 'books.lock') | t }}
-                    </button>
+                    @if (e.panorama) {
+                      <button (click)="openPanorama(panoramaDialog)">
+                        {{ 'books.panorama' | t }}
+                      </button>
+                    } @else {
+                      <button (click)="style({ locked: !e.style?.locked })">
+                        {{ (e.style?.locked ? 'books.unlock' : 'books.lock') | t }}
+                      </button>
+                    }
                   }
                 </div>
-                <div class="viewport">
+                <div
+                  class="viewport"
+                  #viewport
+                  dir="ltr"
+                  (pointerdown)="touchDown($event, paper)"
+                  (pointermove)="touchMove($event, paper, viewport)"
+                  (pointerup)="release($event)"
+                  (pointercancel)="release($event, true)"
+                >
                   <div
+                    #paper
                     class="paper-wrap"
                     [style.inline-size]="
                       'min(' +
@@ -255,13 +270,19 @@
                       [page]="tentative() ?? p"
                       [edit]="true"
                       [selected]="selection()"
-                      [remote]="remote()"
-                      (pick)="pick($event)"
+                      [remote]="peer()?.element ?? null"
+                      (pick)="tap($event)"
                       (grip)="start($event)"
                       (pointermove)="move($event)"
-                      (pointerup)="end()"
-                      (pointercancel)="end(true)"
                     />
+                    @if (peer(); as cursor) {
+                      <span
+                        class="peer"
+                        aria-hidden="true"
+                        [style.inset-inline-start.%]="cursor.x * 100"
+                        [style.inset-block-start.%]="cursor.y * 100"
+                      ></span>
+                    }
                   </div>
                 </div>
                 <button (click)="addPage()">{{ 'books.addPage' | t }}</button>
@@ -275,7 +296,11 @@
                   @switch (panel()) {
                     @case ('edit') {
                       @if (selected(); as e) {
-                        @if (e.style?.locked) {
+                        @if (e.panorama) {
+                          <button (click)="openPanorama(panoramaDialog)">
+                            {{ 'books.panorama' | t }}
+                          </button>
+                        } @else if (e.style?.locked) {
                           <button (click)="style({ locked: false })">
                             {{ 'books.unlock' | t }}
                           </button>
@@ -547,24 +572,9 @@
                         </button>
                       </div>
                       <div class="row">
-                        <button
-                          [disabled]="
-                            !index() ||
-                            !!p.details?.spread ||
-                            !!p.details?.coverSide ||
-                            !!d.pages[index() - 1]?.details?.coverSide ||
-                            !!d.pages[index() - 1]?.details?.spread
-                          "
-                          (click)="orderPage(-1)"
-                        >
+                        <button [disabled]="!movable(-1)" (click)="orderPage(-1)">
                           {{ 'books.up' | t }}</button><button
-                          [disabled]="
-                            index() === d.pages.length - 1 ||
-                            !!p.details?.spread ||
-                            !!p.details?.coverSide ||
-                            !!d.pages[index() + 1]?.details?.coverSide ||
-                            !!d.pages[index() + 1]?.details?.spread
-                          "
+                          [disabled]="!movable(1)"
                           (click)="orderPage(1)"
                         >
                           {{ 'books.down' | t }}
@@ -636,6 +646,13 @@
                       <button [disabled]="!p.details?.spread && !canPair()" (click)="pair()">
                         {{ (p.details?.spread ? 'books.unpairPages' : 'books.pairPages') | t }}
                       </button>
+                      @if (p.details?.spread) {
+                        <button class="panorama" (click)="openPanorama(panoramaDialog)">
+                          {{ 'books.panorama' | t }}
+                        </button>
+                      } @else if (!canPair()) {
+                        <p>{{ 'books.pairHint' | t }}</p>
+                      }
                       @if (p.sourceMemory) {
                         <button (click)="previewSource()">{{ 'books.source' | t }}</button>
                       }
@@ -661,13 +678,19 @@
                         </button>
                       }
                       @if (selected(); as e) {
-                        <div class="row">
-                          <button (click)="style({ hidden: !e.style?.hidden })">
-                            {{
-                              (e.style?.hidden ? 'books.show' : 'books.hide') | t
-                            }}</button><button (click)="order(-1)">{{ 'books.up' | t }}</button
-                          ><button (click)="order(1)">{{ 'books.down' | t }}</button>
-                        </div>
+                        @if (e.panorama) {
+                          <button (click)="openPanorama(panoramaDialog)">
+                            {{ 'books.panorama' | t }}
+                          </button>
+                        } @else {
+                          <div class="row">
+                            <button (click)="style({ hidden: !e.style?.hidden })">
+                              {{
+                                (e.style?.hidden ? 'books.show' : 'books.hide') | t
+                              }}</button><button (click)="order(-1)">{{ 'books.up' | t }}</button
+                            ><button (click)="order(1)">{{ 'books.down' | t }}</button>
+                          </div>
+                        }
                       }
                     }
                     @case ('source') {
@@ -725,6 +748,79 @@
           [mode]="placement() === 'insert' ? 'multiple' : 'single'"
           (confirmed)="picked($event)"
         />
+        <oc-modal
+          #panoramaDialog
+          [heading]="'books.panorama' | t"
+          [closeLabel]="'books.close' | t"
+          (closed)="closePanorama()"
+        >
+          @if (crop(); as c) {
+            @if (staleCrop()) {
+              <p role="alert">{{ 'books.staleSpread' | t }}</p>
+            } @else {
+              <div class="bookspace stack spread-editor">
+                <div class="panorama-preview" [attr.dir]="d.binding?.direction ?? 'ltr'">
+                  @for (half of preview() ?? previewBlank(); track half.id) {
+                    <oc-scene [page]="half" />
+                  }
+                  @if (guide()) {
+                    <span
+                      class="fold"
+                      aria-hidden="true"
+                      [style.inline-size.%]="foldWidth()"
+                    ></span>
+                  }
+                </div>
+                <label
+                  ><input type="checkbox" [(ngModel)]="guide" />{{ 'books.foldGuide' | t }}</label
+                >
+                <button (click)="openPicker('panorama')">{{ 'books.selectPhoto' | t }}</button>
+                @if (!c.media) {
+                  <div class="thumbs">
+                    @for (photo of photos(); track photo.id) {
+                      <button
+                        (click)="updateCrop({ media: photo.id })"
+                        [attr.aria-label]="'books.photo' | t"
+                      >
+                        <oc-private-image [id]="photo.id" />
+                      </button>
+                    }
+                  </div>
+                } @else if (preview()) {
+                  @for (field of cropFields; track field) {
+                    <label
+                      >{{ 'books.' + field | t }}
+                      <input
+                        dir="ltr"
+                        type="range"
+                        [min]="field === 'zoom' ? 1 : 0"
+                        [max]="field === 'zoom' ? 4 : 1"
+                        step="0.01"
+                        [ngModel]="c[field]"
+                        (ngModelChange)="setCropField(field, $event)"
+                      />
+                    </label>
+                  }
+                  <div class="row">
+                    <button (click)="updateCrop({ panX: 0.5, panY: 0.5, zoom: 1 })">
+                      {{ 'books.reset' | t }}
+                    </button>
+                    @if (currentPanorama()) {
+                      <button class="risk" (click)="commitPanorama(panoramaDialog, true)">
+                        {{ 'books.remove' | t }}
+                      </button>
+                    }
+                    <button class="primary" (click)="commitPanorama(panoramaDialog)">
+                      {{ 'books.apply' | t }}
+                    </button>
+                  </div>
+                } @else {
+                  <p role="alert">{{ 'books.panoramaLimit' | t }}</p>
+                }
+              </div>
+            }
+          }
+        </oc-modal>
         <oc-modal
           #voiceDialog
           [heading]="'books.record' | t"

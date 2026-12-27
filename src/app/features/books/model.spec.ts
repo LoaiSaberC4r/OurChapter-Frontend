@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   readingWindow,
+  originalDpi,
+  movePages,
+  separate,
+  panoramaPages,
   updateChapter,
   reorderChapter,
   reconcile,
@@ -59,6 +63,51 @@ describe('Memory Book scenes', () => {
     expect(next.pages[1]?.details?.chapterId).toBeNull();
     expect(next.pages).toHaveLength(3);
   });
+  it('moves either half of a pair as one unit without crossing a cover', () => {
+    const pair = [blank('A4', false), blank('A4', false)].map((p) => ({
+      ...p,
+      details: { spread: 'joined' },
+    }));
+    const cover = { ...page, details: { coverSide: 'front' } };
+    const all = [cover, ...pair, page];
+    expect(movePages(all, 2, -1)).toBe(all);
+    expect(movePages(all, 2, 1)).toEqual([cover, page, ...pair]);
+    expect(movePages(all, 3, -1)).toEqual([cover, page, ...pair]);
+  });
+  it.each(['ltr', 'rtl'])(
+    'projects one crop in %s order and separates without moving it',
+    (direction) => {
+      const pages = [blank('A4', false), blank('A4', false)].map((p) => ({
+        ...p,
+        details: { spread: 'pair' },
+      }));
+      const d = { ...base, pages, binding: { direction, chapters: [] } };
+      const projected = panoramaPages(d, {
+        spread: 'pair',
+        media: 'image',
+        panX: 0.3,
+        panY: 0.4,
+        zoom: 1.5,
+        ids: ['a', 'b'],
+      });
+      const shots = projected?.map((p) => p.elements[0]);
+      expect(shots?.map((e) => e?.x)).toEqual(direction === 'rtl' ? [-800, 0] : [0, -800]);
+      expect(shots?.[0]?.style).toEqual(shots?.[1]?.style);
+      expect(shots?.map((e) => e?.width)).toEqual([1600, 1600]);
+      expect(
+        projected
+          ?.map(separate)
+          .every(
+            (p, i) =>
+              !p.details?.spread &&
+              !p.elements[0]?.panorama &&
+              !p.elements[0]?.style?.locked &&
+              p.elements[0]?.x === shots?.[i]?.x,
+          ),
+      ).toBe(true);
+      expect(pages[0]?.elements).toEqual([]);
+    },
+  );
   it('merges two independent changes and requires a named choice on overlap', () => {
     const local = { ...base, title: 'local' };
     expect(reconcile(base, local, { ...base, description: 'partner' }).design).toEqual({
@@ -75,6 +124,12 @@ describe('Memory Book scenes', () => {
     const result = reconcile(base, local, { ...base, pages: [] });
     expect(result.conflicts).toEqual(['pages']);
     expect(result.design.pages).toEqual([]);
+  });
+  it('reports original print resolution using the actual fit and crop scale', () => {
+    const photo = { ...element('photo', page), width: 400, height: 400 };
+    expect(originalDpi(photo, 1200, 600, 0.254)).toBe(150);
+    expect(originalDpi({ ...photo, style: { fit: 'contain' } }, 1200, 600, 0.254)).toBe(300);
+    expect(originalDpi({ ...photo, style: { fit: 'cover', zoom: 2 } }, 1200, 600, 0.254)).toBe(75);
   });
   it('keeps document order, validates bounds and deduplicates ranges', () => {
     const pages = [page, blank('A5', true), blank('square', false)];
