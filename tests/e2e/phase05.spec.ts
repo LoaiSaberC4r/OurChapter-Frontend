@@ -1,0 +1,223 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockLogin, userId } from '../fixtures/session';
+
+const key = (n: number) => '30000000-0000-4000-9000-' + String(n).padStart(12, '0');
+const id = key(1),
+  root = 'books/' + id;
+const chapter = 'A day by the sea · يوم على البحر';
+const pages = Array.from({ length: 8 }, (_, i) => ({
+  id: key(40 + i),
+  schema: 2,
+  width: 800,
+  height: 1132,
+  background: i % 2 ? '#fffdfa' : '#fff5e3',
+  chapter,
+  details: { chapterId: key(9) },
+  elements: [
+    {
+      id: key(50 + i),
+      layer: 0,
+      kind: 'photo',
+      media: key(20 + i),
+      x: 70,
+      y: 70,
+      width: 660,
+      height: 650,
+      style: { fit: 'cover', radius: 18 },
+    },
+    {
+      id: key(60 + i),
+      layer: 1,
+      kind: 'text',
+      text: chapter,
+      x: 40,
+      y: 760,
+      width: 720,
+      height: 120,
+      alignment: 'center',
+      font: 'serif',
+      fontSize: 40,
+    },
+    {
+      id: key(70 + i),
+      layer: 2,
+      kind: 'note',
+      text: 'Until next summer · إلى الصيف القادم',
+      x: 350,
+      y: 932,
+      width: 100,
+      height: 100,
+      color: '#794B36',
+    },
+  ],
+}));
+const design = {
+  title: 'Summer · صيف',
+  pages,
+  size: 'A4',
+  binding: { chapters: [{ id: key(9), title: chapter }], direction: 'rtl' },
+};
+const book = { id, version: 2, final: false, design };
+const rows = Array.from({ length: 4 }, (_, j) => ({
+  id: key(j + 1),
+  version: 2,
+  title: ['Summer · صيف', 'At the museum', 'سنة معًا', 'The garden'][j],
+  final: j % 2 === 1,
+  coverMediaId: key(20 + j),
+  pageCount: 8,
+  chapterCount: 1,
+}));
+async function prepare(page: Page) {
+  // Pure synthetic JPEGs exercise the production preview MIME checks.
+  const photos = await page.evaluate(() =>
+    ['#D78A63', '#879993', '#B27261', '#C49151'].map((color, n) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 540;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Synthetic scene unavailable');
+      const sky = ctx.createLinearGradient(0, 0, 0, 400);
+      sky.addColorStop(0, color);
+      sky.addColorStop(1, '#ffdfae');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 640, 540);
+      ctx.fillStyle = '#fff2c9';
+      ctx.beginPath();
+      ctx.arc(412 - n * 52, 183 + n * 7, 61, 0, Math.PI * 2);
+      ctx.fill();
+      for (let j = 0; j < 4; j++) {
+        ctx.fillStyle = ['#a78272', '#8c6d5b', '#526667', '#334747'][j] ?? '#334747';
+        ctx.beginPath();
+        ctx.moveTo(0, 540);
+        for (let i = 0; i <= 640; i++)
+          ctx.lineTo(
+            i,
+            289 + 50 * j + 36 * Math.sin(i / 119 + n + j * 2) + 9 * Math.cos(i / 36 + j),
+          );
+        ctx.lineTo(640, 540);
+        ctx.fill();
+      }
+      return canvas.toDataURL('image/jpeg', 0.85).split(',')[1] ?? '';
+    }),
+  );
+  const fixture: Record<string, unknown> = {
+    [root]: book,
+    books: rows,
+    'books/search': rows,
+    'books/generation/jobs': [],
+    catalog: [],
+    categories: [],
+    media: { items: [] },
+    [root + '/manifest']: {
+      ...book,
+      title: design.title,
+      binding: design.binding,
+      pages: pages.map((p) => ({ id: p.id, width: p.width, height: p.height, chapter })),
+    },
+    [root + '/revisions']: [1, 2].map((number) => ({
+      number,
+      author: userId,
+      action: number === 1 ? 'draft' : 'save',
+    })),
+    [root + '/revisions/1']: { ...design, title: 'First draft' },
+    [root + '/revisions/2']: design,
+    [root + '/versions/compare']: [],
+    ['exports/books/' + id]: [],
+    memories: {
+      items: rows.map((b, n) => ({ ...b, primary: b.coverMediaId, date: '2026-07-0' + (n + 1) })),
+    },
+    ...Object.fromEntries(pages.map((p) => [root + '/pages/' + p.id, p])),
+  };
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname.slice('/api/v1/'.length);
+    if (path.startsWith('media/')) {
+      const n = Number(path.split('/')[1]?.slice(-1)) || 0;
+      await route.fulfill({
+        contentType: 'image/jpeg',
+        body: Buffer.from(photos[n % 4] ?? '', 'base64'),
+      });
+    } else await route.fulfill({ json: fixture[path] ?? [] });
+  });
+  await page.goto('/');
+  await mockLogin(page);
+}
+async function go(page: Page, path: string, ready: string) {
+  expect(await page.evaluate((path) => window.ocProof.navigate('/app/' + path), path)).toBe(true);
+  await expect(page.locator(ready).first()).toBeVisible();
+}
+for (const locale of ['en', 'ar'])
+  test('Book surfaces and private note isolation in ' + locale, async ({ page }) => {
+    test.setTimeout(110000);
+    const capture = process.env['OC_BOOK_PROOF'] === '1';
+    await prepare(page);
+    await go(page, 'books', 'oc-library .shelf .tile');
+    if (locale === 'ar') await page.getByTestId('language').click();
+    await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
+    async function proof(frame: string) {
+      for (const width of [1440, 390, 320, 820]) {
+        const height = width === 1440 ? 960 : width === 820 ? 1024 : 844;
+        await page.setViewportSize({ width, height });
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise<void>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r())),
+          );
+        });
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        );
+        expect.soft(overflow, frame + ' at ' + width).toBeLessThanOrEqual(2);
+        if (capture && [1440, 390].includes(width))
+          await page.screenshot({
+            path: 'docs/ui-ux/screenshots/phase05/' + frame + '-' + locale + '-' + width + '.png',
+            animations: 'disabled',
+          });
+      }
+    }
+    await expect(page.locator('oc-library .shelf img').first()).toBeVisible();
+    await proof('01D');
+    await go(page, 'books/new', 'oc-wizard .choice');
+    await proof('02D');
+    await page.locator('oc-wizard .choice button').first().click();
+    await expect(page.locator('.results article').first()).toBeVisible();
+    await page.locator('.results article button').first().click();
+    await proof('03D');
+    await page.locator('oc-wizard footer .primary').click();
+    await page.locator('oc-wizard input[maxlength="200"]').fill(design.title);
+    await proof('04D');
+    await page.locator('oc-wizard footer .primary').click();
+    await proof('05D');
+    await go(page, root, 'oc-details oc-cover');
+    await proof('15R');
+    await go(page, root + '/versions', 'oc-versions input');
+    await proof('15C');
+    for (const checkbox of await page.locator('oc-versions input').all()) await checkbox.check();
+    await page.locator('oc-versions .compare .primary').click();
+    await expect(page.locator('.compare oc-scene')).toHaveCount(2);
+    await proof('15L');
+    await go(page, root + '/export', 'oc-print oc-scene');
+    await proof('13D');
+    await go(page, root + '/studio', 'oc-studio .paper-wrap .hit');
+    await proof('07D');
+    const tools = page.locator('oc-studio .rail button');
+    await tools.nth(3).click();
+    await proof('09R');
+    await tools.nth(2).click();
+    await proof('09C');
+    await tools.nth(4).click();
+    await proof('09L');
+    await tools.nth(4).click();
+    await tools.nth(2).click();
+    await page.locator('.paper-wrap [data-kind=text] .hit').press('Enter');
+    await expect(page.locator('oc-studio textarea')).toBeVisible();
+    await proof('20C');
+    await go(page, root + '/read', 'oc-book-reader .paper');
+    await proof('10D');
+    await expect(page.locator('oc-book-reader')).not.toContainText('Until next summer');
+    await page.locator('oc-book-reader [data-kind=note] button').first().click();
+    await expect(page.locator('dialog[open] .letter')).toContainText('Until next summer');
+    await proof('11L');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.ocProof.logout());
+    await expect(page.locator('oc-book-reader .paper')).toHaveCount(0);
+  });

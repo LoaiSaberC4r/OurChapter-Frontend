@@ -131,6 +131,8 @@ try {
     if (await db.Database.CanConnectAsync()) throw new InvalidOperationException("Unexpected preexisting fixture database.");
     created = true;
     await db.Database.MigrateAsync();
+    var seed = await File.ReadAllTextAsync(Path.Combine(args[0], "scripts", "studio-catalog.sql"));
+    await db.Database.ExecuteSqlRawAsync(seed.Replace("{", "{{").Replace("}", "}}"));
     db.Catalog.Add(CatalogItem.Create("category","Journey","رحلة",null));
     db.Catalog.Add(CatalogItem.Create("space-theme","Warm Linen","كتان دافئ",null));
     await db.SaveChangesAsync();
