@@ -100,7 +100,9 @@ footer.strip button {
 }
 .focus footer,
 .focus .tools,
-.focus header {
+.focus header > :not(.history, [role='status']),
+.focus .rail button:not(:last-child),
+.focus main > button {
   display: none;
 }
 .conflict {
@@ -113,14 +115,18 @@ footer.strip button {
 }
 @media (max-width: 959px) {
   .workspace {
-    flex-direction: column;
-    position: relative;
+    // Let the thumbnail strip precede the bottom tools without changing tab order on desktop.
+    display: contents;
+  }
+  .desk {
+    --dock-size: calc(74px + env(safe-area-inset-bottom));
+    --strip-size: 90px;
   }
   .workspace .rail {
     order: 3;
     flex-direction: row;
-    flex-basis: auto;
-    min-block-size: 70px;
+    flex: 0 0 var(--dock-size);
+    min-block-size: var(--dock-size);
     padding-block-end: env(safe-area-inset-bottom);
   }
   .rail button {
@@ -132,14 +138,16 @@ footer.strip button {
   .tools {
     position: absolute;
     inset-inline: 0;
-    inset-block-end: 74px;
-    max-block-size: 60%;
+    inset-block-end: calc(var(--dock-size) + var(--strip-size));
+    max-block-size: min(46dvh, calc(100dvh - var(--dock-size) - var(--strip-size) - 68px));
     border-radius: 20px 20px 0 0;
     z-index: 20;
     box-shadow: 0 -6px 28px #25150f24;
   }
-  .tools:focus-within {
-    max-block-size: 88%;
+  // A button press must not move its target between pointerdown and click.
+  // Expand for software keyboard input only.
+  .tools:has(textarea:focus, input:not([type='checkbox'], [type='range'], [type='color']):focus) {
+    max-block-size: calc(100% - var(--dock-size) - var(--strip-size) - 52px);
   }
   .tools .thumbs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -147,20 +155,26 @@ footer.strip button {
   main {
     min-block-size: 0;
   }
-  .workspace:has(.tools) main {
-    padding-block-end: 22dvh;
+  .desk:not(.focus) .workspace:has(.tools) main {
+    padding-block-end: min(22dvh, 26%);
   }
-  .workspace:has(.tools) .controls {
+  .desk:not(.focus) .workspace:has(.tools) .controls,
+  main > button {
     display: none;
   }
   footer.strip {
-    flex-basis: 90px;
+    flex: 0 0 var(--strip-size);
     order: 1;
+    padding-block: 4px;
   }
   footer.strip button {
     flex-basis: 46px;
     max-block-size: 82px;
     font-size: 13px;
+  }
+  .tools button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
   }
   header button,
   .controls button {
@@ -176,6 +190,26 @@ footer.strip button {
   }
   header small {
     font-size: 12px;
+  }
+  @media (max-height: 510px) {
+    .desk {
+      --strip-size: 56px;
+    }
+    footer.strip button {
+      max-block-size: 48px;
+      flex-direction: row;
+      min-inline-size: 66px;
+    }
+    footer.strip oc-scene {
+      max-inline-size: 26px;
+    }
+    .desk:not(.focus) .workspace:has(.tools) main {
+      padding-block-end: 0;
+    }
+    .tools {
+      inline-size: min(48%, 360px);
+      inset-inline-start: auto;
+    }
   }
 }
 

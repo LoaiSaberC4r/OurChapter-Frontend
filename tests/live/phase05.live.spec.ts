@@ -157,6 +157,21 @@ test('Concurrent editors decide an overlap and replay a lost acknowledgement onl
     const title = (p: Page) => p.locator('oc-studio input.name');
     const status = (p: Page) => p.locator('oc-studio header [role=status]');
     await Promise.all([expect(title(page)).toBeVisible(), expect(title(peer)).toBeVisible()]);
+    // A second member entering invalidates the first connection's initial headcount.
+    // The hub still independently authorizes each pointer exchange.
+    await expect
+      .poll(
+        async () => {
+          for (const tab of [peer, page]) {
+            const bounds = await tab.locator('oc-studio .paper-wrap').boundingBox();
+            if (!bounds) return false;
+            await tab.mouse.move(bounds.x + bounds.width * 0.3, bounds.y + bounds.height * 0.4);
+          }
+          return page.locator('oc-studio .paper-wrap .peer').isVisible();
+        },
+        { timeout: 18000, intervals: [600, 900] },
+      )
+      .toBe(true);
     const endpoint = '**/api/v1/books/' + book + '/canvas';
     let held = false;
     await page.route(
@@ -211,7 +226,16 @@ test('Concurrent editors decide an overlap and replay a lost acknowledgement onl
   }
 });
 
-test('A private QR resumes the intended book after form sign-in', async ({ page }) => {
+test('A private QR resumes after form sign-in, changes to a category and stops after revocation', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(12000);
+  const saveReceipt = () =>
+    page.waitForResponse(
+      (r) => r.request().method() === 'PUT' && /\/(pages|canvas)$/.test(new URL(r.url()).pathname),
+      { timeout: 20000 },
+    );
   const { book } = await liveLogin(page, 'founder');
   await go(page, '/' + book + '/studio');
   await button(page, 'QR code').click({ timeout: 12000 });
@@ -225,7 +249,9 @@ test('A private QR resumes the intended book after form sign-in', async ({ page 
   const { id } = (await result.json()) as { id: string };
   await button(page, 'Test code').click({ timeout: 12000 });
   await expect(page.locator('oc-qr-designer .good')).toHaveText('Target available');
+  const initial = saveReceipt();
   await page.locator('oc-qr-designer button.primary').click();
+  expect((await initial).ok()).toBeTruthy();
   await expect(page.locator('oc-studio header [role=status]')).toHaveText('Saved', {
     timeout: 18000,
   });
@@ -240,5 +266,141 @@ test('A private QR resumes the intended book after form sign-in', async ({ page 
   expect((await link.getAttribute('href')) === '/app/books/' + book + '/read').toBe(true);
   await link.click();
   await expect(page.locator('oc-book-reader .paper').first()).toBeVisible();
+  const openCode = async () => {
+    await go(page, '/' + book + '/studio');
+    await page.locator('oc-studio .paper-wrap [data-kind=qr] .hit').first().press('Enter');
+    await page
+      .locator('oc-studio .tools.end')
+      .getByRole('button', { name: 'QR code', exact: true })
+      .click();
+    await expect(designer.getByRole('button', { name: 'Test code' })).toBeEnabled();
+  };
+  const effect = (method: string) =>
+    page.waitForResponse(
+      (r) => r.request().method() === method && new URL(r.url()).pathname === '/api/v1/qr/' + id,
+      { timeout: 15000 },
+    );
+  const designer = page.locator('oc-qr-designer');
+  const testCode = async () => {
+    await button(page, 'Test code').click();
+    await expect(designer.locator('.good')).toHaveText('Target available');
+  };
+  await openCode();
+  await testCode();
+  await button(page, 'Category').click();
+  const choice = designer.getByRole('combobox');
+  await expect(choice.locator('option').nth(1)).toBeAttached();
+  await choice.selectOption({ index: 1 });
+  const category = await choice.inputValue();
+  expect(category.length).toBe(36);
+  const label = (await choice.locator('option:checked').textContent())?.trim();
+  if (!label) throw new Error('Category must be labelled');
+  await button(page, 'Test code').click();
+  await expect(designer.getByRole('alert')).toBeVisible();
+  const changed = effect('PUT');
+  page.once('dialog', (d) => void d.accept());
+  await button(page, 'Change destination').click();
+  expect((await changed).ok()).toBeTruthy();
+  await expect(designer).toHaveCount(0);
+  expect(await page.evaluate((id) => window.ocProof.navigate('/qr/' + id), id)).toBe(true);
+  await expect(link).toHaveText('Category');
+  const filtered = page.waitForResponse((r) =>
+    ['/api/v1/memories/explore', '/api/v1/memories'].includes(new URL(r.url()).pathname),
+  );
+  await link.click();
+  const response = await filtered;
+  expect(response.request().method()).toBe('POST');
+  expect((response.request().postDataJSON() as { category?: string }).category === category).toBe(
+    true,
+  );
+  expect(response.ok()).toBeTruthy();
+  await expect(page.locator('.active-chips oc-chip').filter({ hasText: label })).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+  await openCode();
+  await expect(button(page, 'Category')).toHaveAttribute('aria-pressed', 'true');
+  await testCode();
+  const revoked = effect('DELETE');
+  const removed = saveReceipt();
+  page.once('dialog', (d) => void d.accept());
+  await button(page, 'Revoke code').click();
+  expect((await revoked).ok()).toBeTruthy();
+  expect((await removed).ok()).toBeTruthy();
+  await expect(page.locator('oc-studio .paper-wrap [data-kind=qr]')).toHaveCount(0);
+  await expect(page.locator('oc-studio header [role=status]')).toHaveText('Saved');
+  const unavailable = effect('GET');
+  expect(await page.evaluate((id) => window.ocProof.navigate('/qr/' + id), id)).toBe(true);
+  expect((await unavailable).status()).toBe(404);
+  await expect(link).toHaveCount(0);
+  await liveLogout(page);
+});
+
+test('A phone editor previews a panorama, moves it as a pair, reloads and separates the halves', async ({
+  page,
+}) => {
+  test.setTimeout(110000);
+  page.setDefaultTimeout(12000);
+  await liveLogin(page, 'founder');
+  await go(page, '/new');
+  await button(page, 'Open Studio').click();
+  await page.getByLabel('Book title', { exact: true }).fill('Spread');
+  await page.locator('oc-wizard footer .primary').click();
+  await page.locator('oc-wizard footer .primary').click();
+  await button(page, 'Create book').click();
+  await button(page, 'Creative Studio').click();
+  const status = page.locator('oc-studio header [role=status]');
+  const save = async (control: ReturnType<typeof button>) => {
+    const receipt = page.waitForResponse(
+      (r) => r.request().method() === 'PUT' && new URL(r.url()).pathname.endsWith('/canvas'),
+      { timeout: 20000 },
+    );
+    await control.click();
+    expect((await receipt).ok(), 'Canvas save acknowledged').toBeTruthy();
+    await expect(status).toHaveText('Saved', { timeout: 20000 });
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pages = page.locator('oc-studio .rail button').nth(3);
+  const strip = page.locator('oc-studio .strip button');
+  await pages.click();
+  for (let i = 0; i < 2; i++) {
+    await page
+      .locator('oc-studio .tools')
+      .getByRole('button', { name: 'Add page', exact: true })
+      .click();
+    await expect(page.locator('oc-studio .strip oc-scene')).toHaveCount(i + 2);
+  }
+  await strip.first().click();
+  await save(button(page, 'Pair with next page'));
+  await page.locator('oc-studio button.panorama').click();
+  const dialog = page.locator('dialog[open] .spread-editor');
+  await dialog.locator('.thumbs button').first().click({ timeout: 12000 });
+  await expect(dialog.locator('.panorama-preview img')).toHaveCount(2);
+  await dialog.locator('input[type=range]').last().press('ArrowRight');
+  await save(dialog.getByRole('button', { name: 'Apply', exact: true }));
+  const later = button(page, 'Move later');
+  await expect(page.locator('oc-studio .strip oc-scene')).toHaveCount(3);
+  await expect(later).toBeEnabled();
+  await save(later);
+  await expect(strip.nth(0).locator('[data-kind=photo]')).toHaveCount(0);
+  const path = new URL(page.url()).pathname;
+  expect(/^\/app\/books\/[a-f0-9-]{36}\/studio$/.test(path), 'Studio address before refresh').toBe(
+    true,
+  );
+  await page.reload();
+  await page.waitForFunction(() => !!window.ocProof);
+  if (await page.evaluate(() => window.ocProof.state() !== 'authenticated')) {
+    await liveLogin(page, 'founder');
+    await go(page, path.slice('/app/books'.length));
+  }
+  await expect(page.locator('oc-studio .strip oc-scene')).toHaveCount(3, { timeout: 15000 });
+  await expect(strip.nth(0).locator('[data-kind=photo]')).toHaveCount(0);
+  for (const n of [1, 2]) {
+    await expect(strip.nth(n).locator('[data-kind=photo] img')).toHaveCount(1);
+  }
+  await strip.nth(2).click();
+  await pages.click();
+  page.once('dialog', (d) => void d.accept());
+  await save(button(page, 'Separate pages'));
+  await expect(page.locator('oc-studio button.panorama')).toHaveCount(0);
+  await expect(strip.nth(2).locator('[data-kind=photo] img')).toHaveCount(1);
   await liveLogout(page);
 });

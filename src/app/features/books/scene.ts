@@ -55,6 +55,7 @@ import type { Canvas, Item } from './model';
 export class Picture {
   readonly id = input.required<string>();
   readonly qr = input(false);
+  readonly refresh = input(0);
   readonly fit = input('cover');
   readonly zoom = input<number | string>(1);
   readonly origin = input('50% 50%');
@@ -67,6 +68,7 @@ export class Picture {
     effect((cleanup) => {
       const id = this.id(),
         qr = this.qr();
+      this.refresh();
       this.url.set('');
       this.failed.set(false);
       if (!id) return;
@@ -159,7 +161,12 @@ export class Cover {
               [zoom]="e.style?.zoom ?? 1"
             />
           } @else if (e.qr) {
-            <oc-private-image [id]="e.qr" [qr]="true" fit="contain" />
+            <oc-private-image
+              [id]="e.qr"
+              [qr]="true"
+              [refresh]="qrVersions()[e.qr] ?? 0"
+              fit="contain"
+            />
           } @else if (e.kind === 'note' && !printing()) {
             <svg lucideMail aria-hidden="true"></svg>
           } @else if (e.kind === 'audio') {
@@ -298,6 +305,7 @@ export class Scene {
   readonly interactive = input(false);
   readonly printing = input(false);
   readonly codes = input(true);
+  readonly qrVersions = input<Readonly<Record<string, number>>>({});
   readonly pick = output<Item>();
   readonly activate = output<Item>();
   readonly grip = output<{ e: Item; event: PointerEvent }>();

@@ -242,7 +242,7 @@
   "retarget": "Change destination",
   "retargetHint": "This changes every copy of the code, including printed copies. Continue?",
   "revoke": "Revoke code",
-  "revokeHint": "Make all copies of this code stop working?",
+  "revokeHint": "Stop this code in every copy and remove its placements from this draft? This cannot be undone.",
   "private": "Private to us",
   "login": "Sign in to open",
   "listen": "Listen",
@@ -288,5 +288,8 @@
   "editPage": "Edit this page",
   "originalResolution": "Check original photo resolution",
   "dpi": "DPI",
-  "exportContinue": "You can leave this page. Return to export settings to check this job."
+  "exportContinue": "You can leave this page. Return to export settings to check this job.",
+  "qrCategory": "Category",
+  "qrMismatch": "The saved code differs from these settings. Reopen it to check its current destination.",
+  "qrUsage": "Placements in this draft: {count}. Other books and printed copies may also use this code."
 }

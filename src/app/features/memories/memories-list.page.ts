@@ -766,6 +766,22 @@ export class MemoriesListPage implements OnInit, OnDestroy {
   private readonly lifecycle = inject(Lifecycle);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  // Transient navigation info is never copied into history, query strings or storage.
+  private scan = this.scanFilter(
+    (this.router.currentNavigation() ?? this.router.lastSuccessfulNavigation())?.extras.info,
+  );
+  private scanFilter(info: unknown): MemoryListQuery | undefined {
+    if (!info || typeof info !== 'object') return;
+    if ('scanGallery' in info && info.scanGallery === true) return {};
+    if (
+      'scanCategory' in info &&
+      typeof info.scanCategory === 'string' &&
+      /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(info.scanCategory)
+    ) {
+      return { category: info.scanCategory };
+    }
+    return;
+  }
   protected readonly i18n = inject(I18n);
 
   protected readonly skeletonSlots = SKELETON_SLOTS;
@@ -917,7 +933,9 @@ export class MemoriesListPage implements OnInit, OnDestroy {
     this.io.cancel('main');
     this.io.cancel('filters');
     this.io.cancel('saveFilters');
-    const pos = this.handoff.position;
+    const scan = this.scan;
+    this.scan = undefined;
+    const pos = scan ? null : this.handoff.position;
     this.handoff.position = null;
     const id = qp.get('filters');
     this.filterPending = !!id;
@@ -969,7 +987,7 @@ export class MemoriesListPage implements OnInit, OnDestroy {
       this.triggerLoad(Math.min(96, Math.max(0, Number(qp.get('count') ?? pos?.count) || 0)));
     };
     if (!id) {
-      apply(pos ? (this.handoff.lastListQuery() ?? undefined) : undefined);
+      apply(scan ?? (pos ? (this.handoff.lastListQuery() ?? undefined) : undefined));
       return;
     }
     this.loading.set(true);

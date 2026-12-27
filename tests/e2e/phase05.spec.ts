@@ -1,4 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium, test, expect, type Page } from '@playwright/test';
 import { mockLogin, userId } from '../fixtures/session';
 
 const key = (n: number) => '30000000-0000-4000-9000-' + String(n).padStart(12, '0');
@@ -120,7 +122,19 @@ async function prepare(page: Page) {
     'books/generation/jobs': [],
     catalog: [],
     categories: [],
-    media: { items: [] },
+    media: pages.map((_, i) => ({
+      id: key(20 + i),
+      scope: 'shared',
+      mime: 'image/jpeg',
+      kind: 'photo',
+      size: Math.round((photos[i % 4]?.length ?? 0) * 0.75),
+      width: 640,
+      height: 540,
+      version: 1,
+      seconds: null,
+      voice: false,
+      created: '2026-05-06T12:00:00Z',
+    })),
     [root + '/manifest']: {
       ...book,
       title: design.title,
@@ -184,8 +198,22 @@ for (const locale of ['en', 'ar'])
     if (locale === 'ar') await page.getByTestId('language').click();
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
     async function proof(frame: string) {
-      for (const width of [1440, 390, 320, 820]) {
-        const height = width === 1440 ? 960 : width === 820 ? 1024 : 844;
+      const reference: Record<string, [number, number]> = {
+        '07D': [1586, 992],
+        '16D': [1200, 840],
+      };
+      const original =
+        reference[frame] ?? (/^(0[1-6]|10|13)D$/.test(frame) ? ([1536, 1024] as const) : null);
+      for (const [width, height] of [
+        ...(original ? [original] : []),
+        [1440, 960],
+        [390, 844],
+        [320, 700],
+        [768, 1024],
+        [1024, 768],
+        [844, 390],
+        [820, 1024],
+      ] as const) {
         await page.setViewportSize({ width, height });
         await page.evaluate(async () => {
           await document.fonts.ready;
@@ -193,6 +221,12 @@ for (const locale of ['en', 'ar'])
             requestAnimationFrame(() => requestAnimationFrame(() => r())),
           );
         });
+        if (frame === '22C') {
+          await page
+            .locator('oc-studio .tools [dir=auto]')
+            .first()
+            .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        }
         if (frame.startsWith('14')) {
           await page
             .locator('oc-print .pane')
@@ -202,7 +236,43 @@ for (const locale of ['en', 'ar'])
           () => document.documentElement.scrollWidth - innerWidth,
         );
         expect.soft(overflow, frame + ' at ' + width).toBeLessThanOrEqual(2);
-        if (capture && [1440, 390].includes(width))
+        if (frame === '08R' && width <= 390) {
+          const rail = await page.locator('oc-studio .rail').boundingBox();
+          const strip = await page.locator('oc-studio .strip').boundingBox();
+          if (!rail || !strip) throw new Error('Missing mobile controls');
+          expect(strip.y + strip.height).toBeLessThanOrEqual(rail.y + 1);
+          expect(rail.y + rail.height).toBeLessThanOrEqual(height + 1);
+        }
+        if (frame === '08L' && width <= 390) {
+          const grid = await page.locator('dialog[open] .picker-grid').evaluate((el) => ({
+            columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
+            height: el.querySelector('.tile-thumb')?.getBoundingClientRect().height ?? 0,
+            tile: el.querySelector('.picker-tile')?.getBoundingClientRect().height ?? 0,
+          }));
+          expect(grid.columns).toBe(3);
+          expect(grid.height).toBeGreaterThan(54);
+          expect(grid.tile).toBeGreaterThan(grid.height);
+        }
+        if (frame === '07D' && (width === 390 || width === 320 || height === 390)) {
+          const result = await page.locator('oc-studio').evaluate((el) => {
+            const theme = getComputedStyle(el.querySelector('.bookspace') ?? el);
+            const small = Array.from(
+              el.querySelectorAll('header button, .rail button, .tools button, .strip button'),
+            ).filter((b) => {
+              const box = b.getBoundingClientRect();
+              return box.width < 44 || box.height < 44;
+            });
+            return {
+              paper: theme.getPropertyValue('--bk-paper').trim(),
+              primary: theme.getPropertyValue('--bk-primary').trim(),
+              small: small.map((b) => b.getAttribute('aria-label') || b.textContent?.trim()),
+            };
+          });
+          expect
+            .soft(result, locale + ' ' + width)
+            .toEqual({ paper: '#fff5e3', primary: '#794b36', small: [] });
+        }
+        if (capture && (width === 1440 || width === 390 || width === original?.[0]))
           await page.screenshot({
             path: 'docs/ui-ux/screenshots/phase05/' + frame + '-' + locale + '-' + width + '.png',
             animations: 'disabled',
@@ -256,6 +326,26 @@ for (const locale of ['en', 'ar'])
     await go(page, root + '/studio', 'oc-studio .paper-wrap .hit');
     await proof('07D');
     const tools = page.locator('oc-studio .rail button');
+    await tools.first().click();
+    await expect(page.locator('oc-studio .tools')).toHaveCount(0);
+    await proof('08R');
+    await tools.first().click();
+    const insert = page.locator('oc-studio .tools');
+    await insert
+      .getByRole('button', { name: locale === 'ar' ? 'الوسائط' : 'Media', exact: true })
+      .click();
+    const picker = page.locator('dialog[open]').getByTestId('media-picker-dialog');
+    await expect(picker.locator('.tile-thumb img')).toHaveCount(8);
+    await picker.locator('.tile-select').first().click();
+    await expect(picker.locator('.tile-select').first()).toHaveAttribute('aria-pressed', 'true');
+    await proof('08L');
+    await picker.getByTestId('picker-cancel').click();
+    await insert
+      .getByRole('button', { name: locale === 'ar' ? 'تسجيل صوتي' : 'Record voice', exact: true })
+      .click();
+    await expect(page.locator('dialog[open] oc-voice-recorder')).toBeVisible();
+    await proof('23R');
+    await page.keyboard.press('Escape');
     await page
       .getByRole('button', { name: locale === 'ar' ? 'رمز QR' : 'QR code', exact: true })
       .click();
@@ -264,6 +354,13 @@ for (const locale of ['en', 'ar'])
     await page.keyboard.press('Escape');
     await tools.nth(3).click();
     await proof('09R');
+    await page
+      .getByRole('button', {
+        name: locale === 'ar' ? 'تغيير اسم الفصل' : 'Rename chapter',
+        exact: true,
+      })
+      .focus();
+    await proof('22C');
     await page.locator('oc-studio .tools select').first().focus();
     await proof('23L');
     await tools.nth(2).click();
@@ -399,6 +496,92 @@ test('Two touches zoom and pan the paper without moving artwork or saving a draf
     await expect(page.locator('oc-studio header [role=status]')).toHaveText('Saved');
     await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
     await expect(page.locator('oc-studio .tools')).toHaveCount(0);
+    await page.evaluate(() => window.ocProof.logout());
+  } finally {
+    await context.close();
+  }
+});
+
+// Exercise Chromium's actual tab zoom with the same isolated extension pattern as scripts/zoom.mjs.
+test('Book navigation and keyboard editing reflow at 200% in both languages', async ({
+  baseURL,
+}, info) => {
+  const ext = info.outputPath('zoom-extension');
+  await mkdir(ext, { recursive: true });
+  await writeFile(
+    join(ext, 'manifest.json'),
+    JSON.stringify({
+      manifest_version: 3,
+      name: 'Book reflow check',
+      version: '1.0',
+      background: { service_worker: 'worker.js' },
+    }),
+  );
+  await writeFile(join(ext, 'worker.js'), 'chrome.runtime.onInstalled.addListener(() => {});');
+  const context = await chromium.launchPersistentContext(info.outputPath('zoom-profile'), {
+    channel: 'chromium',
+    headless: true,
+    baseURL,
+    reducedMotion: 'reduce',
+    viewport: { width: 1440, height: 960 },
+    args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext],
+  });
+  try {
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    const page = context.pages()[0] ?? (await context.newPage());
+    await page.bringToFront();
+    await prepare(page);
+    await go(page, 'books', 'oc-library .shelf');
+    const zoom = await worker.evaluate(async () => {
+      const { tabs } = (
+        globalThis as unknown as {
+          chrome: {
+            tabs: {
+              query: (q: {
+                active: boolean;
+                lastFocusedWindow: boolean;
+              }) => Promise<{ id: number }[]>;
+              setZoom: (id: number, value: number) => Promise<void>;
+              getZoom: (id: number) => Promise<number>;
+            };
+          };
+        }
+      ).chrome;
+      const [tab] = await tabs.query({ active: true, lastFocusedWindow: true });
+      if (!tab) throw new Error('The test window must be active');
+      await tabs.setZoom(tab.id, 2);
+      return tabs.getZoom(tab.id);
+    });
+    expect(zoom).toBe(2);
+    await page.waitForFunction(() => innerWidth === 720);
+    const check = async () => {
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise<void>((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => r())),
+        );
+      });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(720);
+    };
+    for (const dir of ['ltr', 'rtl']) {
+      if (dir === 'rtl') {
+        await go(page, 'books', 'oc-library .shelf');
+        await page.getByTestId('language').click();
+      }
+      await expect(page.locator('html')).toHaveAttribute('dir', dir);
+      await check();
+      await go(page, root + '/export', 'oc-print oc-scene');
+      await check();
+      await go(page, root + '/read', 'oc-book-reader .paper');
+      await check();
+      await go(page, root + '/studio', 'oc-studio .paper-wrap .hit');
+      await page.locator('.paper-wrap [data-kind=text] .hit').press('Enter');
+      const text = page.locator('oc-studio textarea');
+      await text.focus();
+      await expect(text).toBeFocused();
+      await expect(text).toBeInViewport();
+      await check();
+    }
     await page.evaluate(() => window.ocProof.logout());
   } finally {
     await context.close();

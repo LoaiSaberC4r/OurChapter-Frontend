@@ -37,8 +37,13 @@ import type { Schema } from './model';
             >
           }
         }
-        @default {
-          <a routerLink="/app/memories">{{ 'books.gallery' | t }}</a>
+        @case ('category') {
+          <a routerLink="/app/memories" [info]="{ scanCategory: t.id }">{{
+            'books.qrCategory' | t
+          }}</a>
+        }
+        @case ('gallery') {
+          <a routerLink="/app/memories" [info]="{ scanGallery: true }">{{ 'books.gallery' | t }}</a>
         }
       }
     } @else {
@@ -94,6 +99,7 @@ export class ScanPage extends Surface {
   async resolve() {
     if (!(await this.session.revalidate()) || this.inactive()) return;
     this.io.read(this.api.request('GET /api/v1/qr/{id}', { path: { id: this.id } }), (t) => {
+      if (!['book', 'media', 'external', 'category', 'memory', 'gallery'].includes(t.kind)) return;
       if (t.kind === 'external') {
         const href = validateExternalMediaUrl(t.destination ?? '').normalizedUrl;
         if (!href) return;
@@ -131,6 +137,7 @@ export class ScanPage extends Surface {
         this.io.read(
           this.media.metadata(t.id),
           (m) => {
+            if (m.id !== t.id) return;
             this.kind.set(
               m.mime.startsWith('video/')
                 ? 'video'

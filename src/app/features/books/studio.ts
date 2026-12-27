@@ -3,6 +3,7 @@ import { Component, computed, signal, viewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
+  LucideScan,
   LucideUndo2,
   LucideRedo2,
   LucidePlus,
@@ -61,6 +62,7 @@ import { QrDesigner } from './qr';
     VoiceRecorderComponent,
     UploadCenterComponent,
     QrDesigner,
+    LucideScan,
     LucideUndo2,
     LucideRedo2,
     LucidePlus,
@@ -184,6 +186,35 @@ export class Studio extends Draft {
   readonly tentative = signal<Canvas | null>(null);
   readonly properties = ['x', 'y', 'width', 'height', 'rotation'] as const;
   readonly qrOpen = signal(false);
+  readonly qrVersions = signal<Record<string, number>>({});
+  readonly qrUses = computed(() => {
+    const id = this.selected()?.qr;
+    if (!this.qrOpen() || !id) return 0;
+    return (
+      this.work()?.pages.reduce(
+        (sum, p) => sum + p.elements.filter((e) => e.qr === id).length,
+        0,
+      ) ?? 0
+    );
+  });
+  qrChanged({ id, revoked }: { id: string; revoked: boolean }) {
+    if (this.inactive() || !this.work()) return;
+    this.qrVersions.update((v) => ({ ...v, [id]: (v[id] ?? 0) + 1 }));
+    if (!revoked) return;
+    // Revocation cannot be undone. Keep unrelated history and retire all local placements.
+    const active = (e: Item) => e.qr !== id;
+    const without = (d: Design) => ({
+      ...d,
+      pages: d.pages.map((p) =>
+        p.elements.some((e) => e.qr === id) ? { ...p, elements: p.elements.filter(active) } : p,
+      ),
+    });
+    this.edit(without(present(this.work())));
+    this.past.update((items) => items.map(without));
+    this.future.update((items) => items.map(without));
+    this.clipboard = this.clipboard.filter(active);
+    this.selection.set([]);
+  }
   readonly voiceOpen = signal(false);
   readonly recording = signal(false);
   readonly uploads = this.media.createUploadManager();
@@ -255,6 +286,8 @@ export class Studio extends Draft {
   override clear() {
     super.clear();
     this.uploads.clearAll(true);
+    this.qrVersions.set({});
+    this.qrOpen.set(false);
     this.voiceOpen.set(false);
     this.closePanorama();
     this.recording.set(false);

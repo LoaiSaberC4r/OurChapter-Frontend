@@ -36,10 +36,16 @@
             (blocked() || conflict() ? 'books.unsaved' : dirty() ? 'books.saving' : 'books.saved')
               | t
           }}</span>
-          <button [attr.aria-label]="'books.undo' | t" [disabled]="!past().length" (click)="undo()">
+          <button
+            class="history"
+            [attr.aria-label]="'books.undo' | t"
+            [disabled]="!past().length"
+            (click)="undo()"
+          >
             <svg lucideUndo2></svg>
           </button>
           <button
+            class="history"
             [attr.aria-label]="'books.redo' | t"
             [disabled]="!future().length"
             (click)="undo(true)"
@@ -112,12 +118,15 @@
             <nav class="rail">
               @for (tool of ['insert', 'edit', 'layers', 'pages', 'focus']; track tool) {
                 <button
-                  [attr.aria-pressed]="panel() === tool"
+                  [attr.aria-pressed]="tool === 'focus' ? focus() : panel() === tool"
                   (click)="
                     tool === 'focus' ? focus.set(!focus()) : panel.set(panel() === tool ? '' : tool)
                   "
                 >
                   @switch (tool) {
+                    @case ('focus') {
+                      <svg lucideScan></svg>
+                    }
                     @case ('insert') {
                       <svg lucidePlus></svg>
                     }
@@ -163,7 +172,7 @@
                       {{ 'books.sticker' | t }}
                     </button>
                     <button (click)="note()"><svg lucideMail></svg>{{ 'books.note' | t }}</button>
-                    <button (click)="qrOpen.set(true); qrDialog.open()">
+                    <button (click)="selection.set([]); qrOpen.set(true); qrDialog.open()">
                       <svg lucideQrCode></svg>{{ 'books.qr' | t }}
                     </button>
                     <button (click)="voiceOpen.set(true); voiceDialog.open()">
@@ -268,6 +277,7 @@
                   >
                     <oc-scene
                       [page]="tentative() ?? p"
+                      [qrVersions]="qrVersions()"
                       [edit]="true"
                       [selected]="selection()"
                       [remote]="peer()?.element ?? null"
@@ -737,13 +747,14 @@
           <footer class="strip">
             @for (x of strip(); track x.page.id) {
               <button [attr.aria-pressed]="index() === x.i" (click)="selectPage(x.i)">
-                <oc-scene [page]="x.page" />{{ i.number(x.i + 1) }}
+                <oc-scene [page]="x.page" [qrVersions]="qrVersions()" />{{ i.number(x.i + 1) }}
               </button>
             }
             <button (click)="addPage()">{{ 'books.addPage' | t }}</button>
           </footer>
         }
         <oc-media-picker-dialog
+          class="compact-picker"
           [allowedTypes]="allowed()"
           [mode]="placement() === 'insert' ? 'multiple' : 'single'"
           (confirmed)="picked($event)"
@@ -862,8 +873,9 @@
               [size]="d.size ?? 'A4'"
               [landscape]="!!d.landscape"
               [existing]="selected()?.qr ?? null"
+              [uses]="qrUses()"
               (created)="insert([$event]); qrDialog.close()"
-              (finished)="qrDialog.close()"
+              (finished)="qrChanged($event); qrDialog.close()"
             />
           }
         </oc-modal>
