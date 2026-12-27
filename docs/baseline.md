@@ -1,3 +1,7 @@
+# OC-MASTER-008 · Phase 05 draft
+
+The reviewed bases are frontend `029a4dd3e8e956066064498e8d9a5258482109da` and backend `47bfb78bec9b72650f56ca5ffacc3ed6500e7774`. The new [pin](../contracts/baseline.json) points at `3213134c48228525a6aadbb7b4655b3ae998d9b8` with 222 operations. The [Phase 05 ledger](verification/OC-MASTER-008.md) lists implemented scope and remaining gates. Prior baselines follow.
+
 # OC-MASTER-007 baseline
 
 The owner authorized both repositories. Frontend base `d33712b628d6fb4936fa1ee6f8e6b88170c6ed66` and backend base `f2acd8d2b6650e8b0858727997d562060d561c90` were clean and matched the merged remote branches. The reviewed [contract pin](../contracts/baseline.json) is `7e24d9e0130acf6e3a8b7365330897ce15516d88` with 216 operations. See [verification](verification/OC-MASTER-007.md). Earlier entries describe their own releases.

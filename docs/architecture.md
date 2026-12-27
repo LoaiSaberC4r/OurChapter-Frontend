@@ -44,3 +44,7 @@ The compiler-based [checker](../scripts/architecture.mjs) resolves TypeScript pa
 5. [Editorial design](adr/editorial-ui.md)
 6. [SignalR](adr/008-realtime.md)
 7. [Studio engine](adr/009-studio.md)
+
+## Phase 05 book routes
+
+The lazy books feature owns the shelf, wizard, Studio, reader, history and publishing surfaces. The public QR entry resolves a validated identifier only after authentication. Document-scoped components are recreated on ID changes. A Surface owns cancellable requests, and Draft keeps the current immutable scene, bounded undo and a single in-flight command in memory. The physical canvas uses saved coordinates independent of interface direction. The reader selects a row from the scoped manifest and requests only visible pages. The server remains the authority for media availability, grants, job outcomes and conflicts. See [decisions and limits](verification/OC-MASTER-008.md).

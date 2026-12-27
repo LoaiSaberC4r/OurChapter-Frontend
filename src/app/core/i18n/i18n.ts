@@ -25,6 +25,7 @@ export const namespaces = [
   'media',
   'categories',
   'memories',
+  'books',
 ] as const;
 type Namespace = (typeof namespaces)[number] | 'ui-catalog' | 'proof' | 'transport';
 export type MessageKey = `${Namespace}.${string}`;

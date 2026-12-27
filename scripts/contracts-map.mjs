@@ -10,12 +10,12 @@ const groups = {
   tags: ['M05 M07', '/app/memories', 2],
   search: ['M07', '/app/memories', 2],
   categories: ['M04', '/app/categories', 2, 'UX-G04'],
-  books: ['M08', '/app/books', 3],
+  books: ['M08', '/app/books', 5],
   interactions: ['M11', '/app/memories /app/memories/:id', 4],
   activity: ['M11', '/app/home', 2],
   activities: ['M11', '/app/home', 2],
   exports: ['M12 M21', '/app/exports/:id', 4, 'UX-G08'],
-  qr: ['M13', '/qr/:id', 4, 'UX-G08'],
+  qr: ['M13', '/app/books/:id/studio /qr/:id', 5, 'UX-G08'],
   journey: ['M14 M16', '/app/journey', 4],
   capsules: ['M15', '/app/capsules', 4],
   notifications: ['M17', '/app/notifications', 4],
@@ -29,7 +29,7 @@ const groups = {
 
 function journey(route, method) {
   if (route === '/api/v1/books/{id}' && method === 'GET')
-    return ['M08 M17', '/app/journey/linked-book/:id', 4];
+    return ['M08 M17', '/app/books/:id /app/journey/linked-book/:id', 5];
   const [, , , group, resource, action] = route.split('/');
   if (group === 'auth') {
     return [
@@ -39,15 +39,24 @@ function journey(route, method) {
     ];
   }
   if (group === 'account' && !resource) return ['M01 M22', '/app/settings/profile', 1];
+  if (group === 'exports' && resource !== 'account')
+    return ['M12 M21', '/app/books/:id/export /app/settings/data', 5, 'UX-G08'];
   if (group === 'books') {
-    if (resource === 'quick') return ['M08', '/app/books/quick', 3];
+    if (resource === 'generation' || (!resource && method === 'POST'))
+      return ['M08 M09', '/app/books/new', 5];
+    if (action === 'manifest' || action === 'bookmark' || (action === 'pages' && method === 'GET'))
+      return ['M10', '/app/books/:id/read', 5];
+    if (['duplicate', 'reopen', 'activities'].includes(action) || (!action && resource === '{id}'))
+      return ['M08 M18', '/app/books/:id', 5];
+    if (resource === 'quick')
+      return ['M08', 'legacy quick endpoint, superseded by generation jobs', 5];
     if (resource === 'automatic') return ['M07 M08', '/app/memories?view=book', 4];
-    if (resource === 'playback') return ['M10', '/app/books/:id/read', 3];
-    if (action === 'preview') return ['M12', '/app/books/:id/export', 4, 'UX-G06'];
+    if (resource === 'playback') return ['M10', '/app/books/:id/read', 5];
+    if (action === 'preview') return ['M12', '/app/books/:id/export', 5, 'UX-G06'];
     if (action === 'revisions' || action === 'versions')
-      return ['M18', '/app/books/:id/versions', 3];
+      return ['M18', '/app/books/:id/versions', 5];
     if (resource === '{id}')
-      return ['M08 M09', '/app/books/:id/studio', 3, action === 'canvas' ? 'UX-G06 UX-G07' : ''];
+      return ['M08 M09', '/app/books/:id/studio', 5, action === 'canvas' ? 'UX-G06 UX-G07' : ''];
   }
   if (group === 'media' && !resource) return ['M06', '/app/media', 2, 'UX-G02'];
   if (group === 'journey' && resource === '{mode}') return ['M14', '/app/journey', 4, 'UX-G05'];
@@ -108,9 +117,11 @@ export function coverage(rows) {
       'ApiOperations[' + JSON.stringify(name) + ']',
       screen,
       'WP-02 / phase ' + phase,
-      integrated
-        ? 'wired in Phase 04, see verification ledger for evidence'
-        : 'typed client ready; feature status in ledger',
+      phase === 5
+        ? 'Phase 05 scope, see OC-MASTER-008 for per-flow evidence'
+        : integrated
+          ? 'wired in Phase 04, see verification ledger for evidence'
+          : 'typed client ready; feature status in ledger',
       'contracts:check ' + name,
       gap,
       fields.includes('operation') ? 'operation' : '',

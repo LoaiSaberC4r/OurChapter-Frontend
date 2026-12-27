@@ -312,6 +312,56 @@ type PickerAllowedKind = Exclude<MediaFilterKind, 'all'>;
       overflow-y: auto;
       padding: var(--s1);
     }
+    :host(.compact-picker) .search-wrap button {
+      flex: none;
+      white-space: nowrap;
+    }
+    :host(.compact-picker) .filter-chips [aria-pressed='true'] {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    :host(.compact-picker) .picker-footer {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 1;
+      background: var(--surface);
+      padding-block-end: var(--s2);
+    }
+    :host(.compact-picker) .picker-grid {
+      grid-auto-rows: max-content;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+    }
+    :host(.compact-picker) .tile-select {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    :host(.compact-picker) .tile-thumb {
+      inline-size: 100%;
+    }
+    :host(.compact-picker) .preview-btn {
+      min-inline-size: 44px;
+      min-block-size: 44px;
+      padding: 0;
+    }
+    @media (max-width: 600px) {
+      :host(.compact-picker) .picker-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--s2);
+      }
+      :host(.compact-picker) .tile-caption {
+        grid-template-columns: minmax(0, 1fr);
+        padding: var(--s1);
+        font-size: 12px;
+      }
+      :host(.compact-picker) .tile-caption small {
+        overflow-wrap: anywhere;
+      }
+      :host(.compact-picker) .check-badge {
+        inset-block-start: auto;
+        inset-block-end: var(--s1);
+        inset-inline-start: var(--s1);
+      }
+    }
     .picker-tile {
       position: relative;
       border: 1px solid var(--border);

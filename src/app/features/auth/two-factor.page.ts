@@ -1,3 +1,4 @@
+import { ScanReturn } from '@core/auth/scan-return';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -151,6 +152,7 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
 })
 export class TwoFactorPage implements OnDestroy {
   private readonly session = inject(SessionCoordinator);
+  private readonly scan = inject(ScanReturn);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly host = inject(ElementRef<HTMLElement>);
@@ -253,6 +255,12 @@ export class TwoFactorPage implements OnDestroy {
         return;
       }
       const membership = this.session.membership();
+      const scan = this.scan.take();
+      if (scan && (membership.kind === 'active' || membership.kind === 'pending')) {
+        await this.router.navigate(['/qr', scan], { replaceUrl: true });
+        return;
+      }
+
       if (returnUrl !== '/') {
         const isMember = membership.kind === 'pending' || membership.kind === 'active';
         if (

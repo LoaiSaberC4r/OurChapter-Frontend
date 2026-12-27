@@ -131,6 +131,8 @@ try {
     if (await db.Database.CanConnectAsync()) throw new InvalidOperationException("Unexpected preexisting fixture database.");
     created = true;
     await db.Database.MigrateAsync();
+    var seed = await File.ReadAllTextAsync(Path.Combine(args[0], "scripts", "studio-catalog.sql"));
+    await db.Database.ExecuteSqlRawAsync(seed.Replace("{", "{{").Replace("}", "}}"));
     db.Catalog.Add(CatalogItem.Create("category","Journey","رحلة",null));
     db.Catalog.Add(CatalogItem.Create("space-theme","Warm Linen","كتان دافئ",null));
     await db.SaveChangesAsync();
@@ -144,7 +146,8 @@ try {
     }
     if (server.HasExited) throw new InvalidOperationException("Fixture port in use.");
     if (published != null) {
-        foreach(var route in new[]{"app/memories","app/memories?view=book","app/memories/"+Guid.NewGuid(),"app/notifications","app/journey","app/journey?mode=map","app/journey/linked-book/"+Guid.NewGuid(),"app/recovery","app/capsules","app/capsules/new","app/capsules/"+Guid.NewGuid(),"app/capsules/"+Guid.NewGuid()+"/edit"}) {
+        var edition = "app/books/" + Guid.NewGuid();
+        foreach(var route in new[]{"app/books","app/books/new",edition,edition+"/studio",edition+"/versions",edition+"/read",edition+"/export","qr/"+Guid.NewGuid(),"app/memories","app/memories?view=book","app/memories/"+Guid.NewGuid(),"app/notifications","app/journey","app/journey?mode=map","app/journey/linked-book/"+Guid.NewGuid(),"app/recovery","app/capsules","app/capsules/new","app/capsules/"+Guid.NewGuid(),"app/capsules/"+Guid.NewGuid()+"/edit"}) {
             using var html=await client.GetAsync(route);
             if(!html.IsSuccessStatusCode || html.Content.Headers.ContentType?.MediaType!="text/html" || !html.Headers.Contains("Content-Security-Policy")) throw new InvalidOperationException("SPA routing failed");
         }
@@ -153,7 +156,7 @@ try {
         if ((await client.GetAsync("api/v1/account")).StatusCode!=HttpStatusCode.Unauthorized ||
             (await client.GetAsync("missing.js")).StatusCode!=HttpStatusCode.NotFound)
             throw new InvalidOperationException("Fallback crossed an API or static boundary");
-        Console.WriteLine($"Published {info.Environment["DOTNET_ENVIRONMENT"]} API ready. Twelve SPA links, service worker, missing script and protected API verified.");
+        Console.WriteLine($"Published {info.Environment["DOTNET_ENVIRONMENT"]} API ready. Twenty SPA links, service worker, missing script and protected API verified.");
     }
     if(samples!=null){Stage("idle");await Task.Delay(4000);Stage("seed");}
     var regenerated = Environment.GetEnvironmentVariable("OC_OPENAPI");

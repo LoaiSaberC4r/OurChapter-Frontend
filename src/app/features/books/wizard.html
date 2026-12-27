@@ -1,0 +1,394 @@
+@if (!inactive()) {
+  <section class="bookspace stack">
+    <a class="plain" routerLink="/app/books">{{ 'books.library' | t }}</a>
+    @if (io.error(); as err) {
+      <p role="alert">
+        {{ err | t }}
+        @if (retry(); as replay) {
+          <button (click)="replay()">{{ 'common.retry' | t }}</button>
+        }
+      </p>
+    }
+    @if (result(); as id) {
+      <article class="pane stack choices">
+        <svg lucideCheck></svg>
+        <h1>{{ 'books.created' | t }}</h1>
+        <b>{{ 'books.draft' | t }}</b>
+        <oc-cover [title]="title()" [photo]="proposal()?.design?.cover || cover()" />
+        <button class="primary" (click)="go('studio', id)">{{ 'books.studio' | t }}</button><button
+          (click)="go('read', id)"
+        >
+          {{ 'books.preview' | t }}
+        </button>
+      </article>
+    } @else {
+      @if (step() > 0) {
+        <header class="row split">
+          <h1>{{ 'books.' + steps[step() - 1] | t }}</h1>
+          <div class="row">
+            @for (s of steps; track s; let j = $index) {
+              <button
+                class="step"
+                [attr.aria-current]="j + 1 === step() ? 'step' : null"
+                [disabled]="j + 1 >= step() || io.busy() || !!job() || (!quick() && j === 0)"
+                (click)="step.set(j + 1)"
+                [attr.aria-label]="'books.' + s | t"
+              >
+                {{ i.number(j + 1) }}
+              </button>
+            }
+          </div>
+        </header>
+      }
+      @switch (step()) {
+        @case (0) {
+          <div class="choices">
+            <h1>{{ 'books.create' | t }}</h1>
+            <p>{{ 'books.start' | t }}</p>
+            <div class="tiles">
+              @for (c of choices; track c.title; let j = $index) {
+                <div class="pane stack choice">
+                  <div class="art">
+                    @switch (j) {
+                      @case (0) {
+                        <svg lucideImages></svg>
+                      }
+                      @case (1) {
+                        <svg lucideBookOpen></svg>
+                      }
+                      @default {
+                        <svg lucideLibrary></svg>
+                      }
+                    }
+                  </div>
+                  <h2>{{ c.title | t }}</h2>
+                  <p>{{ c.hint | t }}</p>
+                  <button [class.primary]="j === 0" (click)="start(j === 2 ? -1 : j + 1)">
+                    {{ c.action | t }}
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+          @for (id of pending(); track id; let j = $index) {
+            <button (click)="watch(id)">{{ 'books.pending' | t }} {{ i.number(j + 1) }}</button>
+          }
+        }
+        @case (-1) {
+          <h1>{{ 'books.copy' | t }}</h1>
+          <input
+            type="search"
+            [attr.aria-label]="'books.search' | t"
+            [placeholder]="'books.search' | t"
+            [ngModel]="search()"
+            (ngModelChange)="search.set($event); load()"
+          />
+          <div class="tiles">
+            @for (b of copies(); track b.id) {
+              <button class="stack" [disabled]="io.busy()" (click)="copy(b.id)">
+                <oc-cover [title]="b.title" [photo]="b.coverMediaId" />{{ b.title }}
+              </button>
+            } @empty {
+              <p>{{ 'books.empty' | t }}</p>
+            }
+          </div>
+          <div class="row">
+            <button (click)="back()">{{ 'books.back' | t }}</button><button
+              [disabled]="!offset()"
+              (click)="load(offset() - 50)"
+            >
+              {{ 'books.earlierResults' | t }}</button
+            ><button [disabled]="copies().length < 50" (click)="load(offset() + 50)">
+              {{ 'books.moreResults' | t }}
+            </button>
+          </div>
+        }
+        @case (1) {
+          <div class="pick">
+            <div class="stack">
+              <div class="row">
+                <button (click)="detail.set(null)" [attr.aria-pressed]="!detail()">
+                  {{ 'books.memories' | t }}
+                </button>
+                <button (click)="pickingCover.set(false); picker.open()">
+                  {{ 'books.photos' | t }}
+                </button>
+              </div>
+              @if (detail(); as m) {
+                <h2 dir="auto">{{ m.content.title }}</h2>
+                <div class="results">
+                  @for (id of m.content.photos; track id) {
+                    <button [attr.aria-pressed]="has(m.id + id)" (click)="part(id)">
+                      <oc-private-image [id]="id" />{{ 'books.photo' | t }}
+                      {{ i.number($index + 1) }}
+                    </button>
+                  }
+                </div>
+                <button (click)="detail.set(null)">{{ 'books.back' | t }}</button>
+              } @else {
+                <div class="tiles">
+                  <input
+                    type="search"
+                    [attr.aria-label]="'books.search' | t"
+                    [placeholder]="'books.search' | t"
+                    [ngModel]="search()"
+                    (ngModelChange)="search.set($event); load()"
+                  />
+                  <input
+                    type="text"
+                    maxlength="4"
+                    inputmode="numeric"
+                    [attr.aria-label]="'books.year' | t"
+                    [placeholder]="'books.year' | t"
+                    [ngModel]="year()"
+                    (ngModelChange)="year.set($event); load()"
+                  />
+                  <select
+                    [attr.aria-label]="'books.category' | t"
+                    [ngModel]="category()"
+                    (ngModelChange)="category.set($event); load()"
+                  >
+                    <option value="">{{ 'books.category' | t }}</option>
+                    @for (c of cats(); track c.id) {
+                      <option [value]="c.id">{{ c.name }}</option>
+                    }
+                  </select>
+                  <button [attr.aria-pressed]="fav()" (click)="fav.set(!fav()); load()">
+                    {{ 'books.favorite' | t }}
+                  </button>
+                </div>
+                <div class="results">
+                  @for (m of rows(); track m.id) {
+                    <article>
+                      <button [attr.aria-pressed]="has(m.id)" (click)="whole(m)">
+                        <oc-private-image [id]="m.primary" /><b dir="auto">{{ m.title }}</b
+                        ><br /><small>{{ i.civil(m.date) }}</small>
+                      </button>
+                      <button class="plain" (click)="open(m)">
+                        {{ 'books.selectPhotos' | t }}
+                      </button>
+                    </article>
+                  } @empty {
+                    <p>{{ (io.loading() ? 'common.loading' : 'books.empty') | t }}</p>
+                  }
+                </div>
+                <div class="row">
+                  <button [disabled]="!offset()" (click)="load(offset() - 12)">
+                    {{ 'books.earlierResults' | t }}</button><button
+                    [disabled]="rows().length < 12"
+                    (click)="load(offset() + 12)"
+                  >
+                    {{ 'books.moreResults' | t }}
+                  </button>
+                </div>
+              }
+            </div>
+            <aside class="pane stack tray">
+              <h2>{{ 'books.selected' | t: { count: tray().length } }}</h2>
+              @for (e of tray(); track e.key; let j = $index) {
+                <div>
+                  <div class="row">
+                    <oc-private-image [id]="e.photo" /><b dir="auto">{{ e.title }}</b>
+                  </div>
+                  <div class="row">
+                    <button
+                      [disabled]="$first"
+                      [attr.aria-label]="'books.up' | t"
+                      (click)="move(j, -1)"
+                    >
+                      ↑</button
+                    ><button
+                      [disabled]="$last"
+                      [attr.aria-label]="'books.down' | t"
+                      (click)="move(j, 1)"
+                    >
+                      ↓
+                    </button>
+                    <button class="plain" (click)="remove(e.key)">{{ 'books.remove' | t }}</button>
+                  </div>
+                </div>
+              }
+              @if (tray().length) {
+                <button (click)="reset()">{{ 'books.clear' | t }}</button>
+              }
+            </aside>
+          </div>
+        }
+        @case (2) {
+          <div class="two">
+            <div class="pane stack">
+              <label
+                >{{ 'books.title' | t }}<input maxlength="200" required [(ngModel)]="title"
+              /></label>
+              <label
+                >{{ 'books.description' | t
+                }}<textarea maxlength="10000" [(ngModel)]="description"></textarea>
+              </label>
+              <label
+                >{{ 'books.dedication' | t
+                }}<textarea rows="3" maxlength="2000" [(ngModel)]="dedication"></textarea>
+              </label>
+              <h3>{{ 'books.size' | t }}</h3>
+              <div class="row">
+                @for (s of ['A4', 'A5', 'square']; track s) {
+                  <button
+                    [attr.aria-pressed]="size() === s"
+                    (click)="size.set(s); landscape.set(false)"
+                  >
+                    {{ 'books.' + s | t }}
+                  </button>
+                }
+              </div>
+              @if (size() !== 'square') {
+                <label
+                  ><input type="checkbox" [(ngModel)]="landscape" />{{
+                    'books.landscape' | t
+                  }}</label
+                >
+              }
+              <label
+                >{{ 'books.language' | t
+                }}<select [(ngModel)]="language">
+                  <option value="ar">{{ 'books.ar' | t }}</option>
+                  <option value="en">{{ 'books.en' | t }}</option>
+                </select></label
+              >
+            </div>
+            <div class="pane stack">
+              <h2>{{ 'books.cover' | t }}</h2>
+              <oc-cover [title]="title()" [photo]="cover()" />
+              <div class="strip">
+                <button (click)="pickingCover.set(true); picker.open()">
+                  {{ 'books.chooseCover' | t }}
+                </button>
+                @for (e of tray(); track e.key) {
+                  <button
+                    [attr.aria-label]="e.title"
+                    [attr.aria-pressed]="cover() === e.photo"
+                    (click)="cover.set(e.photo)"
+                  >
+                    <oc-private-image style="inline-size: 80px; aspect-ratio: 1" [id]="e.photo" />
+                  </button>
+                }
+              </div>
+              @if (cover()) {
+                <button (click)="cover.set('')">{{ 'books.remove' | t }}</button>
+              }
+            </div>
+          </div>
+        }
+        @case (3) {
+          <div class="two">
+            <div class="pane stack">
+              @if (quick()) {
+                @for (kind of ['theme', 'template']; track kind) {
+                  <h2>{{ 'books.' + kind | t }}</h2>
+                  <div class="tiles">
+                    @for (c of catalog(); track c.id) {
+                      @if (c.kind === kind) {
+                        <button
+                          [attr.aria-pressed]="(kind === 'theme' ? theme() : template()) === c.id"
+                          (click)="
+                            kind === 'theme'
+                              ? theme.set(theme() === c.id ? '' : c.id)
+                              : template.set(template() === c.id ? '' : c.id)
+                          "
+                        >
+                          <span class="swatch" [style.background-color]="swatch(c)"></span
+                          >{{ i.locale() === 'ar' ? c.arabic : c.english }}
+                        </button>
+                      }
+                    }
+                  </div>
+                }
+                <label
+                  >{{ 'books.distribute' | t
+                  }}<select [(ngModel)]="style">
+                    @for (s of ['balanced', 'compact', 'photoFirst', 'storyFirst']; track s) {
+                      <option [value]="s">{{ 'books.' + s | t }}</option>
+                    }
+                  </select></label
+                >
+              } @else {
+                <h2>{{ 'books.studio' | t }}</h2>
+                <p>{{ 'books.studioHint' | t }}</p>
+              }
+            </div>
+            <div class="preview">
+              <oc-cover [title]="title()" [photo]="cover() || tray()[0]?.photo" />
+            </div>
+          </div>
+        }
+        @case (4) {
+          @if (quick() && !proposal()) {
+            @if (failed()) {
+              <p role="alert">{{ 'books.failed' | t }}</p>
+              <button (click)="back()">{{ 'books.back' | t }}</button>
+            } @else {
+              <p role="status">{{ 'books.preparing' | t }}</p>
+              <progress></progress>
+              <button (click)="watch(job())">{{ 'common.retry' | t }}</button><button
+                (click)="cancel()"
+              >
+                {{ 'books.cancel' | t }}
+              </button>
+            }
+          } @else {
+            @let d = proposal()?.design ?? design();
+            <div class="two">
+              <div class="pane stack">
+                <h2 dir="auto">{{ d.title }}</h2>
+                <p>
+                  {{ 'books.pages' | t: { count: d.pages.length } }} · {{ d.size }} ·
+                  {{ 'books.' + d.language | t }}
+                </p>
+                <p>{{ 'books.draftHint' | t }}</p>
+                @if (proposal()?.warnings?.length) {
+                  <p>{{ 'books.warnings' | t: { count: proposal()?.warnings?.length ?? 0 } }}</p>
+                }
+              </div>
+              <div class="preview stack">
+                @if (d.pages[page()]; as p) {
+                  <oc-scene [page]="p" />
+                }
+                <div class="row">
+                  <button [disabled]="page() === 0" (click)="page.set(page() - 1)">
+                    {{ 'common.previous' | t }}</button>{{ i.number(page() + 1)
+                  }}<button
+                    [disabled]="page() >= d.pages.length - 1"
+                    (click)="page.set(page() + 1)"
+                  >
+                    {{ 'common.next' | t }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          }
+        }
+      }
+      @if (step() > 0 && (!job() || proposal())) {
+        <footer class="dock row split">
+          <button (click)="back()" [disabled]="io.busy()">{{ 'books.back' | t }}</button>
+          <button
+            class="primary"
+            [disabled]="
+              io.busy() ||
+              !!retry() ||
+              (step() === 1 && !tray().length) ||
+              (step() === 2 && !title().trim())
+            "
+            (click)="step() === 4 ? create() : step() === 3 ? generate() : step.set(step() + 1)"
+          >
+            {{ (step() === 4 ? 'books.create' : 'common.next') | t }}
+          </button>
+        </footer>
+      }
+    }
+    <oc-media-picker-dialog
+      #picker
+      [allowedTypes]="['photo']"
+      [mode]="pickingCover() ? 'single' : 'multiple'"
+      (confirmed)="pick($event)"
+    />
+  </section>
+}

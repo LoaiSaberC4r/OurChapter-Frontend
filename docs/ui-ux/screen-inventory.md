@@ -1,5 +1,7 @@
 # Screen inventory and delivery boundaries
 
+Phase 05 adds books, books/new, books/:id, books/:id/studio, books/:id/read, books/:id/versions, books/:id/export and the private scan landing at /qr/:id. See the [screen-to-test matrix](../verification/OC-MASTER-008.md) and [218 frame rows](../verification/OC-MASTER-008-visual.csv). These entries are in review.
+
 Use the [operation ledger](../api/operation-coverage.csv) for current transport ownership and the [Phase 04.1 ledger](../verification/OC-MASTER-007.md) for implemented scope and limits. The Phase 04.1 additions cover the explorer, timeline and reader (body-only exploration and opaque filters), bulk and recovery (recent jobs), S23 (places and exact pin members) and notification settings (push reconciliation). Earlier planning rows are historical. Authenticated paths below are relative to /app. The proof applications remain development-only.
 
 | Surface | Entry | Reads and actions |

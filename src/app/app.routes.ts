@@ -33,6 +33,12 @@ export const routes: Routes = [
       import('./features/invitations/invitations.routes').then((m) => m.INVITATION_ROUTES),
   },
   {
+    path: 'qr/:id',
+    loadComponent: () => import('./features/books/scan.routes').then((m) => m.ScanPage),
+    title: 'books.private',
+    data: { ...info('books.private'), documentScope: true },
+  },
+  {
     path: 'app',
     loadComponent: workspaceLayout,
     children: [
@@ -40,6 +46,10 @@ export const routes: Routes = [
         path: '',
         pathMatch: 'full',
         redirectTo: 'home',
+      },
+      {
+        path: 'books',
+        loadChildren: () => import('./features/books/books.routes').then((m) => m.BOOK_ROUTES),
       },
       {
         path: 'home',

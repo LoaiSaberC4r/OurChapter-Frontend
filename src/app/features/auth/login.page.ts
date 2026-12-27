@@ -1,3 +1,4 @@
+import { ScanReturn } from '@core/auth/scan-return';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -151,6 +152,7 @@ import {
 })
 export class LoginPage implements OnDestroy {
   private readonly session = inject(SessionCoordinator);
+  private readonly scan = inject(ScanReturn);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -298,6 +300,12 @@ export class LoginPage implements OnDestroy {
       return;
     }
     const membership = this.session.membership();
+    const scan = this.scan.take();
+    if (scan && (membership.kind === 'active' || membership.kind === 'pending')) {
+      await this.router.navigate(['/qr', scan], { replaceUrl: true });
+      return;
+    }
+
     if (this.returnUrl !== '/') {
       const isMember = membership.kind === 'pending' || membership.kind === 'active';
       if (this.returnUrl === '/onboarding' && membership.kind === 'unpaired') {
