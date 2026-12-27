@@ -223,7 +223,7 @@ export abstract class Draft extends Surface {
           +incoming.version === +b.version &&
           same(visibility(b.design), visibility(incoming.design))
         ) {
-          if (resume || this.after) this.proceed();
+          if (this.dirty() || resume || this.after) this.proceed();
           return;
         }
         this.past.set([]);
@@ -245,6 +245,7 @@ export abstract class Draft extends Surface {
             return;
           }
           this.book.set(incoming);
+          this.conflict.set(null);
           this.stage(merged.design);
         } else {
           this.book.set(incoming);

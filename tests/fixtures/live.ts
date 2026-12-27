@@ -9,6 +9,12 @@ function inputs(who: Actor) {
     throw new Error('Run the disposable live fixture first.');
   return { email: who + '-' + fixture + '@example.test', password };
 }
+export async function liveFormLogin(page: Page, who: Actor) {
+  const credentials = inputs(who);
+  await page.getByTestId('login-email').fill(credentials.email);
+  await page.getByTestId('login-password').fill(credentials.password);
+  await page.getByTestId('login-submit').click();
+}
 export async function liveLogin(page: Page, who: Actor) {
   if (!page.url().startsWith('http://localhost:4200/')) await page.goto('/');
   await page.waitForFunction(() => !!window.ocProof);

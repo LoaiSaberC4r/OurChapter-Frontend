@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { liveLogin, liveLogout } from '../fixtures/live';
+import { liveFormLogin, liveLogin, liveLogout } from '../fixtures/live';
 async function go(page: Page, path: string) {
   expect(await page.evaluate((url) => window.ocProof.navigate(url), '/app/books' + path)).toBe(
     true,
@@ -138,4 +138,107 @@ test('Two readers join the same revision, turn together and hand over control wh
     await peerContext.close();
     await outsideContext.close();
   }
+});
+
+test('Concurrent editors decide an overlap and replay a lost acknowledgement only on request', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ baseURL }),
+    peer = await context.newPage();
+  let release = () => {};
+  const barrier = new Promise<void>((done) => (release = done));
+  try {
+    const { book } = await liveLogin(page, 'founder');
+    await liveLogin(peer, 'partner');
+    const path = '/' + book + '/studio';
+    await Promise.all([go(page, path), go(peer, path)]);
+    const title = (p: Page) => p.locator('oc-studio input.name');
+    const status = (p: Page) => p.locator('oc-studio header [role=status]');
+    await Promise.all([expect(title(page)).toBeVisible(), expect(title(peer)).toBeVisible()]);
+    const endpoint = '**/api/v1/books/' + book + '/canvas';
+    let held = false;
+    await page.route(
+      endpoint,
+      async (route) => {
+        held = true;
+        await barrier;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await title(page).fill('First editor');
+    await expect.poll(() => held).toBe(true);
+    await title(peer).fill('Partner edit');
+    await expect(status(peer)).toHaveText('Saved', { timeout: 18000 });
+    release();
+    await expect(page.locator('oc-studio .conflict')).toBeVisible({ timeout: 18000 });
+    await expect(button(page, 'Confirm merge')).toBeDisabled();
+    for (const choice of await page.getByRole('radio', { name: 'Current shared version' }).all())
+      await choice.check();
+    await button(page, 'Confirm merge').click();
+    await expect(status(page)).toHaveText('Saved', { timeout: 18000 });
+    await expect(title(page)).toHaveValue('Partner edit');
+    let writes = 0,
+      first = '',
+      same = false;
+    await page.route(endpoint, async (route) => {
+      const payload = route.request().postDataJSON() as { operation: string };
+      writes++;
+      if (writes === 1) {
+        first = payload.operation;
+        const response = await route.fetch({ maxRetries: 0 });
+        expect(response.status()).toBe(200);
+        await route.abort('failed');
+      } else {
+        same = first === payload.operation;
+        await route.continue();
+      }
+    });
+    await title(page).fill('Our journal');
+    await expect(status(page)).toHaveText('Unsaved changes', { timeout: 16000 });
+    expect(writes).toBe(1);
+    await button(page, 'Try again').click({ timeout: 12000 });
+    await expect(status(page)).toHaveText('Saved', { timeout: 16000 });
+    expect(writes).toBe(2);
+    expect(same).toBe(true);
+    await expect(title(peer)).toHaveValue('Our journal', { timeout: 18000 });
+    await liveLogout(page);
+  } finally {
+    release();
+    await context.close();
+  }
+});
+
+test('A private QR resumes the intended book after form sign-in', async ({ page }) => {
+  const { book } = await liveLogin(page, 'founder');
+  await go(page, '/' + book + '/studio');
+  await button(page, 'QR code').click({ timeout: 12000 });
+  const created = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/qr',
+    { timeout: 15000 },
+  );
+  await button(page, 'Generate code').click({ timeout: 12000 });
+  const result = await created;
+  expect(result.ok()).toBeTruthy();
+  const { id } = (await result.json()) as { id: string };
+  await button(page, 'Test code').click({ timeout: 12000 });
+  await expect(page.locator('oc-qr-designer .good')).toHaveText('Target available');
+  await page.locator('oc-qr-designer button.primary').click();
+  await expect(page.locator('oc-studio header [role=status]')).toHaveText('Saved', {
+    timeout: 18000,
+  });
+  await liveLogout(page);
+  await page.goto('/qr/' + id);
+  await expect(button(page, 'Sign in to open')).toBeVisible();
+  await expect(page.locator('oc-scan a')).toHaveCount(0);
+  await button(page, 'Sign in to open').click();
+  await liveFormLogin(page, 'founder');
+  const link = page.locator('oc-scan a');
+  await expect(link).toHaveText('Read book', { timeout: 15000 });
+  expect((await link.getAttribute('href')) === '/app/books/' + book + '/read').toBe(true);
+  await link.click();
+  await expect(page.locator('oc-book-reader .paper').first()).toBeVisible();
+  await liveLogout(page);
 });
