@@ -1,6 +1,14 @@
 import { type ApplicationRef, ErrorHandler } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { provideRouter, TitleStrategy, withInMemoryScrolling, type Routes } from '@angular/router';
+import {
+  BaseRouteReuseStrategy,
+  RouteReuseStrategy,
+  type ActivatedRouteSnapshot,
+  provideRouter,
+  TitleStrategy,
+  withInMemoryScrolling,
+  type Routes,
+} from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { API_BASE, config } from '@core/config/config';
 import { applyDirection, initialLocale, MESSAGES, messages } from '@core/i18n/i18n';
@@ -10,6 +18,15 @@ import { apiInterceptor } from '@core/http/api-interceptor';
 import { App } from './app';
 import { routes } from './app.routes';
 
+// A private document must never inherit another route's subscription or draft.
+class ScopedRoutes extends BaseRouteReuseStrategy {
+  override shouldReuseRoute(next: ActivatedRouteSnapshot, current: ActivatedRouteSnapshot) {
+    return (
+      super.shouldReuseRoute(next, current) &&
+      (!next.data['documentScope'] || next.paramMap.get('id') === current.paramMap.get('id'))
+    );
+  }
+}
 function fallback(ar: boolean) {
   const container = document.createElement('main');
   container.className = 'startup-error';
@@ -44,6 +61,7 @@ export async function start(extras?: {
       providers: [
         { provide: API_BASE, useValue: base },
         { provide: MESSAGES, useValue: dictionary },
+        { provide: RouteReuseStrategy, useClass: ScopedRoutes },
         { provide: TitleStrategy, useClass: LocalizedTitle },
         { provide: ErrorHandler, useClass: PrivateErrorHandler },
         provideHttpClient(withInterceptors([apiInterceptor, authInterceptor])),

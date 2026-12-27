@@ -25,6 +25,8 @@ import type { components } from '@generated/api';
       <div class="sheet">
         <small>{{ 'memories.linkedBook' | t }}</small>
         <h1 dir="auto">{{ current.design.title }}</h1>
+        <a [routerLink]="['/app/books', current.id, 'read']">{{ 'books.read' | t }}</a>
+        <a [routerLink]="['/app/books', current.id]">{{ 'books.details' | t }}</a>
         @if (current.design.dedication) {
           <blockquote class="prose" dir="auto">{{ current.design.dedication }}</blockquote>
         }
@@ -94,12 +96,12 @@ export class LinkedBookPage {
   readonly text = computed(
     () =>
       this.page()
-        ?.elements.filter((x) => x.kind === 'text' && !!x.text)
+        ?.elements.filter((x) => !x.style?.hidden && x.kind === 'text' && !!x.text)
         .map((x) => x.text) ?? [],
   );
   readonly photo = computed(
     () =>
-      this.page()?.elements.find((x) => x.kind === 'photo' && x.media)?.media ||
+      this.page()?.elements.find((x) => !x.style?.hidden && x.kind === 'photo' && x.media)?.media ||
       (!this.index() ? this.book()?.design.cover : null),
   );
   readonly image = signal('');

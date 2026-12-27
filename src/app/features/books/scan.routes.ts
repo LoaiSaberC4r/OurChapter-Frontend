@@ -1,0 +1,94 @@
+import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { SessionCoordinator } from '@core/auth/session';
+import { ScanReturn } from '@core/auth/scan-return';
+import { TranslatePipe } from '@core/i18n/i18n';
+import { validateExternalMediaUrl } from '@domains/media/index';
+import { Surface } from './base';
+import { Player } from './player';
+import type { Schema } from './model';
+@Component({
+  selector: 'oc-scan',
+  imports: [TranslatePipe, RouterLink, Player],
+  template: ` <main class="bookspace stack pane">
+    @if (!session.accessToken()) {
+      <button (click)="login()">{{ 'books.login' | t }}</button>
+    } @else if (target(); as t) {
+      <h1>{{ 'books.private' | t }}</h1>
+      @switch (t.kind) {
+        @case ('media') {
+          <oc-player [id]="t.id" [kind]="kind()" />
+        }
+        @case ('book') {
+          <a [routerLink]="['/app/books', t.id, 'read']">{{ 'books.read' | t }}</a>
+        }
+        @case ('memory') {
+          <a [routerLink]="['/app/memories', t.id]">{{ 'books.memory' | t }}</a>
+        }
+        @case ('external') {
+          @if (url(); as u) {
+            <a [href]="u.href" target="_blank" rel="noopener noreferrer"
+              >{{ 'books.external' | t }} · {{ u.hostname }}</a
+            >
+          }
+        }
+        @default {
+          <a routerLink="/app/memories">{{ 'books.gallery' | t }}</a>
+        }
+      }
+    } @else {
+      <p role="status">{{ (io.loading() ? 'common.loading' : 'errors.unavailable') | t }}</p>
+    }
+  </main>`,
+  styles: `
+    main {
+      max-inline-size: 440px;
+      margin: 10dvh auto;
+      text-align: center;
+    }
+  `,
+})
+export class ScanPage extends Surface {
+  readonly session = inject(SessionCoordinator);
+  readonly resume = inject(ScanReturn);
+  readonly target = signal<Schema['TargetInfo'] | null>(null);
+  readonly url = signal<URL | null>(null);
+  readonly kind = signal('audio');
+  constructor() {
+    super();
+    if (this.session.accessToken() && this.resume.valid(this.id)) void this.resolve();
+  }
+  login() {
+    if (this.resume.save(this.id)) void this.router.navigate(['/auth/login'], { replaceUrl: true });
+  }
+  override clear() {
+    this.target.set(null);
+    this.url.set(null);
+  }
+  async resolve() {
+    if (!(await this.session.revalidate()) || this.inactive()) return;
+    this.io.read(this.api.request('GET /api/v1/qr/{id}', { path: { id: this.id } }), (t) => {
+      if (t.kind === 'external') {
+        const href = validateExternalMediaUrl(t.destination ?? '').normalizedUrl;
+        if (!href) return;
+        this.url.set(new URL(href));
+      }
+      if (t.kind === 'media') {
+        this.io.read(
+          this.media.metadata(t.id),
+          (m) => {
+            this.kind.set(
+              m.mime.startsWith('video/')
+                ? 'video'
+                : m.mime.startsWith('image/')
+                  ? 'photo'
+                  : 'audio',
+            );
+            this.target.set(t);
+          },
+          'meta',
+        );
+      } else this.target.set(t);
+    });
+  }
+}

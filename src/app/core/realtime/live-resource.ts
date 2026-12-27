@@ -78,6 +78,15 @@ export class LiveResource {
     this.people.set(null);
     this.unread.set(null);
   }
+  async bookEvent<T>(method: 'ReadTogether' | 'Point', ...args: unknown[]): Promise<T> {
+    const connection = this.connection;
+    const epoch = this.lifecycle.epoch();
+    if (!connection || this.state() !== 'connected') throw new Error('live.offline');
+    const result = await connection.invoke<T>(method, ...args);
+    if (connection !== this.connection || epoch !== this.lifecycle.epoch())
+      throw new Error('live.expired');
+    return result;
+  }
   async follow(target: Resource, refresh: Refresh, onDenied: () => void) {
     this.stop();
     const serial = this.serial,

@@ -1,0 +1,339 @@
+import { present } from './model';
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '@core/i18n/i18n';
+import { Jobs, type JobResult } from '@core/operations/jobs';
+import { Surface } from './base';
+import { Scene } from './scene';
+import { ranges, type Schema, type Design } from './model';
+@Component({
+  selector: 'oc-print',
+  imports: [TranslatePipe, RouterLink, FormsModule, Scene],
+  template: ` <section class="bookspace stack">
+    <header class="row split">
+      <h1>{{ 'books.export' | t }}</h1>
+      <a [routerLink]="['/app/books', id]">{{ 'books.back' | t }}</a>
+    </header>
+    @if (io.error(); as err) {
+      <p role="alert">
+        {{ err | t }}
+        @if (retry(); as again) {
+          <button (click)="again()">{{ 'common.retry' | t }}</button>
+        } @else {
+          <button (click)="job() ? watch(job()) : load()">{{ 'common.retry' | t }}</button>
+        }
+      </p>
+    }
+    @if (io.loading()) {
+      <p role="status">{{ 'common.loading' | t }}</p>
+    }
+    @if (design(); as d) {
+      <div class="two">
+        <div class="stack pane">
+          <h2 dir="auto">{{ d.title }}</h2>
+          @if (job()) {
+            @if (outcome() === 'pending') {
+              <progress></progress>
+              <p role="status">{{ 'books.preparing' | t }}</p>
+              <button class="risk" [disabled]="io.busy()" (click)="cancel()">
+                {{ 'books.cancel' | t }}
+              </button>
+            } @else if (outcome() === 'ready') {
+              <h2 class="good">{{ 'books.ready' | t }}</h2>
+              <p>{{ 'books.expiry' | t }} {{ i.instant(until()) }}</p>
+              <p>{{ 'books.copies' | t }}</p>
+              <button class="primary" (click)="download(false)">
+                {{ 'books.download' | t }}</button><button (click)="download(true)">
+                {{ 'books.preview' | t }}
+              </button>
+            } @else {
+              <p role="alert">{{ 'books.' + outcome() | t }}</p>
+            }
+            @if (outcome() !== 'pending') {
+              <button (click)="job.set(''); outcome.set('pending')">
+                {{ 'books.settings' | t }}
+              </button>
+            }
+            <a routerLink="/app/books">{{ 'books.library' | t }}</a>
+          } @else {
+            <label
+              >{{ 'books.size' | t
+              }}<select [(ngModel)]="size" (ngModelChange)="landscape.set(false)">
+                @for (s of ['A4', 'A5', 'square']; track s) {
+                  <option [value]="s">{{ 'books.' + s | t }}</option>
+                }
+              </select></label
+            >
+            @if (size() !== 'square') {
+              <label
+                ><input type="checkbox" [(ngModel)]="landscape" />{{ 'books.landscape' | t }}</label
+              >
+            }
+            <label><input type="checkbox" [(ngModel)]="high" />{{ 'books.high' | t }}</label>
+            <label
+              ><input type="checkbox" [(ngModel)]="covers" (change)="index.set(0)" />{{
+                'books.covers' | t
+              }}</label
+            >
+            <label><input type="checkbox" [(ngModel)]="numbers" />{{ 'books.numbers' | t }}</label>
+            <label><input type="checkbox" [(ngModel)]="codes" />{{ 'books.codes' | t }}</label>
+            <label
+              >{{ 'books.range' | t
+              }}<input type="text" dir="ltr" [(ngModel)]="range" (input)="index.set(0)"
+            /></label>
+            @if (!pages().length) {
+              <p role="alert">{{ 'books.invalidRange' | t }}</p>
+            }
+            <button
+              class="primary"
+              (click)="submit()"
+              [disabled]="io.busy() || !!retry() || !pages().length"
+            >
+              {{ 'books.export' | t }}
+            </button>
+            @for (receipt of recent(); track receipt.id) {
+              <button (click)="recover(receipt)">
+                {{ 'books.resumeJob' | t }} · {{ i.instant(receipt.until) }}
+              </button>
+            }
+          }
+          <p>
+            {{ 'books.pages' | t: { count: pages().length } }} · {{ size() }} ·
+            {{ (high() ? 'books.high' : 'books.standard') | t }}
+          </p>
+        </div>
+        <div class="stack preview">
+          <div class="row split">
+            <h2>{{ 'books.preview' | t }}</h2>
+            <button [attr.aria-pressed]="guides()" (click)="guides.set(!guides())">
+              {{ 'books.guides' | t }}
+            </button>
+          </div>
+          @if (pages()[index()]; as p) {
+            <div class="paper" [class.guide]="guides()" [style.aspect-ratio]="ratio()">
+              <oc-scene
+                [style.inline-size.%]="width()"
+                [page]="p"
+                [printing]="true"
+                [codes]="codes()"
+              />
+              @if (numbers()) {
+                <span>{{ i.number(index() + 1) }}</span>
+              }
+            </div>
+            <div class="row split">
+              <button [disabled]="index() === 0" (click)="index.set(index() - 1)">
+                {{ 'common.previous' | t }}</button>{{ i.number(index() + 1)
+              }}<button [disabled]="index() >= pages().length - 1" (click)="index.set(index() + 1)">
+                {{ 'common.next' | t }}
+              </button>
+            </div>
+            <div class="strip">
+              @for (x of pages().slice(start(), start() + 9); track x.id) {
+                <button (click)="index.set(start() + $index)" [attr.aria-pressed]="x.id === p.id">
+                  <oc-scene [page]="x" [printing]="true" [codes]="codes()" />{{
+                    i.number(start() + $index + 1)
+                  }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </section>`,
+  styles: `
+    .preview {
+      background: #e8e2df;
+      padding: 16px;
+      border-radius: 12px;
+    }
+    .paper {
+      position: relative;
+      display: grid;
+      place-items: center;
+      inline-size: min(100%, 360px);
+      margin: auto;
+      background: white;
+    }
+    .guide::after {
+      position: absolute;
+      inset: 4%;
+      border: 1px dashed #897267;
+      content: '';
+    }
+    .paper span {
+      position: absolute;
+      inset-block-end: 1%;
+    }
+    @media (max-width: 767px) {
+      .preview {
+        grid-row: 1;
+      }
+      .paper {
+        max-inline-size: 180px;
+      }
+    }
+  `,
+})
+export class Print extends Surface {
+  private jobs = inject(Jobs);
+  readonly design = signal<Design | null>(null);
+  readonly size = signal('A4');
+  readonly landscape = signal(false);
+  readonly high = signal(false);
+  readonly numbers = signal(false);
+  readonly covers = signal(true);
+  readonly codes = signal(true);
+  readonly range = signal('');
+  readonly index = signal(0);
+  readonly guides = signal(false);
+  readonly recent = signal<Schema['PrintReceipt'][]>([]);
+  readonly job = signal('');
+  readonly until = signal('');
+  readonly outcome = signal<JobResult['outcome']>('pending');
+  readonly pages = computed(() => {
+    const pages = this.design()?.pages ?? [];
+    const ids = this.range().trim() ? ranges(this.range(), pages) : null;
+    return pages.filter(
+      (p) => (!ids || ids.includes(p.id)) && (this.covers() || !p.details?.coverSide),
+    );
+  });
+  readonly ratio = computed(() => {
+    const r = this.size() === 'square' ? 1 : this.size() === 'A5' ? 148 / 210 : 210 / 297;
+    return this.landscape() ? 1 / r : r;
+  });
+  readonly width = computed(() => {
+    const p = this.pages()[this.index()];
+    return p ? Math.min(100, (100 * +p.width) / +p.height / this.ratio()) : 100;
+  });
+  readonly start = computed(() => Math.max(0, this.index() - 4));
+  private releases = new Set<() => void>();
+  constructor() {
+    super();
+    this.load();
+  }
+  override clear() {
+    this.design.set(null);
+    this.recent.set([]);
+    this.releases.forEach((f) => f());
+    this.releases.clear();
+  }
+  load() {
+    this.read(() => {
+      const show = (d: Design) => {
+        this.design.set(d);
+        this.size.set(d.size ?? 'A4');
+        this.landscape.set(!!d.landscape);
+      };
+      if (this.revision)
+        this.io.read(
+          this.api.request('GET /api/v1/books/{id}/revisions/{number}', {
+            path: { id: this.id, number: this.revision },
+          }),
+          show,
+          'history',
+        );
+      else show(present(this.book()).design);
+      this.io.read(
+        this.api.request('GET /api/v1/exports/books/{id}', { path: { id: this.id } }),
+        (v) =>
+          this.recent.set(
+            v.filter((x) => +x.revision === (this.revision || Number(this.book()?.version))),
+          ),
+        'receipts',
+      );
+    });
+  }
+  recover(receipt: Schema['PrintReceipt']) {
+    const s = receipt.settings;
+    this.size.set(s.size ?? 'A4');
+    this.landscape.set(!!s.landscape);
+    this.high.set(!!s.highQuality);
+    this.covers.set(s.includeCovers !== false);
+    this.numbers.set(!!s.pageNumbers);
+    this.codes.set(s.includeQr !== false);
+    this.range.set(
+      s.pages
+        ?.map((id) => present(this.design()).pages.findIndex((p) => p.id === id) + 1)
+        .join(',') ?? '',
+    );
+    this.index.set(0);
+    this.watch(receipt.id);
+  }
+  submit() {
+    this.send(
+      this.commands.prepare('POST /api/v1/exports', {
+        body: {
+          kind: 'pdf',
+          target: this.id,
+          revision: this.revision || present(this.book()).version,
+          print: {
+            size: this.size(),
+            landscape: this.landscape(),
+            highQuality: this.high(),
+            pages: this.pages().map((p) => p.id),
+            pageNumbers: this.numbers(),
+            includeCovers: this.covers(),
+            includeQr: this.codes(),
+          },
+        },
+      }),
+      (r) => this.watch(r.id),
+    );
+  }
+  watch(id: string) {
+    this.job.set(id);
+    this.io.read(
+      this.jobs.watch('export', id),
+      (r) => {
+        this.outcome.set(r.outcome);
+        if ('until' in r.status) this.until.set(r.status.until);
+      },
+      'job',
+    );
+  }
+  cancel() {
+    if (confirm(this.i.t('books.cancelConfirm')))
+      this.io.write(
+        this.api.request('DELETE /api/v1/exports/{id}', { path: { id: this.job() } }),
+        () => {
+          this.io.cancel('job');
+          this.outcome.set('cancelled');
+        },
+      );
+  }
+  download(preview: boolean) {
+    const id = this.job();
+    if (Date.parse(this.until()) <= Date.now()) {
+      this.outcome.set('expired');
+      return;
+    }
+    this.io.read(
+      this.api.request('GET /api/v1/exports/{id}/download', { path: { id }, maxBytes: 250000000 }),
+      (blob) => {
+        if (blob.type !== 'application/pdf' || id !== this.job()) {
+          this.io.error.set('errors.unavailable');
+          return;
+        }
+        const h = this.media.createLocalPreview(blob),
+          a = document.createElement('a');
+        a.href = h.url;
+        if (preview) {
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+        } else a.download = 'OurChapter.pdf';
+        a.click();
+        const release = () => h.release();
+        this.releases.add(release);
+        setTimeout(() => {
+          release();
+          this.releases.delete(release);
+        }, 60000);
+      },
+      'download',
+      () => this.outcome.set('revoked'),
+    );
+  }
+}

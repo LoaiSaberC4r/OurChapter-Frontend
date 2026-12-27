@@ -114,6 +114,7 @@ export function audit() {
         'media',
         'categories',
         'memories',
+        'books',
       ],
     ],
     ['src/dev/assets/i18n', ['ui-catalog', 'proof', 'transport']],

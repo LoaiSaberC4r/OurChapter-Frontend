@@ -1,0 +1,779 @@
+<section class="bookspace">
+  @if (io.error(); as err) {
+    <p role="alert">
+      {{ err | t }}
+      @if (retry(); as again) {
+        <button (click)="again()">{{ 'common.retry' | t }}</button>
+      }
+    </p>
+  }
+  @if (inactive()) {
+    <p role="alert">{{ 'errors.unavailable' | t }}</p>
+  } @else if (work(); as d) {
+    @if (book()?.final && !conflict()) {
+      <div class="pane stack">
+        <h1>{{ (final() ? 'books.approved' : 'books.final') | t }}</h1>
+        <h2 dir="auto">{{ d.title }}</h2>
+        <a [routerLink]="['/app/books', id, 'read']">{{ 'books.read' | t }}</a><a
+          [routerLink]="['/app/books', id, 'export']"
+          >{{ 'books.export' | t }}</a
+        ><a [routerLink]="['/app/books', id]">{{ 'books.details' | t }}</a>
+      </div>
+    } @else {
+      <div class="full desk" [class.focus]="focus()">
+        <header class="row split">
+          <button class="plain" (click)="goAfter('')" [disabled]="blocked()">
+            {{ 'books.back' | t }}
+          </button>
+          <input
+            class="name"
+            maxlength="200"
+            [attr.aria-label]="'books.title' | t"
+            [ngModel]="d.title"
+            (ngModelChange)="change({ title: $event }, true)"
+          />
+          <span role="status">{{
+            (blocked() || conflict() ? 'books.unsaved' : dirty() ? 'books.saving' : 'books.saved')
+              | t
+          }}</span>
+          <button [attr.aria-label]="'books.undo' | t" [disabled]="!past().length" (click)="undo()">
+            <svg lucideUndo2></svg>
+          </button>
+          <button
+            [attr.aria-label]="'books.redo' | t"
+            [disabled]="!future().length"
+            (click)="undo(true)"
+          >
+            <svg lucideRedo2></svg>
+          </button>
+          <small
+            >{{ (live.state() === 'connected' ? 'books.online' : 'books.reconnect') | t }}
+            {{ live.people() ?? '' }}</small
+          >
+          <button (click)="goAfter('read')">{{ 'books.preview' | t }}</button><button
+            (click)="review()"
+          >
+            {{ 'books.review' | t }}
+          </button>
+          <button class="primary" (click)="goAfter('export')">{{ 'books.export' | t }}</button>
+        </header>
+        @if (blocked() || io.error()) {
+          <div role="alert">
+            {{ io.error() ?? 'books.unsaved' | t }}
+            @if (blocked()) {
+              <button (click)="retrySave()">{{ 'common.retry' | t }}</button>
+            }
+            @if (retry(); as again) {
+              <button (click)="again()">{{ 'common.retry' | t }}</button>
+            }
+          </div>
+        }
+        @if (merge(); as m) {
+          <div class="pane stack conflict">
+            <h2>{{ 'books.conflict' | t }}</h2>
+            <div class="two">
+              <div>
+                {{ 'books.mine' | t }}
+                @if (page(); as local) {
+                  <oc-scene [page]="local" />
+                }
+              </div>
+              <div>
+                {{ 'books.other' | t }}
+                @if (conflict()?.design?.pages?.[index()]; as other) {
+                  <oc-scene [page]="other" />
+                }
+              </div>
+            </div>
+            @for (key of m.conflicts; track key) {
+              <fieldset>
+                <legend>{{ key }}</legend>
+                @for (value of ['mine', 'other']; track value) {
+                  <label
+                    ><input
+                      type="radio"
+                      [name]="key"
+                      (change)="choose(key, value === 'mine' ? 'mine' : 'other')"
+                    />{{ 'books.' + value | t }}</label
+                  >
+                }
+              </fieldset>
+            }
+            @if (!unresolved() && m.design.pages[index()]) {
+              <oc-scene [page]="m.design.pages[index()]!" />
+            }
+            <button [disabled]="unresolved() || conflict()?.final" (click)="resolve()">
+              {{ 'books.merge' | t }}
+            </button>
+            <button (click)="resolve(true)">{{ 'books.useOther' | t }}</button>
+          </div>
+        } @else {
+          <div class="workspace">
+            <nav class="rail">
+              @for (tool of ['insert', 'edit', 'layers', 'pages', 'focus']; track tool) {
+                <button
+                  [attr.aria-pressed]="panel() === tool"
+                  (click)="
+                    tool === 'focus' ? focus.set(!focus()) : panel.set(panel() === tool ? '' : tool)
+                  "
+                >
+                  @switch (tool) {
+                    @case ('insert') {
+                      <svg lucidePlus></svg>
+                    }
+                    @case ('layers') {
+                      <svg lucideLayers></svg>
+                    }
+                    @case ('edit') {
+                      <svg lucideType></svg>
+                    }
+                    @case ('pages') {
+                      <svg lucideBookOpen></svg>
+                    }
+                  }
+                  {{
+                    (tool === 'focus' && focus()
+                      ? 'books.exit'
+                      : 'books.' + (tool === 'pages' ? 'manage' : tool)
+                    ) | t
+                  }}
+                </button>
+              }
+            </nav>
+            @if (page(); as p) {
+              @if (panel() === 'insert' || panel() === 'assets') {
+                <aside class="stack pane tools">
+                  <div class="row split">
+                    <h2>{{ 'books.insert' | t }}</h2>
+                    <button [attr.aria-label]="'books.close' | t" (click)="panel.set('')">×</button>
+                  </div>
+                  <div class="row">
+                    <button (click)="openPicker()">
+                      <svg lucideImages></svg>{{ 'books.media' | t }}
+                    </button>
+                    <button (click)="add('text')">
+                      <svg lucideType></svg>{{ 'books.text' | t }}</button
+                    ><button (click)="add('date')">{{ 'books.date' | t }}</button>
+                    <button (click)="add('shape')">
+                      <svg lucideShapes></svg>{{ 'books.shape' | t }}
+                    </button>
+                    <button (click)="add('frame')">{{ 'books.frame' | t }}</button><button
+                      (click)="add('sticker')"
+                    >
+                      {{ 'books.sticker' | t }}
+                    </button>
+                    <button (click)="note()"><svg lucideMail></svg>{{ 'books.note' | t }}</button>
+                    <button (click)="qrOpen.set(true); qrDialog.open()">
+                      <svg lucideQrCode></svg>{{ 'books.qr' | t }}
+                    </button>
+                    <button (click)="voiceOpen.set(true); voiceDialog.open()">
+                      {{ 'books.record' | t }}
+                    </button>
+                    <button (click)="openPicker('track')">{{ 'books.track' | t }}</button><button
+                      (click)="openPicker('audio')"
+                    >
+                      {{ 'books.pageAudio' | t }}
+                    </button>
+                    @if (d.soundtrack) {
+                      <button (click)="change({ soundtrack: null })">
+                        {{ 'books.removeTrack' | t }}
+                      </button>
+                    }
+                    @if (p.audio) {
+                      <button (click)="patch({ audio: null })">
+                        {{ 'books.removeAudio' | t }}
+                      </button>
+                    }
+                  </div>
+                  <div class="thumbs">
+                    @for (photo of photos(); track photo.id) {
+                      <button
+                        (click)="add('photo', photo.id)"
+                        [attr.aria-label]="'books.photo' | t"
+                      >
+                        <oc-private-image [id]="photo.id" />
+                      </button>
+                    }
+                  </div>
+                  <details>
+                    <summary>{{ 'books.assets' | t }}</summary>
+                    @for (c of assets(); track c.id) {
+                      <button (click)="catalog(c)">
+                        {{ i.locale() === 'ar' ? c.arabic : c.english }}
+                      </button>
+                    }
+                  </details>
+                </aside>
+              }
+              <main>
+                <div class="row controls">
+                  <button
+                    [disabled]="zoom() <= 25"
+                    [attr.aria-label]="'books.zoomOut' | t"
+                    (click)="setZoom(zoom() - 25)"
+                  >
+                    −
+                  </button>
+                  <button (click)="setZoom(100)">
+                    {{ i.number(zoom()) }}% · {{ 'books.fit' | t }}
+                  </button>
+                  <button
+                    [disabled]="zoom() >= 400"
+                    [attr.aria-label]="'books.zoomIn' | t"
+                    (click)="setZoom(zoom() + 25)"
+                  >
+                    +
+                  </button>
+                  @if (selected(); as e) {
+                    <button
+                      [attr.aria-label]="'books.remove' | t"
+                      [disabled]="e.style?.locked"
+                      (click)="remove()"
+                    >
+                      <svg lucideTrash2></svg>
+                    </button>
+                    <button [attr.aria-label]="'books.duplicate' | t" (click)="duplicate()">
+                      <svg lucideCopy></svg>
+                    </button>
+                    <button (click)="style({ locked: !e.style?.locked })">
+                      {{ (e.style?.locked ? 'books.unlock' : 'books.lock') | t }}
+                    </button>
+                  }
+                </div>
+                <div class="viewport">
+                  <div
+                    class="paper-wrap"
+                    [style.inline-size]="
+                      'min(' +
+                      zoom() +
+                      '%, ' +
+                      zoom() * 0.0049 * (+p.width / +p.height) * 100 +
+                      'dvh)'
+                    "
+                  >
+                    <oc-scene
+                      [page]="tentative() ?? p"
+                      [edit]="true"
+                      [selected]="selection()"
+                      [remote]="remote()"
+                      (pick)="pick($event)"
+                      (grip)="start($event)"
+                      (pointermove)="move($event)"
+                      (pointerup)="end()"
+                      (pointercancel)="end(true)"
+                    />
+                  </div>
+                </div>
+                <button (click)="addPage()">{{ 'books.addPage' | t }}</button>
+              </main>
+              @if (panel() && panel() !== 'insert' && panel() !== 'assets') {
+                <aside class="stack pane tools end">
+                  <div class="row split">
+                    <h2>{{ 'books.' + (panel() === 'pages' ? 'manage' : panel()) | t }}</h2>
+                    <button (click)="panel.set('')" [attr.aria-label]="'books.close' | t">×</button>
+                  </div>
+                  @switch (panel()) {
+                    @case ('edit') {
+                      @if (selected(); as e) {
+                        @if (e.style?.locked) {
+                          <button (click)="style({ locked: false })">
+                            {{ 'books.unlock' | t }}
+                          </button>
+                        } @else {
+                          @if (
+                            e.kind === 'text' ||
+                            e.kind === 'date' ||
+                            e.kind === 'note' ||
+                            e.kind === 'qr'
+                          ) {
+                            <label
+                              >{{ 'books.' + e.kind | t
+                              }}<textarea
+                                rows="3"
+                                maxlength="20000"
+                                [ngModel]="e.text"
+                                (ngModelChange)="setItem({ text: $event }, true)"
+                              ></textarea>
+                            </label>
+                            @if (e.kind === 'note') {
+                              <button (click)="openPicker('attachment')">
+                                {{ 'books.attach' | t }}
+                              </button>
+                              @for (a of e.attachments; track $index) {
+                                <button (click)="removeAttachment($index)">
+                                  {{ 'books.' + a.kind | t }} ×
+                                </button>
+                              }
+                            }
+                            @if (e.kind === 'qr') {
+                              <button (click)="qrOpen.set(true); qrDialog.open()">
+                                {{ 'books.qr' | t }}
+                              </button>
+                            }
+                            <label
+                              >{{ 'books.font' | t
+                              }}<select
+                                [ngModel]="e.font || 'sans-serif'"
+                                (ngModelChange)="setItem({ font: $event })"
+                              >
+                                @for (f of ['serif', 'sans-serif', 'monospace']; track f) {
+                                  <option [value]="f">{{ 'books.' + f | t }}</option>
+                                }
+                              </select></label
+                            >
+                            <label
+                              >{{ 'books.fontSize' | t
+                              }}<input
+                                type="number"
+                                min="4"
+                                max="512"
+                                [ngModel]="e.fontSize"
+                                (ngModelChange)="
+                                  $event >= 4 &&
+                                    $event <= 512 &&
+                                    setItem({ fontSize: $event }, true)
+                                "
+                            /></label>
+                            <div class="row">
+                              <button
+                                [attr.aria-pressed]="!!e.bold"
+                                (click)="setItem({ bold: !e.bold })"
+                              >
+                                {{ 'books.bold' | t }}</button><button
+                                [attr.aria-pressed]="!!e.italic"
+                                (click)="setItem({ italic: !e.italic })"
+                              >
+                                {{ 'books.italic' | t }}
+                              </button>
+                            </div>
+                            <label
+                              >{{ 'books.align' | t
+                              }}<select
+                                [ngModel]="e.alignment"
+                                (ngModelChange)="setItem({ alignment: $event })"
+                              >
+                                @for (a of ['start', 'center', 'end']; track a) {
+                                  <option [value]="a">{{ 'books.align' + a | t }}</option>
+                                }
+                              </select></label
+                            >
+                            <label
+                              >{{ 'books.direction' | t
+                              }}<select
+                                [ngModel]="e.style?.direction || 'auto'"
+                                (ngModelChange)="style({ direction: $event })"
+                              >
+                                @for (a of ['auto', 'ltr', 'rtl']; track a) {
+                                  <option [value]="a">{{ 'books.' + a | t }}</option>
+                                }
+                              </select></label
+                            >
+                            <label
+                              >{{ 'books.lineHeight' | t
+                              }}<input
+                                type="range"
+                                min="0.8"
+                                max="4"
+                                step="0.1"
+                                [ngModel]="e.style?.lineHeight ?? 1.5"
+                                (ngModelChange)="style({ lineHeight: $event })"
+                            /></label>
+                          }
+                          @if (e.media) {
+                            <button (click)="openPicker('replace')">
+                              {{ 'books.replace' | t }}
+                            </button>
+                          }
+                          @if (e.kind === 'photo' || e.kind === 'video') {
+                            <details open>
+                              <summary>{{ 'books.crop' | t }}</summary>
+                              <div class="row">
+                                <button
+                                  (click)="
+                                    style({ fit: e.style?.fit === 'cover' ? 'contain' : 'cover' })
+                                  "
+                                >
+                                  {{
+                                    (e.style?.fit === 'cover' ? 'books.fit' : 'books.fill') | t
+                                  }}</button><button (click)="style({ flipX: !e.style?.flipX })">
+                                  {{ 'books.flipX' | t }}</button
+                                ><button (click)="style({ flipY: !e.style?.flipY })">
+                                  {{ 'books.flipY' | t }}
+                                </button>
+                              </div>
+                              @for (key of ['panX', 'panY', 'zoom', 'radius']; track key) {
+                                <label
+                                  >{{ 'books.' + key | t
+                                  }}<input
+                                    dir="ltr"
+                                    type="range"
+                                    [min]="key === 'zoom' ? 1 : 0"
+                                    [max]="key === 'zoom' ? 4 : key === 'radius' ? 300 : 1"
+                                    step="0.01"
+                                    [ngModel]="slider(key)"
+                                    (ngModelChange)="adjust(key, $event)"
+                                /></label>
+                              }
+                              <button
+                                (click)="
+                                  style({
+                                    panX: 0.5,
+                                    panY: 0.5,
+                                    zoom: 1,
+                                    flipX: false,
+                                    flipY: false,
+                                    fit: 'contain',
+                                  })
+                                "
+                              >
+                                {{ 'books.reset' | t }}
+                              </button>
+                            </details>
+                          }
+                          @if (e.kind === 'audio' || e.kind === 'video') {
+                            <label
+                              >{{ 'books.volume' | t
+                              }}<input
+                                type="range"
+                                min="0"
+                                max="1"
+                                step=".05"
+                                [ngModel]="e.volume ?? 1"
+                                (ngModelChange)="setItem({ volume: $event })" /></label
+                            ><label
+                              ><input
+                                type="checkbox"
+                                [ngModel]="e.loop"
+                                (ngModelChange)="setItem({ loop: $event })"
+                              />{{ 'books.loop' | t }}</label
+                            >
+                          }
+                          <div class="coords">
+                            @for (k of properties; track k) {
+                              <label
+                                >{{ 'books.' + k | t
+                                }}<input
+                                  dir="ltr"
+                                  type="number"
+                                  [disabled]="k === 'rotation' && e.kind === 'qr'"
+                                  [ngModel]="e[k] ?? 0"
+                                  (ngModelChange)="property(k, $event)"
+                              /></label>
+                            }
+                          </div>
+                          <label
+                            ><input type="checkbox" [(ngModel)]="ratio" />{{
+                              'books.ratio' | t
+                            }}</label
+                          >
+                          <button
+                            (click)="
+                              setItem({
+                                x: (+p.width - +e.width) / 2,
+                                y: (+p.height - +e.height) / 2,
+                              })
+                            "
+                          >
+                            {{ 'books.aligncenter' | t }}
+                          </button>
+                          <label
+                            >{{ 'books.color' | t
+                            }}<input
+                              type="color"
+                              [ngModel]="e.color || '#30231c'"
+                              (ngModelChange)="setItem({ color: $event })"
+                          /></label>
+                          @if (e.kind !== 'qr') {
+                            <label
+                              >{{ 'books.opacity' | t
+                              }}<input
+                                type="range"
+                                min="0"
+                                max="1"
+                                step=".01"
+                                [ngModel]="e.style?.opacity ?? 1"
+                                (ngModelChange)="style({ opacity: $event })"
+                            /></label>
+                            <label
+                              ><input
+                                type="checkbox"
+                                [ngModel]="e.style?.shadow"
+                                (ngModelChange)="style({ shadow: $event })"
+                              />{{ 'books.shadow' | t }}</label
+                            >
+                          }
+                          <label
+                            >{{ 'books.motion' | t
+                            }}<select
+                              [ngModel]="e.animation || ''"
+                              (ngModelChange)="setItem({ animation: $event || null })"
+                            >
+                              <option value="">{{ 'books.none' | t }}</option>
+                              @for (a of ['fade', 'slide', 'zoom', 'pulse']; track a) {
+                                <option [value]="a">{{ 'books.' + a | t }}</option>
+                              }
+                            </select></label
+                          >
+                          <label
+                            >{{ 'books.duration' | t
+                            }}<input
+                              type="range"
+                              min="0.5"
+                              max="2"
+                              step=".1"
+                              [ngModel]="e.style?.seconds ?? 1"
+                              (ngModelChange)="style({ seconds: $event })"
+                          /></label>
+                          <label
+                            ><input
+                              type="checkbox"
+                              [ngModel]="e.print !== false"
+                              (ngModelChange)="setItem({ print: $event })"
+                            />{{ 'books.print' | t }}</label
+                          >
+                        }
+                      } @else {
+                        <p>{{ 'books.select' | t }}</p>
+                      }
+                    }
+                    @case ('pages') {
+                      <div class="row">
+                        <button (click)="addPage()">{{ 'books.addPage' | t }}</button><button
+                          (click)="addPage(undefined, true)"
+                        >
+                          {{ 'books.duplicate' | t }}</button
+                        ><button class="risk" (click)="removePage()">
+                          {{ 'books.deletePage' | t }}
+                        </button>
+                      </div>
+                      <div class="row">
+                        <button
+                          [disabled]="
+                            !index() ||
+                            !!p.details?.spread ||
+                            !!p.details?.coverSide ||
+                            !!d.pages[index() - 1]?.details?.coverSide ||
+                            !!d.pages[index() - 1]?.details?.spread
+                          "
+                          (click)="orderPage(-1)"
+                        >
+                          {{ 'books.up' | t }}</button><button
+                          [disabled]="
+                            index() === d.pages.length - 1 ||
+                            !!p.details?.spread ||
+                            !!p.details?.coverSide ||
+                            !!d.pages[index() + 1]?.details?.coverSide ||
+                            !!d.pages[index() + 1]?.details?.spread
+                          "
+                          (click)="orderPage(1)"
+                        >
+                          {{ 'books.down' | t }}
+                        </button>
+                      </div>
+                      <label
+                        >{{ 'books.background' | t
+                        }}<input
+                          type="color"
+                          [ngModel]="p.background || '#ffffff'"
+                          (ngModelChange)="patch({ background: $event })"
+                      /></label>
+                      <label
+                        >{{ 'books.transition' | t
+                        }}<select
+                          [ngModel]="p.transition || 'turn'"
+                          (ngModelChange)="patch({ transition: $event })"
+                        >
+                          @for (a of ['turn', 'fade', 'slide']; track a) {
+                            <option [value]="a">{{ 'books.' + a | t }}</option>
+                          }
+                        </select></label
+                      >
+                      <div class="row">
+                        <button (click)="cover('front')">{{ 'books.front' | t }}</button><button
+                          (click)="cover('back')"
+                        >
+                          {{ 'books.rear' | t }}
+                        </button>
+                      </div>
+                      <label
+                        >{{ 'books.chapter' | t
+                        }}<select
+                          [disabled]="!!p.details?.coverSide"
+                          [ngModel]="p.details?.chapterId || ''"
+                          (ngModelChange)="assign($event)"
+                        >
+                          <option value="">{{ 'books.none' | t }}</option>
+                          @for (c of d.binding?.chapters; track c.id) {
+                            <option [value]="c.id">{{ c.title }}</option>
+                          }
+                        </select></label
+                      ><button (click)="chapter()">{{ 'books.addChapter' | t }}</button>
+                      @for (c of d.binding?.chapters; track c.id; let j = $index) {
+                        <div class="row">
+                          <b dir="auto">{{ c.title }}</b>
+                          <button (click)="manageChapter(c.id, 'rename', j)">
+                            {{ 'books.renameChapter' | t }}
+                          </button>
+                          <button
+                            [disabled]="$first"
+                            (click)="manageChapter(c.id, 'up', j)"
+                            [attr.aria-label]="'books.previousChapter' | t"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            [disabled]="$last"
+                            (click)="manageChapter(c.id, 'down', j)"
+                            [attr.aria-label]="'books.nextChapter' | t"
+                          >
+                            ↓
+                          </button>
+                          <button (click)="manageChapter(c.id, 'remove', j)">
+                            {{ 'books.remove' | t }}
+                          </button>
+                        </div>
+                      }
+                      <button [disabled]="!p.details?.spread && !canPair()" (click)="pair()">
+                        {{ (p.details?.spread ? 'books.unpairPages' : 'books.pairPages') | t }}
+                      </button>
+                      @if (p.sourceMemory) {
+                        <button (click)="previewSource()">{{ 'books.source' | t }}</button>
+                      }
+                    }
+                    @case ('layers') {
+                      <label
+                        ><input type="checkbox" [(ngModel)]="multi" />{{ 'books.multi' | t }}</label
+                      >
+                      <div class="row">
+                        <button [disabled]="selection().length < 2" (click)="group(true)">
+                          {{ 'books.group' | t }}</button><button
+                          [disabled]="!selected()?.style?.group"
+                          (click)="group(false)"
+                        >
+                          {{ 'books.ungroup' | t }}
+                        </button>
+                      </div>
+                      @for (l of layers(); track l.id) {
+                        <button [attr.aria-pressed]="selection().includes(l.id)" (click)="layer(l)">
+                          {{ 'books.' + l.kind | t }} {{ i.number($index + 1) }}
+                          {{ l.style?.locked ? ('books.lock' | t) : '' }}
+                          {{ l.style?.hidden ? ('books.hidden' | t) : '' }}
+                        </button>
+                      }
+                      @if (selected(); as e) {
+                        <div class="row">
+                          <button (click)="style({ hidden: !e.style?.hidden })">
+                            {{
+                              (e.style?.hidden ? 'books.show' : 'books.hide') | t
+                            }}</button><button (click)="order(-1)">{{ 'books.up' | t }}</button
+                          ><button (click)="order(1)">{{ 'books.down' | t }}</button>
+                        </div>
+                      }
+                    }
+                    @case ('source') {
+                      @if (source(); as s) {
+                        <oc-scene [page]="s.proposed" />
+                        @for (f of applicable(); track f) {
+                          <label
+                            ><input
+                              type="checkbox"
+                              [checked]="fields().includes(f)"
+                              (change)="toggle(f)"
+                            />{{ 'books.' + f | t }}</label
+                          >
+                        }
+                        <button [disabled]="!fields().length || io.busy()" (click)="applySource()">
+                          {{ 'books.apply' | t }}
+                        </button>
+                      }
+                    }
+                    @case ('review') {
+                      <p>{{ 'books.approval' | t }}</p>
+                      @for (w of warnings(); track $index) {
+                        <button (click)="locate(w.resource)">{{ 'books.' + w.code | t }}</button>
+                      }
+                      <label
+                        ><input type="checkbox" [(ngModel)]="reviewed" />{{
+                          'books.reviewed' | t
+                        }}</label
+                      ><button
+                        class="primary"
+                        [disabled]="!currentReview() || dirty() || io.busy() || invalid()"
+                        (click)="approve()"
+                      >
+                        {{ 'books.finalize' | t }}
+                      </button>
+                    }
+                  }
+                </aside>
+              }
+            } @else {
+              <button (click)="addPage()">{{ 'books.addPage' | t }}</button>
+            }
+          </div>
+          <footer class="strip">
+            @for (x of strip(); track x.page.id) {
+              <button [attr.aria-pressed]="index() === x.i" (click)="selectPage(x.i)">
+                <oc-scene [page]="x.page" />{{ i.number(x.i + 1) }}
+              </button>
+            }
+            <button (click)="addPage()">{{ 'books.addPage' | t }}</button>
+          </footer>
+        }
+        <oc-media-picker-dialog
+          [allowedTypes]="allowed()"
+          [mode]="placement() === 'insert' ? 'multiple' : 'single'"
+          (confirmed)="picked($event)"
+        />
+        <oc-modal
+          #voiceDialog
+          [heading]="'books.record' | t"
+          [closeLabel]="'books.close' | t"
+          (closed)="voiceOpen.set(false); recording.set(false)"
+        >
+          @if (voiceOpen()) {
+            <p>{{ 'books.recordScope' | t }}</p>
+            <oc-voice-recorder
+              (uploadRecording)="record($event)"
+              (activeStateChange)="recording.set($event)"
+            />
+            @if (uploads.totalCount()) {
+              <oc-upload-center
+                [manager]="uploads"
+                scope="shared"
+                [compact]="true"
+                accept="audio/*"
+                (viewExisting)="openPicker('audio'); voiceDialog.close()"
+              />
+              @for (entry of recordings(); track entry.key) {
+                <button (click)="useRecording(entry.assetId(), voiceDialog)">
+                  {{ 'books.useRecording' | t: { number: $index + 1 } }}
+                </button>
+              }
+            }
+          }
+        </oc-modal>
+        <oc-modal
+          #qrDialog
+          [heading]="'books.qr' | t"
+          [closeLabel]="'books.close' | t"
+          (closed)="qrOpen.set(false)"
+        >
+          @if (qrOpen() && page(); as p) {
+            <oc-qr-designer
+              [page]="p"
+              [bookId]="id"
+              [size]="d.size ?? 'A4'"
+              [landscape]="!!d.landscape"
+              [existing]="selected()?.qr ?? null"
+              (created)="insert([$event]); qrDialog.close()"
+              (finished)="qrDialog.close()"
+            />
+          }
+        </oc-modal>
+      </div>
+    }
+  } @else if (io.loading()) {
+    <p role="status">{{ 'common.loading' | t }}</p>
+  }
+</section>

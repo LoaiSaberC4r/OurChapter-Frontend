@@ -30,6 +30,7 @@ const MEMBER_ITEMS: readonly NavigationItem[] = [
   { path: '/app/memories', label: 'navigation.memories', scope: 'member', primary: true },
   { path: '/app/categories', label: 'navigation.categories', scope: 'member', primary: true },
   { path: '/app/media', label: 'navigation.media', scope: 'member', primary: true },
+  { path: '/app/books', label: 'books.library', scope: 'member', primary: true },
   { path: '/app/journey', label: 'memories.journey', scope: 'member', primary: false },
   { path: '/app/notifications', label: 'memories.inbox', scope: 'member', primary: false },
   { path: '/app/capsules', label: 'memories.capsules', scope: 'member', primary: false },

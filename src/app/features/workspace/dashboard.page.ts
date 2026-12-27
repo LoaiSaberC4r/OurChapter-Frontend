@@ -356,7 +356,7 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
       <section class="oc-stack" aria-labelledby="recent-books-heading" data-testid="books-section">
         <h2 id="recent-books-heading" class="oc-row">
           <svg lucideBookOpen [size]="20" aria-hidden="true"></svg>
-          {{ 'workspace.recentBooksTitle' | t }}
+          <a routerLink="/app/books">{{ 'books.library' | t }}</a>
         </h2>
         @if (booksLoading()) {
           <oc-state state="loading" [label]="'common.loading' | t" />
@@ -377,7 +377,7 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
                 [alt]="bookCoverAlt(book)"
                 [preview]="previewFor(bookCoverId(book))"
                 [lockedLabel]="'workspace.recentBooksLocked' | t"
-                [disabled]="true"
+                (choose)="openBook(book.id)"
               >
                 <div class="book-meta-row">
                   <span class="badge" [class.active]="book.final">
@@ -480,6 +480,9 @@ export class DashboardPage implements OnInit, OnDestroy {
   private readonly media = inject(MediaDomain);
   private readonly lifecycle = inject(Lifecycle);
   private readonly router = inject(Router);
+  protected openBook(id: string) {
+    void this.router.navigate(['/app/books', id]);
+  }
   private readonly i18n = inject(I18n);
 
   protected readonly space = this.session.space;
