@@ -67,6 +67,8 @@ type Entry = {
       background: #e1e3cf;
       color: #45462e;
     }
+    .choice p,
+    .choice h2,
     .choice button {
       margin-inline: 16px;
     }

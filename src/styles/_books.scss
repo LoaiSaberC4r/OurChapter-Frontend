@@ -146,6 +146,7 @@
   small {
     color: var(--bk-secondary);
   }
+  &.stack,
   .stack {
     display: grid;
     gap: 16px;
@@ -198,6 +199,9 @@
     padding: 8px;
     border-radius: 8px;
   }
+  oc-cover {
+    container-type: inline-size;
+  }
   .cover {
     background: var(--bk-paper);
     color: var(--bk-primary);
@@ -221,11 +225,11 @@
   }
   .cover b {
     text-align: center;
-    overflow-wrap: normal;
+    overflow-wrap: anywhere;
     word-break: normal;
     max-inline-size: 100%;
     font:
-      700 clamp(14px, 1.5vw, 22px)/1.4 'Amiri',
+      700 clamp(12px, 8cqi, 24px)/1.4 'Amiri',
       Georgia,
       serif;
     display: -webkit-box;

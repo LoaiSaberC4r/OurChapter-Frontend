@@ -155,7 +155,7 @@ interface Room {
               </button>
             }
           } @else {
-            <button (click)="action('invite')">{{ 'books.invite' | t }}</button>
+            <button (click)="action('invite'); together.close()">{{ 'books.invite' | t }}</button>
           }
         </oc-modal>
         <oc-modal

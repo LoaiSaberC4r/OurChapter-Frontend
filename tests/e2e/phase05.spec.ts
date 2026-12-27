@@ -200,6 +200,12 @@ for (const locale of ['en', 'ar'])
     await go(page, root + '/studio', 'oc-studio .paper-wrap .hit');
     await proof('07D');
     const tools = page.locator('oc-studio .rail button');
+    await page
+      .getByRole('button', { name: locale === 'ar' ? 'رمز QR' : 'QR code', exact: true })
+      .click();
+    await expect(page.locator('dialog[open] oc-qr-designer')).toBeVisible();
+    await proof('16D');
+    await page.keyboard.press('Escape');
     await tools.nth(3).click();
     await proof('09R');
     await tools.nth(2).click();
@@ -211,8 +217,28 @@ for (const locale of ['en', 'ar'])
     await page.locator('.paper-wrap [data-kind=text] .hit').press('Enter');
     await expect(page.locator('oc-studio textarea')).toBeVisible();
     await proof('20C');
+    await page.locator('.paper-wrap [data-kind=photo] .hit').press('Enter');
+    await expect(page.locator('oc-studio .tools input[type=range]').first()).toBeVisible();
+    await proof('08C');
+    await page.locator('.paper-wrap [data-kind=note] .hit').press('Enter');
+    await expect(page.locator('oc-studio textarea')).toHaveValue(/Until next summer/);
+    await proof('23C');
+    await page
+      .getByRole('button', { name: locale === 'ar' ? 'المراجعة' : 'Review', exact: true })
+      .click();
+    await expect(page.locator('oc-studio .tools input[type=checkbox]').first()).toBeVisible();
+    await proof('18C');
     await go(page, root + '/read', 'oc-book-reader .paper');
     await proof('10D');
+    await page
+      .getByRole('button', {
+        name: locale === 'ar' ? 'القراءة معًا' : 'Reading together',
+        exact: true,
+      })
+      .click();
+    await expect(page.locator('oc-book-reader dialog[open]')).toBeVisible();
+    await proof('21R');
+    await page.keyboard.press('Escape');
     await expect(page.locator('oc-book-reader')).not.toContainText('Until next summer');
     await page.locator('oc-book-reader [data-kind=note] button').first().click();
     await expect(page.locator('dialog[open] .letter')).toContainText('Until next summer');

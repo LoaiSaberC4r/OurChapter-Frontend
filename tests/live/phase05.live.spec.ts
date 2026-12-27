@@ -96,8 +96,13 @@ test('Two readers join the same revision, turn together and hand over control wh
     });
     await page.setViewportSize({ width: 390, height: 844 });
     const path = '/' + book + '/read';
+    const denial = outside.waitForResponse(
+      (r) => new URL(r.url()).pathname === '/api/v1/books/' + book + '/manifest',
+      { timeout: 12000 },
+    );
     await Promise.all([go(page, path), go(peer, path), go(outside, path)]);
-    await expect(outside.locator('oc-book-reader [role=alert]').first()).toBeVisible();
+    expect((await denial).status()).toBe(404);
+    await expect.poll(() => outside.evaluate(() => window.ocProof.context())).toBe('unavailable');
     await expect(outside.locator('oc-book-reader .paper')).toHaveCount(0);
     const status = (p: Page) => p.locator('oc-book-reader footer [role=status]');
     const room = (p: Page) => p.locator('oc-book-reader .room button');
@@ -113,6 +118,7 @@ test('Two readers join the same revision, turn together and hand over control wh
     }
     await click(page, 'Reading together');
     await click(page, 'Invite your partner');
+    await expect(page.locator('oc-book-reader dialog[open]')).toHaveCount(0);
     await expect(room(peer)).toHaveText('Reading invitation', { timeout: 16000 });
     await room(peer).click();
     await click(peer, 'Join');
