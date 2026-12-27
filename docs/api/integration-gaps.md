@@ -23,3 +23,7 @@ Relative paths below start at /api/v1. Each observation is based on the reviewed
 - There is no general self-grants route. The JWT carries sub and sid. User claims are resolved server-side. A route guard must prove its exact grant through an authorized read. Write-only permissions have no preflight and stay hidden. GET admin/permissions is itself protected and is not a general grant projection.
 - Browser cross-origin reads cannot rely on exposure of Location, Content-Range and X-Correlation-ID. Serve UI, API and live polling through one reviewed origin. Use a configured prefix with /api/v1 exactly once. No backend CORS, challenge policy or production provider changes.
 - Account locale changes require the complete PUT account Preferences payload, including displayName, zone, notifyEmail and muted. Do not synthesize a PATCH or silently replace profile fields. The public switch only saves a non-sensitive browser preference.
+
+## Phase 05 updates to UX-G06 through UX-G10
+
+V2 scenes, custom reader links, versioned QR retargeting, job recovery and scoped historical reads now have client consumers. Earlier snapshot descriptions are historical. The [active ledger](../verification/OC-MASTER-008.md) records open gates, including complete rendering parity, server snapshot growth, multi-actor recovery, edition numbering, cross-size restore preview and printed QR testing. Do not assume the generation or export job is complete from the submission receipt.
