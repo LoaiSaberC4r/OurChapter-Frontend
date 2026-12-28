@@ -35,7 +35,7 @@ i:hover{background:#ef287933;outline-width:2px}
 <nav>${frames.map((f) => '<a href="#' + safe(f.id) + '">' + safe(f.id) + '</a>').join(' ')}</nav></header>
 <input type="checkbox" id="guides" checked><label for="guides">Show reference bounds</label>`,
 ];
-const captures = resolve('docs/ui-ux/screenshots/phase05');
+const captures = resolve(process.argv[3] || 'docs/ui-ux/screenshots/phase05');
 for (const f of frames) {
   if (!/^\d\d[A-Z]$/.test(f.id) || !/^design\/[\w-]+\.png$/.test(f.board))
     throw new Error('Invalid frame');

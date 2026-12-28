@@ -15,12 +15,21 @@ export type LiveState =
   'stopped' | 'connecting' | 'connected' | 'reconnecting' | 'denied' | 'offline';
 type Resource = { id: string; kind: 'book' | 'memory' | 'space'; version: number };
 type Refresh = (lastSeen: number, kind: string) => Promise<number>;
+type BookPushEvent = 'reading' | 'readingMedia' | 'pointer';
 const forbidden = (reason: unknown) =>
   (reason instanceof Error && reason.message.includes('denied')) ||
   (!!reason &&
     typeof reason === 'object' &&
     (('statusCode' in reason && [401, 403, 404].includes(Number(reason.statusCode))) ||
       ('status' in reason && [401, 403, 404].includes(Number(reason.status)))));
+
+function retryAfter(reason: unknown): number | undefined {
+  if (reason && typeof reason === 'object' && 'retryAfterMs' in reason) {
+    const value = Number((reason as { retryAfterMs?: unknown }).retryAfterMs);
+    if (Number.isFinite(value) && value > 0) return Math.min(value, 60_000);
+  }
+  return undefined;
+}
 
 export function hint(resource: Resource, id: unknown, version: unknown, kind: unknown) {
   if (
@@ -47,6 +56,11 @@ export class LiveResource {
   readonly unread = signal<number | null>(null);
   private connection?: HubConnection;
   private stream?: ISubscription<number>;
+  private activeResource?: Resource;
+  private readonly listeners = new Map<
+    BookPushEvent,
+    Set<(id: unknown, payload: unknown) => void>
+  >();
   private serial = 0;
   private retry?: ReturnType<typeof setTimeout>;
   private dispose?: () => void;
@@ -63,8 +77,29 @@ export class LiveResource {
         });
     });
   }
+  acknowledge(version: number) {
+    if (
+      this.activeResource &&
+      Number.isSafeInteger(version) &&
+      version > this.activeResource.version
+    ) {
+      this.activeResource.version = version;
+    }
+  }
+  onBookEvent(event: BookPushEvent, handler: (id: unknown, payload: unknown) => void): () => void {
+    let bucket = this.listeners.get(event);
+    if (!bucket) {
+      bucket = new Set();
+      this.listeners.set(event, bucket);
+    }
+    bucket.add(handler);
+    return () => {
+      bucket.delete(handler);
+    };
+  }
   stop(state: LiveState = 'stopped') {
     this.rotation = undefined;
+    this.activeResource = undefined;
     this.serial++;
     clearTimeout(this.retry);
     this.dispose?.();
@@ -78,7 +113,10 @@ export class LiveResource {
     this.people.set(null);
     this.unread.set(null);
   }
-  async bookEvent<T>(method: 'ReadTogether' | 'Point', ...args: unknown[]): Promise<T> {
+  async bookEvent<T>(
+    method: 'ReadTogether' | 'ReadMedia' | 'Point',
+    ...args: unknown[]
+  ): Promise<T> {
     const connection = this.connection;
     const epoch = this.lifecycle.epoch();
     if (!connection || this.state() !== 'connected') throw new Error('live.offline');
@@ -87,7 +125,12 @@ export class LiveResource {
       throw new Error('live.expired');
     return result;
   }
-  async follow(target: Resource, refresh: Refresh, onDenied: () => void) {
+  async follow(
+    target: Resource,
+    refresh: Refresh,
+    onDenied: () => void,
+    options?: { unread?: boolean },
+  ) {
     this.stop();
     const serial = this.serial,
       epoch = this.lifecycle.epoch(),
@@ -97,7 +140,11 @@ export class LiveResource {
       epoch === this.lifecycle.epoch() &&
       generation === this.auth.generation();
     const resource = { ...target };
-    this.rotation = { generation, resume: () => void this.follow(resource, refresh, onDenied) };
+    this.activeResource = resource;
+    this.rotation = {
+      generation,
+      resume: () => void this.follow(resource, refresh, onDenied, options),
+    };
     const deny = () => {
       if (current()) {
         this.stop('denied');
@@ -140,8 +187,13 @@ export class LiveResource {
         this.people.set(null);
         this.unread.set(null);
         this.state.set('offline');
-        const wait = [500, 1500, 4000, 10000][attempt];
-        if (wait !== undefined) this.retry = setTimeout(() => void connect(attempt + 1), wait);
+        const baseWait = [500, 1500, 4000, 10000][attempt];
+        if (baseWait !== undefined) {
+          const hinted = retryAfter(error);
+          const jitter = Math.floor(Math.random() * 400);
+          const wait = hinted ? Math.max(baseWait, hinted) + jitter : baseWait + jitter;
+          this.retry = setTimeout(() => void connect(attempt + 1), wait);
+        }
       };
       conn.onclose(fail);
       let syncing: Promise<void> | undefined;
@@ -177,8 +229,21 @@ export class LiveResource {
             break;
         }
       });
+      for (const evt of ['reading', 'readingMedia', 'pointer'] as const) {
+        conn.on(evt, (id: unknown, payload: unknown) => {
+          if (!active() || id !== resource.id) return;
+          const bucket = this.listeners.get(evt);
+          if (bucket) for (const fn of bucket) fn(id, payload);
+        });
+      }
       try {
-        if ((target.kind !== 'space' || attempt > 0) && !(await this.auth.revalidate())) {
+        const needsRevalidate =
+          attempt > 0 || (target.kind !== 'space' && !('user' in this.auth.membership()));
+        if (needsRevalidate && !(await this.auth.revalidate())) {
+          if (this.auth.membership().kind === 'offline') {
+            fail(new Error('live.offline'));
+            return;
+          }
           deny();
           return;
         }
@@ -212,17 +277,17 @@ export class LiveResource {
           throw new Error('live.presence');
         this.people.set(count);
         joined = true;
-        await sync('subscribed');
+        if (options?.unread !== false) {
+          this.stream = conn.stream<number>('WatchNotifications').subscribe({
+            next: (value) => {
+              if (active() && Number.isSafeInteger(value) && value >= 0) this.unread.set(value);
+            },
+            error: fail,
+            complete: deny,
+          });
+        }
+        if (attempt > 0) await sync('subscribed');
         if (!active()) return;
-        this.stream = conn.stream<number>('WatchNotifications').subscribe({
-          next: (value) => {
-            if (active() && Number.isSafeInteger(value) && value >= 0) this.unread.set(value);
-          },
-          error: fail,
-          complete: () => {
-            if (active()) deny();
-          },
-        });
         this.state.set('connected');
       } catch (error) {
         fail(error);

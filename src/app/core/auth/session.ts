@@ -433,9 +433,15 @@ export class SessionCoordinator {
         return 'user' in next;
       } catch (error) {
         if (stamp === this.revision) {
-          this.clearSnapshots();
-          this.context.set({ kind: status(error) === 0 ? 'offline' : 'unavailable' });
-          this.lifecycle.clear();
+          const code = Number(status(error));
+          const recoverable = code === 0 || code === 429 || code >= 500;
+          if (!recoverable) {
+            this.clearSnapshots();
+            this.lifecycle.clear();
+          } else if (!('user' in previous)) {
+            this.clearSnapshots();
+          }
+          this.context.set({ kind: recoverable ? 'offline' : 'unavailable' });
         }
         return false;
       }

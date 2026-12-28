@@ -88,7 +88,12 @@ export class NotificationBell {
   });
   private opened = false;
   constructor() {
-    this.io.read(this.api.unread(), (n) => this.fallback.set(+n));
+    effect(() => {
+      const state = this.live.state();
+      if (state === 'offline' && this.live.unread() === null) {
+        untracked(() => this.io.read(this.api.unread(), (n) => this.fallback.set(+n)));
+      }
+    });
     effect(() => {
       this.live.revision();
       if (this.opened) untracked(() => this.load());

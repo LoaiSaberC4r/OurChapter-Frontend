@@ -164,31 +164,31 @@ import type { Schema } from './model';
   styles: `
     .intro {
       display: grid;
-      grid-template-columns: minmax(0, 71fr) minmax(260px, 29fr);
-      gap: 16px;
+      grid-template-columns: minmax(0, 68fr) minmax(260px, 28fr);
+      gap: 20px;
     }
     .solo {
       grid-template-columns: 1fr;
     }
     .hero {
       display: grid;
-      grid-template-columns: 1fr 44%;
+      grid-template-columns: 1fr 46%;
       align-items: center;
-      background: #efe4d3;
-      padding: clamp(20px, 3vw, 48px);
+      background: linear-gradient(135deg, #f3e7d5, #e8d6be);
+      padding: clamp(20px, 2.8vw, 40px);
       gap: 20px;
     }
     .hero h2 {
-      font-size: clamp(28px, 3.4vw, 48px);
-      margin-block: 12px;
+      font-size: clamp(28px, 3.4vw, 46px);
+      margin-block: 10px;
     }
     .hero oc-cover {
-      transform: rotate(-9deg);
-      max-inline-size: 292px;
+      transform: rotate(-7deg);
+      max-inline-size: 310px;
       margin: auto;
     }
     aside oc-cover {
-      inline-size: 40%;
+      inline-size: 46%;
     }
     aside .row > div {
       flex: 1;
@@ -211,13 +211,14 @@ import type { Schema } from './model';
     .frame {
       background: #e8e2df;
       inline-size: 100%;
-      aspect-ratio: 1.25;
-      border-radius: 8px;
+      aspect-ratio: 1.15;
+      border-radius: 10px;
       display: grid;
       place-items: center;
+      padding: 12px;
     }
     .frame oc-cover {
-      inline-size: 68%;
+      inline-size: 78%;
     }
     .list .tile {
       flex-direction: row;
@@ -283,11 +284,6 @@ export class Library extends Surface {
       this.live.revision();
       untracked(() => {
         this.load(this.offset());
-        this.io.read(
-          this.api.request('POST /api/v1/books/search', { body: { draft: true } }),
-          (x) => this.resume.set(x[0] ?? null),
-          'draft',
-        );
         for (const sort of ['oldest', 'newest'] as const)
           this.io.read(
             this.memories.list({ sort, limit: 1 }),
@@ -299,6 +295,7 @@ export class Library extends Surface {
   }
   load(offset = 0, delay = 0) {
     this.offset.set(offset);
+    const unfiltered = this.filter() === 'any' && !this.search() && offset === 0;
     this.io.read(
       timer(delay).pipe(
         switchMap(() =>
@@ -312,7 +309,18 @@ export class Library extends Surface {
           }),
         ),
       ),
-      (rows) => this.rows.set(rows),
+      (rows) => {
+        this.rows.set(rows);
+        if (unfiltered) {
+          this.resume.set(rows.find((x) => !x.final) ?? null);
+        } else if (!this.resume()) {
+          this.io.read(
+            this.api.request('POST /api/v1/books/search', { body: { draft: true } }),
+            (x) => this.resume.set(x[0] ?? null),
+            'draft',
+          );
+        }
+      },
       'main',
       () => this.clear(),
     );

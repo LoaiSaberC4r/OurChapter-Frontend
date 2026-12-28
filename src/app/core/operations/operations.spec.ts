@@ -78,6 +78,28 @@ describe('scoped operations', () => {
     await expect(firstValueFrom(unused.send())).rejects.toThrow('Reconcile');
   });
 
+  it('preserves an immutable ticket across bounded 429 rate-limit rejections with Retry-After', async () => {
+    const commands = TestBed.inject(Commands);
+    const ticket = commands.prepare('POST /api/v1/books/{id}/finalize', {
+      path: { id: 'x' },
+      body: { version: 7 },
+    });
+    const firstTry = firstValueFrom(ticket.send());
+    const req1 = http.expectOne(base + '/books/x/finalize');
+    expect(req1.request.body).toEqual({ operation: ticket.id, version: 7 });
+    req1.flush(
+      { code: 'http.429' },
+      { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '3' } },
+    );
+    await expect(firstTry).rejects.toMatchObject({ status: 429, retryAfterMs: 3000 });
+
+    const secondTry = firstValueFrom(ticket.send());
+    const req2 = http.expectOne(base + '/books/x/finalize');
+    expect(req2.request.body).toEqual(req1.request.body);
+    req2.flush({ id: 'x', version: 8 });
+    expect(await secondTry).toMatchObject({ id: 'x', version: 8 });
+  });
+
   it('reads all item outcomes and identifies partial completion after cancellation was requested', async () => {
     vi.useFakeTimers();
     const outcomes: string[] = [];

@@ -17,6 +17,7 @@ import type { NavigationItem, ShellAccess } from '../access';
   template: `<oc-navigation-frame
     [access]="access()"
     [items]="items()"
+    [topBarOnly]="topBarOnly()"
     [body]="body() ?? null"
     [avatarPreview]="avatarPreview()"
     [avatarAlt]="avatarAlt()"
@@ -31,6 +32,7 @@ import type { NavigationItem, ShellAccess } from '../access';
 export class WorkspaceShell {
   readonly access = input<ShellAccess>({ kind: 'hidden' });
   readonly items = input<readonly NavigationItem[]>([]);
+  readonly topBarOnly = input(false);
   readonly avatarPreview = input('');
   readonly avatarAlt = input('');
   readonly statusBadge = input('');

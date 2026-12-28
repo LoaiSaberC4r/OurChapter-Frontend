@@ -11,14 +11,17 @@ import type { Schema } from './model';
 @Component({
   selector: 'oc-scan',
   imports: [TranslatePipe, RouterLink, Player, Scene],
-  template: ` <main class="bookspace stack pane">
+  template: ` <main class="bookspace stack pane scan-card">
     @if (!session.accessToken()) {
-      <button (click)="login()">{{ 'books.login' | t }}</button>
+      <span class="lock-pill">{{ 'books.private' | t }}</span>
+      <button class="primary" (click)="login()">{{ 'books.login' | t }}</button>
     } @else if (target(); as t) {
-      <h1>{{ 'books.private' | t }}</h1>
+      <h1 class="private-pill">{{ 'books.private' | t }}</h1>
       @switch (t.kind) {
         @case ('media') {
-          <oc-player [id]="t.id" [kind]="kind()" />
+          <div class="scan-media stack">
+            <oc-player [id]="t.id" [kind]="kind()" />
+          </div>
         }
         @case ('book') {
           @if (preview(); as cover) {
@@ -28,22 +31,24 @@ import type { Schema } from './model';
           <a class="primary" [routerLink]="['/app/books', t.id, 'read']">{{ 'books.read' | t }}</a>
         }
         @case ('memory') {
-          <a [routerLink]="['/app/memories', t.id]">{{ 'books.memory' | t }}</a>
+          <a class="primary" [routerLink]="['/app/memories', t.id]">{{ 'books.memory' | t }}</a>
         }
         @case ('external') {
           @if (url(); as u) {
-            <a [href]="u.href" target="_blank" rel="noopener noreferrer"
+            <a class="primary" [href]="u.href" target="_blank" rel="noopener noreferrer"
               >{{ 'books.external' | t }} · {{ u.hostname }}</a
             >
           }
         }
         @case ('category') {
-          <a routerLink="/app/memories" [info]="{ scanCategory: t.id }">{{
+          <a class="primary" routerLink="/app/memories" [info]="{ scanCategory: t.id }">{{
             'books.qrCategory' | t
           }}</a>
         }
         @case ('gallery') {
-          <a routerLink="/app/memories" [info]="{ scanGallery: true }">{{ 'books.gallery' | t }}</a>
+          <a class="primary" routerLink="/app/memories" [info]="{ scanGallery: true }">{{
+            'books.gallery' | t
+          }}</a>
         }
       }
     } @else {
@@ -51,23 +56,30 @@ import type { Schema } from './model';
     }
   </main>`,
   styles: `
-    main {
+    .scan-card {
       inline-size: min(440px, 92vi);
       margin: 6dvh auto;
       text-align: center;
-      padding: 24px;
+      padding: 28px 24px;
       border: 1px solid var(--bk-line);
       background: var(--bk-panel);
-      border-radius: 16px;
+      border-radius: 20px;
+      box-shadow: 0 12px 32px #30231c1a;
     }
-    h1 {
+    .private-pill,
+    .lock-pill {
       font-family: inherit;
-      font-size: 15px;
+      font-size: 14px;
+      font-weight: 700;
       justify-self: center;
       padding: 6px 16px;
       border-radius: 40px;
       background: var(--bk-success-bg);
       color: var(--bk-success);
+    }
+    .lock-pill {
+      background: var(--bk-tint);
+      color: var(--bk-primary);
     }
     oc-scene {
       inline-size: min(80%, 240px);

@@ -117,9 +117,11 @@ export class NotificationsPage {
             ? ['/app/memories', target.id]
             : target.kind === 'capsule' && target.id
               ? ['/app/capsules', target.id]
-              : target.kind === 'book' && target.id
-                ? ['/app/journey/linked-book', target.id]
-                : paths[target.kind];
+              : target.kind === 'reading' && target.id
+                ? ['/app/books', target.id, 'read']
+                : target.kind === 'book' && target.id
+                  ? ['/app/journey/linked-book', target.id]
+                  : paths[target.kind];
         if (!path) {
           this.io.error.set('errors.unavailable');
           return;

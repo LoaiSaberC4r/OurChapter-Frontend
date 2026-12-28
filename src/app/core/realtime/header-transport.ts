@@ -65,7 +65,17 @@ export class HeaderTransport extends HttpClient {
         cache: 'no-store',
         referrerPolicy: 'no-referrer',
       });
-      if (!response.ok) throw new HttpError('live.http', response.status);
+      if (!response.ok) {
+        const err = new HttpError('live.http', response.status) as HttpError & {
+          retryAfterMs?: number;
+        };
+        const retry = response.headers.get('Retry-After');
+        if (retry) {
+          const ms = /^\d+$/.test(retry) ? Number(retry) * 1000 : Date.parse(retry) - Date.now();
+          if (Number.isFinite(ms)) err.retryAfterMs = Math.max(500, Math.min(ms, 60_000));
+        }
+        throw err;
+      }
       const data =
         request.responseType === 'arraybuffer'
           ? await response.arrayBuffer()

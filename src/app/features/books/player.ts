@@ -5,14 +5,25 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { TranslatePipe } from '@core/i18n/i18n';
-
 import { MediaDomain } from '@domains/media/index';
 import { PrivateRequests } from '@core/operations/private-requests';
+
+export interface MediaTimelineCommand {
+  action: 'play' | 'pause' | 'seek';
+  position: number;
+}
+
+export interface RemoteMediaCue {
+  sequence: number;
+  state: 'playing' | 'paused';
+  position: number;
+}
 
 @Injectable()
 export class Playback {
@@ -49,11 +60,15 @@ export class Playback {
     node.load();
   }
 }
+
 @Component({
   selector: 'oc-player',
   imports: [TranslatePipe],
   template: ` @if (io.error()) {
       <p role="alert">{{ 'errors.unavailable' | t }}</p>
+    }
+    @if (gestureNeeded()) {
+      <button class="primary" (click)="resumeGesture()">{{ 'books.mediaSyncGesture' | t }}</button>
     }
     @if (url()) {
       @if (kind() === 'video') {
@@ -63,22 +78,33 @@ export class Playback {
           playsinline
           [src]="url()"
           [loop]="loop()"
-          (play)="play(node)"
+          (play)="onPlay(node)"
+          (pause)="onPause(node)"
+          (seeked)="onSeek(node)"
           (ended)="ended(node)"
           (error)="fail()"
         ></video>
       } @else if (kind() === 'photo') {
         <img alt="" [src]="url()" />
       } @else {
-        <audio
-          #node
-          controls
-          [src]="url()"
-          [loop]="loop()"
-          (play)="play(node)"
-          (ended)="ended(node)"
-          (error)="fail()"
-        ></audio>
+        <div class="audio-shell">
+          <div class="wave-bars" aria-hidden="true">
+            @for (bar of bars; track $index) {
+              <span [style.block-size.%]="bar"></span>
+            }
+          </div>
+          <audio
+            #node
+            controls
+            [src]="url()"
+            [loop]="loop()"
+            (play)="onPlay(node)"
+            (pause)="onPause(node)"
+            (seeked)="onSeek(node)"
+            (ended)="ended(node)"
+            (error)="fail()"
+          ></audio>
+        </div>
       }
     } @else {
       <button [disabled]="io.loading()" (click)="load()">
@@ -109,9 +135,32 @@ export class Playback {
     }
     video {
       block-size: 100%;
+      border-radius: 10px;
+      background: #1d100c;
     }
     audio {
       min-inline-size: 180px;
+    }
+    .audio-shell {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--bk-paper, #fff5e3);
+      border: 1px solid var(--bk-line, #ded3c8);
+    }
+    .wave-bars {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      block-size: 36px;
+    }
+    .wave-bars span {
+      inline-size: 4px;
+      border-radius: 999px;
+      background: var(--bk-primary, #794b36);
+      opacity: 0.72;
     }
   `,
 })
@@ -121,11 +170,17 @@ export class Player {
   readonly track = input(false);
   readonly loop = input(false);
   readonly volume = input<number | string>(1);
+  readonly remoteCue = input<RemoteMediaCue | null>(null);
+  readonly timeline = output<MediaTimelineCommand>();
   readonly url = signal('');
+  readonly gestureNeeded = signal(false);
+  readonly bars = [28, 52, 76, 40, 92, 64, 84, 48, 70, 96, 56, 36, 68, 82, 44, 62, 78, 34];
   readonly node = viewChild<ElementRef<HTMLMediaElement>>('node');
   private media = inject(MediaDomain);
   private playback = inject(Playback, { optional: true }) ?? new Playback();
   private release?: () => void;
+  private suppressRemote = false;
+  private lastCueSeq = -1;
   readonly io = new PrivateRequests(() => this.clear());
   constructor() {
     effect(() => {
@@ -135,8 +190,14 @@ export class Player {
         this.clear();
       });
     });
+    effect(() => {
+      const cue = this.remoteCue();
+      if (!cue || cue.sequence <= this.lastCueSeq) return;
+      this.lastCueSeq = cue.sequence;
+      untracked(() => this.applyRemote(cue));
+    });
   }
-  load() {
+  load(afterLoad?: () => void) {
     this.io.read(
       this.kind() === 'photo'
         ? this.media.loadPreview(this.id(), 'preview')
@@ -144,12 +205,56 @@ export class Player {
       (h) => {
         this.release = () => h.release();
         this.url.set(h.url);
+        if (afterLoad) queueMicrotask(afterLoad);
       },
     );
   }
-  play(node: HTMLMediaElement) {
+  private applyRemote(cue: RemoteMediaCue) {
+    if (this.kind() === 'photo') return;
+    if (!this.url()) {
+      this.load(() => this.applyRemote(cue));
+      return;
+    }
+    const el = this.node()?.nativeElement;
+    if (!el) return;
+    this.suppressRemote = true;
+    try {
+      if (Math.abs(el.currentTime - cue.position) > 0.75) el.currentTime = cue.position;
+      if (cue.state === 'playing') {
+        el.volume = +this.volume();
+        this.playback.start(el, this.track());
+        void el
+          .play()
+          .then(() => this.gestureNeeded.set(false))
+          .catch(() => this.gestureNeeded.set(true));
+      } else {
+        this.gestureNeeded.set(false);
+        el.pause();
+      }
+    } finally {
+      setTimeout(() => (this.suppressRemote = false), 120);
+    }
+  }
+  resumeGesture() {
+    const el = this.node()?.nativeElement;
+    if (!el) return;
+    el.volume = +this.volume();
+    this.playback.start(el, this.track());
+    void el
+      .play()
+      .then(() => this.gestureNeeded.set(false))
+      .catch(() => this.gestureNeeded.set(true));
+  }
+  onPlay(node: HTMLMediaElement) {
     node.volume = +this.volume();
     this.playback.start(node, this.track());
+    if (!this.suppressRemote) this.timeline.emit({ action: 'play', position: node.currentTime });
+  }
+  onPause(node: HTMLMediaElement) {
+    if (!this.suppressRemote) this.timeline.emit({ action: 'pause', position: node.currentTime });
+  }
+  onSeek(node: HTMLMediaElement) {
+    if (!this.suppressRemote) this.timeline.emit({ action: 'seek', position: node.currentTime });
   }
   ended(node: HTMLMediaElement) {
     this.playback.ended(node);
@@ -160,6 +265,8 @@ export class Player {
     this.release?.();
     this.release = undefined;
     this.url.set('');
+    this.gestureNeeded.set(false);
+    this.lastCueSeq = -1;
   }
   fail() {
     this.clear();

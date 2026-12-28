@@ -24,6 +24,17 @@ Relative paths below start at /api/v1. Each observation is based on the reviewed
 - Browser cross-origin reads cannot rely on exposure of Location, Content-Range and X-Correlation-ID. Serve UI, API and live polling through one reviewed origin. Use a configured prefix with /api/v1 exactly once. No backend CORS, challenge policy or production provider changes.
 - Account locale changes require the complete PUT account Preferences payload, including displayName, zone, notifyEmail and muted. Do not synthesize a PATCH or silently replace profile fields. The public switch only saves a non-sensitive browser preference.
 
+## Phase 05.1 updates (`OC-MASTER-009`)
+
+- **Closed in `OC-MASTER-009`**:
+  - **Bounded working-copy draft storage (`WP-02` / Exit C)**: Server moved V2 books to page-backed `StorageVersion = 1` (`books.BookPages` + `books.BookElementKeys`) with O(1) single-page `PUT /api/v1/books/{id}/pages` writes (1,362-byte row vs 340 KB full document rewrite; 500p p50 `14.4 ms`, p95 `49.9 ms`).
+  - **Existing-book regeneration (`B1`)**: Wired `POST /api/v1/books/{id}/regeneration` and `/accept` with stable V2 `ChapterId` scoping, reload job recovery, and `Generation.Pending` filtering out cancelled/failed jobs.
+  - **Safe size change & cross-size restore (`B2`)**: Wired `POST /api/v1/books/{id}/preview` in Studio Book Settings and Versions Restore, keeping previews excluded from recent published exports and enforcing exact server-bound `layoutPreview` validation plus V1→V2 restore normalization.
+  - **Equivalent routes (`B3`)**: Wired `GET /api/v1/books/{id}/activities`, `GET /api/v1/books/playback`, author-safe `POST /api/v1/books/{id}/undo` & `/redo` across reloads, ordered `GET /api/v1/books/{id}/chapters` + binding/manifest equivalence, and job-based Quick Book equivalence (`48/48` rows reconciled in [OC-MASTER-009-api.csv](../verification/OC-MASTER-009-api.csv)).
+  - **Reading Together recovery & media sync (`E`)**: Added expiring SQL `collaboration.ReadingRooms` restart recovery, cross-screen `"reading"` notification invites, Light/Dark themes, and ephemeral dual opt-in `ReadMedia` timeline sync with immediate solo opt-out.
+  - **QR cross-book impact & non-resolving preview (`G`)**: `GET /api/v1/qr/{id}` now reports accurate `Books`, `Revisions` (including deltas), and `CurrentDraftBooks`; QR Designer uses a decorative non-resolving draft SVG until explicit generation.
+- **Still open / external**: Human visual sign-off across all 218 visual rows (`book-visual-review.mjs` + per-landmark `<= 2%` audit), physical paper print QR scanning with external hardware, real physical mobile keyboard/touch device checks, and live MonsterASP.NET IIS/SQL/AlwaysRunning/child-process provider verification.
+
 ## Phase 05 updates to UX-G06 through UX-G10
 
 V2 scenes, custom reader links, versioned QR retargeting, job recovery and scoped historical reads now have client consumers. Earlier snapshot descriptions are historical. The [active ledger](../verification/OC-MASTER-008.md) records open gates, including complete rendering parity, server snapshot growth, multi-actor recovery, edition numbering, cross-size restore preview and printed QR testing. Do not assume the generation or export job is complete from the submission receipt.

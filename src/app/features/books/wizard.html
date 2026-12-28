@@ -10,16 +10,15 @@
       </p>
     }
     @if (result(); as id) {
-      <article class="pane stack choices">
-        <svg lucideCheck></svg>
+      <article class="pane stack choices created-card">
+        <span class="created-badge" aria-hidden="true"><svg lucideCheck></svg></span>
         <h1>{{ 'books.created' | t }}</h1>
         <b>{{ 'books.draft' | t }}</b>
         <oc-cover [title]="title()" [photo]="proposal()?.design?.cover || cover()" />
-        <button class="primary" (click)="go('studio', id)">{{ 'books.studio' | t }}</button><button
-          (click)="go('read', id)"
-        >
-          {{ 'books.preview' | t }}
-        </button>
+        <div class="row">
+          <button class="primary" (click)="go('studio', id)">{{ 'books.studio' | t }}</button>
+          <button (click)="go('read', id)">{{ 'books.preview' | t }}</button>
+        </div>
       </article>
     } @else {
       @if (step() > 0) {
@@ -48,16 +47,107 @@
             <div class="tiles">
               @for (c of choices; track c.title; let j = $index) {
                 <div class="pane stack choice">
-                  <div class="art">
+                  <div class="art" aria-hidden="true">
                     @switch (j) {
                       @case (0) {
-                        <svg lucideImages></svg>
+                        <svg class="book-art" viewBox="0 0 260 180">
+                          <rect
+                            x="24"
+                            y="24"
+                            width="98"
+                            height="132"
+                            rx="8"
+                            fill="#fffaf2"
+                            stroke="#c8b095"
+                            stroke-width="2"
+                          />
+                          <rect x="34" y="36" width="78" height="58" rx="4" fill="#d9a57c" />
+                          <circle cx="58" cy="58" r="10" fill="#fff3dc" />
+                          <path d="M34 94 L62 66 L84 86 L98 74 L112 94 Z" fill="#9a5c3c" />
+                          <rect x="34" y="106" width="70" height="8" rx="4" fill="#b49a82" />
+                          <rect x="34" y="122" width="52" height="8" rx="4" fill="#d5c4b1" />
+                          <rect x="134" y="16" width="102" height="142" rx="8" fill="#794b36" />
+                          <rect x="134" y="16" width="12" height="142" rx="4" fill="#5b3424" />
+                          <rect x="156" y="38" width="66" height="54" rx="4" fill="#f7e8d2" />
+                          <path d="M156 92 L182 64 L202 82 L222 68 L222 92 Z" fill="#b8893f" />
+                          <rect x="162" y="108" width="54" height="8" rx="4" fill="#f3dcb8" />
+                          <rect x="172" y="124" width="34" height="6" rx="3" fill="#cfa97c" />
+                        </svg>
                       }
                       @case (1) {
-                        <svg lucideBookOpen></svg>
+                        <svg class="book-art" viewBox="0 0 260 180">
+                          <rect
+                            x="20"
+                            y="24"
+                            width="220"
+                            height="134"
+                            rx="10"
+                            fill="#fffdf9"
+                            stroke="#b6bfa0"
+                            stroke-width="2"
+                          />
+                          <line
+                            x1="130"
+                            y1="24"
+                            x2="130"
+                            y2="158"
+                            stroke="#cfd5be"
+                            stroke-width="2"
+                          />
+                          <rect
+                            x="36"
+                            y="40"
+                            width="78"
+                            height="52"
+                            rx="6"
+                            fill="#dce3c9"
+                            stroke="#78855c"
+                            stroke-dasharray="4 3"
+                          />
+                          <rect x="36" y="104" width="78" height="10" rx="5" fill="#9aa582" />
+                          <rect x="36" y="122" width="54" height="8" rx="4" fill="#c7d0b3" />
+                          <rect x="146" y="40" width="78" height="72" rx="6" fill="#f2dfc4" />
+                          <circle cx="185" cy="76" r="18" fill="#794b36" opacity="0.25" />
+                          <rect
+                            x="146"
+                            y="122"
+                            width="78"
+                            height="10"
+                            rx="5"
+                            fill="#794b36"
+                            opacity="0.45"
+                          />
+                        </svg>
                       }
                       @default {
-                        <svg lucideLibrary></svg>
+                        <svg class="book-art" viewBox="0 0 260 180">
+                          <rect x="32" y="32" width="114" height="130" rx="8" fill="#cbb6c7" />
+                          <rect
+                            x="52"
+                            y="22"
+                            width="114"
+                            height="130"
+                            rx="8"
+                            fill="#f9f2f7"
+                            stroke="#9e8298"
+                            stroke-width="2"
+                          />
+                          <rect x="68" y="40" width="82" height="52" rx="4" fill="#d9bfd4" />
+                          <rect x="68" y="104" width="64" height="8" rx="4" fill="#8b6c84" />
+                          <rect
+                            x="114"
+                            y="34"
+                            width="114"
+                            height="130"
+                            rx="8"
+                            fill="#fffdf9"
+                            stroke="#794b36"
+                            stroke-width="2"
+                          />
+                          <rect x="114" y="34" width="12" height="130" rx="4" fill="#b8893f" />
+                          <rect x="138" y="54" width="74" height="50" rx="4" fill="#ecd9c2" />
+                          <rect x="138" y="116" width="58" height="8" rx="4" fill="#794b36" />
+                        </svg>
                       }
                     }
                   </div>
@@ -294,8 +384,11 @@
                               : template.set(template() === c.id ? '' : c.id)
                           "
                         >
-                          <span class="swatch" [style.background-color]="swatch(c)"></span
-                          >{{ i.locale() === 'ar' ? c.arabic : c.english }}
+                          <span class="swatch">
+                            <i [style.background-color]="swatch(c, 'background')"></i>
+                            <i [style.background-color]="swatch(c, 'accent')"></i>
+                          </span>
+                          {{ i.locale() === 'ar' ? c.arabic : c.english }}
                         </button>
                       }
                     }
@@ -335,7 +428,7 @@
             }
           } @else {
             @let d = proposal()?.design ?? design();
-            <div class="two">
+            <div class="review-grid">
               <div class="pane stack">
                 <h2 dir="auto">{{ d.title }}</h2>
                 <p>
@@ -344,22 +437,60 @@
                 </p>
                 <p>{{ 'books.draftHint' | t }}</p>
                 @if (proposal()?.warnings?.length) {
-                  <p>{{ 'books.warnings' | t: { count: proposal()?.warnings?.length ?? 0 } }}</p>
+                  <p role="alert">
+                    {{ 'books.warnings' | t: { count: proposal()?.warnings?.length ?? 0 } }}
+                  </p>
                 }
               </div>
               <div class="preview stack">
-                @if (d.pages[page()]; as p) {
-                  <oc-scene [page]="p" />
-                }
-                <div class="row">
+                <div
+                  class="spread-pair"
+                  [class.single]="!d.pages[page() + 1]"
+                  [attr.dir]="d.binding?.direction ?? 'ltr'"
+                >
+                  @if (d.pages[page()]; as p1) {
+                    <oc-scene [page]="p1" />
+                  }
+                  @if (d.pages[page() + 1]; as p2) {
+                    <oc-scene [page]="p2" />
+                  }
+                </div>
+                <div class="row split">
                   <button [disabled]="page() === 0" (click)="page.set(page() - 1)">
-                    {{ 'common.previous' | t }}</button>{{ i.number(page() + 1)
-                  }}<button
-                    [disabled]="page() >= d.pages.length - 1"
-                    (click)="page.set(page() + 1)"
-                  >
+                    {{ 'common.previous' | t }}
+                  </button>
+                  <span>{{ i.number(page() + 1) }} / {{ i.number(d.pages.length) }}</span>
+                  <button [disabled]="page() >= d.pages.length - 1" (click)="page.set(page() + 1)">
                     {{ 'common.next' | t }}
                   </button>
+                </div>
+                <div class="strip">
+                  @for (pg of d.pages; track pg.id; let pi = $index) {
+                    <div class="thumb-reorder">
+                      <button [attr.aria-pressed]="page() === pi" (click)="page.set(pi)">
+                        <oc-scene [page]="pg" />
+                        <small>{{ i.number(pi + 1) }}</small>
+                      </button>
+                      @if (proposal()) {
+                        <div class="row thumb-move">
+                          <button
+                            [disabled]="$first"
+                            [attr.aria-label]="'books.up' | t"
+                            (click)="reorderPreviewPage(pi, -1)"
+                          >
+                            ‹
+                          </button>
+                          <button
+                            [disabled]="$last"
+                            [attr.aria-label]="'books.down' | t"
+                            (click)="reorderPreviewPage(pi, 1)"
+                          >
+                            ›
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  }
                 </div>
               </div>
             </div>

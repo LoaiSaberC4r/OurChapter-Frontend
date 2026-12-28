@@ -1,16 +1,70 @@
-import { inject, signal, DestroyRef } from '@angular/core';
+import { Injectable, inject, signal, DestroyRef } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ApiClient } from '@core/http/api-client';
+import { catchError, shareReplay, throwError, type Observable } from 'rxjs';
+import { Lifecycle } from '@core/auth/lifecycle';
+import { ApiClient, type ApiOutput } from '@core/http/api-client';
 import { I18n } from '@core/i18n/i18n';
 import { PrivateRequests } from '@core/operations/private-requests';
 import { Commands, type CommandTicket } from '@core/operations/commands';
-import { MediaDomain } from '@domains/media/index';
+import { MediaDomain, type MediaListPage } from '@domains/media/index';
 import type { Schema } from './model';
+
+@Injectable({ providedIn: 'root' })
+export class BookSessionCache {
+  private readonly api = inject(ApiClient);
+  private readonly media = inject(MediaDomain);
+  private readonly life = inject(Lifecycle);
+  private catalog$?: Observable<Schema['CatalogView'][]>;
+  private playback$?: Observable<ApiOutput<'GET /api/v1/books/playback'>>;
+  private photos$?: Observable<MediaListPage>;
+
+  constructor() {
+    this.life.register(() => {
+      this.catalog$ = undefined;
+      this.playback$ = undefined;
+      this.photos$ = undefined;
+    });
+  }
+
+  catalog(): Observable<Schema['CatalogView'][]> {
+    this.catalog$ ??= this.api.request('GET /api/v1/catalog', {}).pipe(
+      catchError((err: unknown) => {
+        this.catalog$ = undefined;
+        return throwError(() => err);
+      }),
+      shareReplay(1),
+    );
+    return this.catalog$;
+  }
+
+  playback(): Observable<ApiOutput<'GET /api/v1/books/playback'>> {
+    this.playback$ ??= this.api.request('GET /api/v1/books/playback', {}).pipe(
+      catchError((err: unknown) => {
+        this.playback$ = undefined;
+        return throwError(() => err);
+      }),
+      shareReplay(1),
+    );
+    return this.playback$;
+  }
+
+  photos(): Observable<MediaListPage> {
+    this.photos$ ??= this.media.list({ kind: 'photo', limit: 12 }).pipe(
+      catchError((err: unknown) => {
+        this.photos$ = undefined;
+        return throwError(() => err);
+      }),
+      shareReplay(1),
+    );
+    return this.photos$;
+  }
+}
 
 export abstract class Surface {
   readonly route = inject(ActivatedRoute);
   readonly router = inject(Router);
   readonly api = inject(ApiClient);
+  readonly cache = inject(BookSessionCache);
   readonly commands = inject(Commands);
   readonly i = inject(I18n);
   readonly media = inject(MediaDomain);
