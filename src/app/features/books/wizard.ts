@@ -2,7 +2,7 @@ import { present } from './model';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { LucideBookOpen, LucideLibrary, LucideImages, LucideCheck } from '@lucide/angular';
+import { LucideCheck } from '@lucide/angular';
 import { switchMap, timer } from 'rxjs';
 import { TranslatePipe } from '@core/i18n/i18n';
 import { Jobs } from '@core/operations/jobs';
@@ -25,9 +25,6 @@ type Entry = {
   imports: [
     RouterLink,
     FormsModule,
-    LucideBookOpen,
-    LucideLibrary,
-    LucideImages,
     LucideCheck,
     TranslatePipe,
     MediaPickerDialogComponent,
@@ -41,41 +38,64 @@ type Entry = {
       text-align: center;
     }
     .choices h1 {
-      margin-block: 32px;
+      margin-block: 8px 4px;
     }
     .choices > div {
-      margin-block-start: 32px;
+      margin-block-start: 18px;
     }
     .choice {
-      padding: 0 0 20px;
+      padding: 0 0 22px;
       overflow: hidden;
-    }
-    .choice svg {
-      inline-size: 40%;
-      block-size: 170px;
-      stroke-width: 0.8;
-      color: #794b36;
+      min-block-size: 480px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
     }
     .art {
       display: grid;
       place-items: center;
       inline-size: 100%;
-      background: #f0e4d3;
-      min-block-size: 230px;
+      background: linear-gradient(145deg, #f3e5d2, #e5cfb4);
+      min-block-size: 260px;
+      padding: 18px;
+      position: relative;
+      overflow: hidden;
     }
     .choice:nth-child(2) .art {
-      background: #e1e3cf;
-      color: #45462e;
+      background: linear-gradient(145deg, #e7ead9, #d5dac0);
+    }
+    .choice:nth-child(3) .art {
+      background: linear-gradient(145deg, #eee4ec, #dfd0dc);
+    }
+    .book-art {
+      inline-size: min(260px, 88%);
+      block-size: auto;
+      filter: drop-shadow(0 12px 22px #321b122b);
     }
     .choice p,
     .choice h2,
     .choice button {
-      margin-inline: 16px;
+      margin-inline: 18px;
+    }
+    .created-card {
+      max-inline-size: 560px;
+      margin: 12px auto;
+      align-items: center;
+    }
+    .created-badge {
+      display: inline-grid;
+      place-items: center;
+      inline-size: 56px;
+      block-size: 56px;
+      border-radius: 50%;
+      background: var(--bk-success);
+      color: #fff;
+      margin: auto;
     }
     .pick {
       display: grid;
-      grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr);
-      gap: 16px;
+      grid-template-columns: minmax(0, 71fr) minmax(260px, 26fr);
+      gap: 20px;
     }
     .results {
       display: grid;
@@ -93,7 +113,7 @@ type Entry = {
       inline-size: 100%;
     }
     .tray {
-      max-block-size: 65dvh;
+      max-block-size: 68dvh;
       overflow: auto;
     }
     .tray oc-private-image {
@@ -106,24 +126,73 @@ type Entry = {
       min-block-size: 44px;
       padding: 0;
     }
+    .review-grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 31fr) minmax(0, 66fr);
+      gap: 20px;
+      align-items: start;
+      margin-block-end: 16px;
+    }
     .preview {
       background: #e8e2df;
-      padding: 32px;
+      padding: 18px 22px;
       border-radius: 12px;
     }
-    .preview oc-scene {
+    .spread-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      max-inline-size: 560px;
+      inline-size: 100%;
+      margin: auto;
+      box-shadow: 0 12px 30px #321b1224;
+    }
+    .spread-pair.single {
+      grid-template-columns: minmax(0, 1fr);
+      max-inline-size: 330px;
+    }
+    .preview > oc-scene {
       max-inline-size: 330px;
       margin: auto;
     }
     .swatch {
-      display: block;
+      display: inline-flex;
       inline-size: 36px;
       block-size: 36px;
       border: 1px solid #897267;
       border-radius: 50%;
+      overflow: hidden;
+      flex: 0 0 36px;
+    }
+    .swatch i {
+      flex: 1;
+      display: block;
+    }
+    .thumb-reorder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex: 0 0 92px;
+    }
+    .thumb-reorder > button {
+      inline-size: 100%;
+      padding: 4px;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .thumb-reorder oc-scene {
+      max-inline-size: 58px;
+    }
+    .thumb-move button {
+      min-block-size: 30px;
+      min-inline-size: 34px;
+      padding: 2px 6px;
+      font-size: 13px;
     }
     @media (max-width: 959px) {
-      .pick {
+      .pick,
+      .review-grid {
         grid-template-columns: minmax(0, 1fr);
       }
       .tray {
@@ -136,11 +205,15 @@ type Entry = {
       .choices .tiles {
         grid-template-columns: 1fr;
       }
-      .art {
-        min-block-size: 128px;
+      .choice {
+        min-block-size: auto;
       }
-      .choice svg {
-        block-size: 100px;
+      .art {
+        min-block-size: 150px;
+      }
+      .spread-pair {
+        grid-template-columns: minmax(0, 1fr);
+        max-inline-size: 300px;
       }
     }
   `,
@@ -212,20 +285,24 @@ export class Wizard extends Surface {
       binding: { direction: this.language() === 'ar' ? 'rtl' : 'ltr', chapters: [] },
     };
   });
+  private categoriesLoaded = false;
   constructor() {
     super();
-    this.load();
-    this.io.read(this.categories.list(), (v) => this.cats.set(v), 'categories');
     this.io.read(
       this.api.request('GET /api/v1/books/generation/jobs', {}),
       (p) => this.pending.set(p),
       'pending',
     );
     this.io.read(
-      this.api.request('GET /api/v1/catalog', {}),
+      this.cache.catalog(),
       (c) => this.catalog.set(c.filter((x) => x.published && !!x.definition)),
       'catalog',
     );
+  }
+  private ensureCategories() {
+    if (this.categoriesLoaded) return;
+    this.categoriesLoaded = true;
+    this.io.read(this.categories.list(), (v) => this.cats.set(v), 'categories');
   }
   override clear() {
     this.rows.set([]);
@@ -239,6 +316,7 @@ export class Wizard extends Surface {
     this.cover.set('');
     this.pending.set([]);
     this.cats.set([]);
+    this.categoriesLoaded = false;
   }
   load(offset = 0) {
     this.offset.set(offset);
@@ -355,7 +433,12 @@ export class Wizard extends Surface {
   start(n: number) {
     this.step.set(n);
     this.quick.set(n === 1);
-    if (n === -1) this.load();
+    if (n === 1) {
+      this.ensureCategories();
+      this.load();
+    } else if (n === -1) {
+      this.load();
+    }
   }
   back() {
     if (this.step() === 4) {
@@ -445,18 +528,30 @@ export class Wizard extends Surface {
       : this.commands.prepare('POST /api/v1/books', { body: { design: this.design() } });
     this.send(ticket, (r) => this.result.set(r.id));
   }
-  swatch(c: Schema['CatalogView']) {
+  reorderPreviewPage(idx: number, delta: number) {
+    const p = this.proposal();
+    if (p) {
+      const pages = reordered(p.design.pages, idx, delta);
+      if (pages !== p.design.pages) {
+        this.proposal.set({ ...p, design: { ...p.design, pages } });
+        this.page.set(idx + delta);
+      }
+    }
+  }
+  swatch(c: Schema['CatalogView'], key: 'background' | 'accent' = 'background') {
     try {
       const p: unknown = JSON.parse(c.definition ?? '{}');
       return p &&
         typeof p === 'object' &&
-        'background' in p &&
-        typeof p.background === 'string' &&
-        /^#[0-9a-f]{6}$/i.test(p.background)
-        ? p.background
-        : '#fff';
+        key in p &&
+        typeof (p as Record<string, unknown>)[key] === 'string' &&
+        /^#[0-9a-f]{6}$/i.test((p as Record<string, unknown>)[key] as string)
+        ? ((p as Record<string, unknown>)[key] as string)
+        : key === 'accent'
+          ? '#794b36'
+          : '#fff5e3';
     } catch {
-      return '#fff';
+      return key === 'accent' ? '#794b36' : '#fff5e3';
     }
   }
 }

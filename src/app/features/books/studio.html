@@ -11,13 +11,20 @@
     <p role="alert">{{ 'errors.unavailable' | t }}</p>
   } @else if (work(); as d) {
     @if (book()?.final && !conflict()) {
-      <div class="pane stack">
+      <div class="pane stack final-card">
+        <span class="ribbon">{{
+          'books.edition' | t: { number: i.number(+(book()?.editions ?? 1)) }
+        }}</span>
         <h1>{{ (final() ? 'books.approved' : 'books.final') | t }}</h1>
+        <div class="final-cover">
+          <oc-cover [title]="d.title" [photo]="d.cover" />
+        </div>
         <h2 dir="auto">{{ d.title }}</h2>
-        <a [routerLink]="['/app/books', id, 'read']">{{ 'books.read' | t }}</a><a
-          [routerLink]="['/app/books', id, 'export']"
-          >{{ 'books.export' | t }}</a
-        ><a [routerLink]="['/app/books', id]">{{ 'books.details' | t }}</a>
+        <div class="row">
+          <a class="primary" [routerLink]="['/app/books', id, 'read']">{{ 'books.read' | t }}</a>
+          <a [routerLink]="['/app/books', id, 'export']">{{ 'books.export' | t }}</a>
+          <a [routerLink]="['/app/books', id]">{{ 'books.details' | t }}</a>
+        </div>
       </div>
     } @else {
       <div class="full desk" [class.focus]="focus()">
@@ -33,13 +40,19 @@
             (ngModelChange)="change({ title: $event }, true)"
           />
           <span role="status">{{
-            (blocked() || conflict() ? 'books.unsaved' : dirty() ? 'books.saving' : 'books.saved')
-              | t
+            (throttled()
+              ? 'books.retryingRateLimit'
+              : blocked() || conflict()
+                ? 'books.unsaved'
+                : dirty()
+                  ? 'books.saving'
+                  : 'books.saved'
+            ) | t
           }}</span>
           <button
             class="history"
             [attr.aria-label]="'books.undo' | t"
-            [disabled]="!past().length"
+            [disabled]="!canUndo()"
             (click)="undo()"
           >
             <svg lucideUndo2></svg>
@@ -47,7 +60,7 @@
           <button
             class="history"
             [attr.aria-label]="'books.redo' | t"
-            [disabled]="!future().length"
+            [disabled]="!canRedo()"
             (click)="undo(true)"
           >
             <svg lucideRedo2></svg>
@@ -56,15 +69,21 @@
             >{{ (live.state() === 'connected' ? 'books.online' : 'books.reconnect') | t }}
             {{ live.people() ?? '' }}</small
           >
-          <button (click)="goAfter('read')">{{ 'books.preview' | t }}</button><button
-            (click)="review()"
-          >
-            {{ 'books.review' | t }}
-          </button>
+          @if (peer(); as p) {
+            @if (p.author) {
+              <small class="peer-pill">{{ 'books.partnerEditing' | t: { name: p.author } }}</small>
+            }
+          }
+          @if (wide()) {
+            <button (click)="openSizeSettings()">{{ 'books.bookSettings' | t }}</button>
+            <button (click)="openRegenerate()">{{ 'books.regenerate' | t }}</button>
+          }
+          <button (click)="goAfter('read')">{{ 'books.preview' | t }}</button>
+          <button (click)="review()">{{ 'books.review' | t }}</button>
           <button class="primary" (click)="goAfter('export')">{{ 'books.export' | t }}</button>
         </header>
         @if (blocked() || io.error()) {
-          <div role="alert">
+          <div role="alert" class="row">
             {{ io.error() ?? 'books.unsaved' | t }}
             @if (blocked()) {
               <button (click)="retrySave()">{{ 'common.retry' | t }}</button>
@@ -78,14 +97,14 @@
           <div class="pane stack conflict">
             <h2>{{ 'books.conflict' | t }}</h2>
             <div class="two">
-              <div>
-                {{ 'books.mine' | t }}
+              <div class="stack">
+                <b>{{ 'books.mine' | t }}</b>
                 @if (page(); as local) {
                   <oc-scene [page]="local" />
                 }
               </div>
-              <div>
-                {{ 'books.other' | t }}
+              <div class="stack">
+                <b>{{ 'books.other' | t }}</b>
                 @if (conflict()?.design?.pages?.[index()]; as other) {
                   <oc-scene [page]="other" />
                 }
@@ -105,13 +124,31 @@
                 }
               </fieldset>
             }
-            @if (!unresolved() && m.design.pages[index()]) {
-              <oc-scene [page]="m.design.pages[index()]!" />
+            @if (!unresolved() && m.design.pages[index()]; as mergedPage) {
+              <div class="stack">
+                <b>{{ 'books.mergedPreview' | t }}</b>
+                <oc-scene [page]="mergedPage" />
+              </div>
             }
-            <button [disabled]="unresolved() || conflict()?.final" (click)="resolve()">
-              {{ 'books.merge' | t }}
-            </button>
-            <button (click)="resolve(true)">{{ 'books.useOther' | t }}</button>
+            @if (localCopyId(); as copyId) {
+              <p class="good">
+                {{ 'books.localCopyCreated' | t }}
+                <a [routerLink]="['/app/books', copyId, 'studio']">{{ 'books.continue' | t }}</a>
+              </p>
+            }
+            <div class="row">
+              <button
+                class="primary"
+                [disabled]="unresolved() || conflict()?.final"
+                (click)="resolve()"
+              >
+                {{ 'books.merge' | t }}
+              </button>
+              <button (click)="resolve(true)">{{ 'books.useOther' | t }}</button>
+              <button [disabled]="io.busy()" (click)="copyLocalWork()">
+                {{ 'books.copyLocal' | t }}
+              </button>
+            </div>
           </div>
         } @else {
           <div class="workspace">
@@ -150,8 +187,8 @@
               }
             </nav>
             @if (page(); as p) {
-              @if (panel() === 'insert' || panel() === 'assets') {
-                <aside class="stack pane tools">
+              @if (showStartPanel()) {
+                <aside class="stack pane tools start">
                   <div class="row split">
                     <h2>{{ 'books.insert' | t }}</h2>
                     <button [attr.aria-label]="'books.close' | t" (click)="panel.set('')">×</button>
@@ -204,14 +241,29 @@
                       </button>
                     }
                   </div>
-                  <details>
+                  <details open>
                     <summary>{{ 'books.assets' | t }}</summary>
-                    @for (c of assets(); track c.id) {
-                      <button (click)="catalog(c)">
-                        {{ i.locale() === 'ar' ? c.arabic : c.english }}
-                      </button>
-                    }
+                    <div class="catalog-grid">
+                      @for (c of assets(); track c.id) {
+                        <button class="asset-chip" (click)="catalog(c)">
+                          <span>{{ i.locale() === 'ar' ? c.arabic : c.english }}</span>
+                          <small>{{ 'books.' + c.kind | t }}</small>
+                        </button>
+                      }
+                    </div>
                   </details>
+                  @if (privateTemplates().length) {
+                    <details>
+                      <summary>{{ 'books.privateTemplates' | t }}</summary>
+                      <div class="row">
+                        @for (tpl of privateTemplates(); track tpl.id; let ti = $index) {
+                          <button (click)="applyPrivateTemplate(tpl)">
+                            {{ 'books.template' | t }} {{ i.number(ti + 1) }}
+                          </button>
+                        }
+                      </div>
+                    </details>
+                  }
                 </aside>
               }
               <main>
@@ -285,6 +337,22 @@
                       (grip)="start($event)"
                       (pointermove)="move($event)"
                     />
+                    @if (snapX()) {
+                      <span class="snap-line snap-x" aria-hidden="true"></span>
+                    }
+                    @if (snapY()) {
+                      <span class="snap-line snap-y" aria-hidden="true"></span>
+                    }
+                    @if (cropActive() && cropDraft(); as cd) {
+                      <div
+                        class="crop-grid"
+                        aria-hidden="true"
+                        [style.left.%]="(+cd.x / +p.width) * 100"
+                        [style.top.%]="(+cd.y / +p.height) * 100"
+                        [style.width.%]="(+cd.width / +p.width) * 100"
+                        [style.height.%]="(+cd.height / +p.height) * 100"
+                      ></div>
+                    }
                     @if (peer(); as cursor) {
                       <span
                         class="peer"
@@ -297,13 +365,18 @@
                 </div>
                 <button (click)="addPage()">{{ 'books.addPage' | t }}</button>
               </main>
-              @if (panel() && panel() !== 'insert' && panel() !== 'assets') {
+              @if (endPanel(); as ep) {
                 <aside class="stack pane tools end">
                   <div class="row split">
-                    <h2>{{ 'books.' + (panel() === 'pages' ? 'manage' : panel()) | t }}</h2>
+                    <h2>
+                      {{
+                        'books.' +
+                          (ep === 'pages' ? 'manage' : ep === 'settings' ? 'bookSettings' : ep) | t
+                      }}
+                    </h2>
                     <button (click)="panel.set('')" [attr.aria-label]="'books.close' | t">×</button>
                   </div>
-                  @switch (panel()) {
+                  @switch (ep) {
                     @case ('edit') {
                       @if (selected(); as e) {
                         @if (e.panorama) {
@@ -321,6 +394,12 @@
                             e.kind === 'note' ||
                             e.kind === 'qr'
                           ) {
+                            @if (e.kind === 'note') {
+                              <div class="note-badge">
+                                <span class="wax-dot" aria-hidden="true">♥</span>
+                                <b>{{ 'books.letterFromPartner' | t }}</b>
+                              </div>
+                            }
                             <label
                               >{{ 'books.' + e.kind | t
                               }}<textarea
@@ -334,10 +413,15 @@
                               <button (click)="openPicker('attachment')">
                                 {{ 'books.attach' | t }}
                               </button>
-                              @for (a of e.attachments; track $index) {
-                                <button (click)="removeAttachment($index)">
-                                  {{ 'books.' + a.kind | t }} ×
-                                </button>
+                              @if (e.attachments?.length) {
+                                <div class="stack">
+                                  <small>{{ 'books.attachmentsLabel' | t }}</small>
+                                  @for (a of e.attachments; track $index) {
+                                    <button (click)="removeAttachment($index)">
+                                      {{ 'books.' + a.kind | t }} ×
+                                    </button>
+                                  }
+                                </div>
                               }
                             }
                             @if (e.kind === 'qr') {
@@ -413,6 +497,16 @@
                                 [ngModel]="e.style?.lineHeight ?? 1.5"
                                 (ngModelChange)="style({ lineHeight: $event })"
                             /></label>
+                            <label
+                              >{{ 'books.spacing' | t
+                              }}<input
+                                type="range"
+                                min="-2"
+                                max="12"
+                                step="0.5"
+                                [ngModel]="e.style?.spacing ?? 0"
+                                (ngModelChange)="style({ spacing: $event })"
+                            /></label>
                           }
                           @if (e.media) {
                             <button (click)="openPicker('replace')">
@@ -424,15 +518,57 @@
                               <summary>{{ 'books.crop' | t }}</summary>
                               <div class="row">
                                 <button
+                                  [attr.aria-pressed]="cropPreset() === 'free'"
+                                  (click)="setCropPreset('free')"
+                                >
+                                  {{ 'books.presetFree' | t }}
+                                </button>
+                                <button
+                                  [attr.aria-pressed]="cropPreset() === 'square'"
+                                  (click)="setCropPreset('square')"
+                                >
+                                  {{ 'books.presetSquare' | t }}
+                                </button>
+                                <button
+                                  [attr.aria-pressed]="cropPreset() === 'portrait'"
+                                  (click)="setCropPreset('portrait')"
+                                >
+                                  {{ 'books.presetPortrait' | t }}
+                                </button>
+                                <button
+                                  [attr.aria-pressed]="cropPreset() === 'landscape'"
+                                  (click)="setCropPreset('landscape')"
+                                >
+                                  {{ 'books.presetLandscape' | t }}
+                                </button>
+                              </div>
+                              <div class="row">
+                                <button
                                   (click)="
-                                    style({ fit: e.style?.fit === 'cover' ? 'contain' : 'cover' })
+                                    toggleCropStyle({
+                                      fit:
+                                        (cropDraft() ?? e).style?.fit === 'cover'
+                                          ? 'contain'
+                                          : 'cover',
+                                    })
                                   "
                                 >
                                   {{
-                                    (e.style?.fit === 'cover' ? 'books.fit' : 'books.fill') | t
-                                  }}</button><button (click)="style({ flipX: !e.style?.flipX })">
+                                    ((cropDraft() ?? e).style?.fit === 'cover'
+                                      ? 'books.fit'
+                                      : 'books.fill'
+                                    ) | t
+                                  }}</button><button
+                                  (click)="
+                                    toggleCropStyle({ flipX: !(cropDraft() ?? e).style?.flipX })
+                                  "
+                                >
                                   {{ 'books.flipX' | t }}</button
-                                ><button (click)="style({ flipY: !e.style?.flipY })">
+                                ><button
+                                  (click)="
+                                    toggleCropStyle({ flipY: !(cropDraft() ?? e).style?.flipY })
+                                  "
+                                >
                                   {{ 'books.flipY' | t }}
                                 </button>
                               </div>
@@ -449,21 +585,48 @@
                                     (ngModelChange)="adjust(key, $event)"
                                 /></label>
                               }
-                              <button
-                                (click)="
-                                  style({
-                                    panX: 0.5,
-                                    panY: 0.5,
-                                    zoom: 1,
-                                    flipX: false,
-                                    flipY: false,
-                                    fit: 'contain',
-                                  })
-                                "
-                              >
-                                {{ 'books.reset' | t }}
-                              </button>
+                              <div class="row">
+                                @if (cropActive()) {
+                                  <button class="primary" (click)="applyCrop()">
+                                    {{ 'books.cropApply' | t }}
+                                  </button>
+                                  <button (click)="cancelCrop()">
+                                    {{ 'books.cropCancel' | t }}
+                                  </button>
+                                } @else {
+                                  <button (click)="beginCrop()">{{ 'books.crop' | t }}</button>
+                                }
+                                <button
+                                  (click)="
+                                    toggleCropStyle({
+                                      panX: 0.5,
+                                      panY: 0.5,
+                                      zoom: 1,
+                                      flipX: false,
+                                      flipY: false,
+                                      fit: 'contain',
+                                    })
+                                  "
+                                >
+                                  {{ 'books.reset' | t }}
+                                </button>
+                              </div>
                             </details>
+                          }
+                          @if (e.kind === 'audio') {
+                            <div class="stack">
+                              <small>{{ 'books.audioIcon' | t }}</small>
+                              <div class="row">
+                                @for (ic of audioIcons; track ic.id) {
+                                  <button
+                                    [attr.aria-pressed]="(e.icon || 'mic') === ic.id"
+                                    (click)="setItem({ icon: ic.id })"
+                                  >
+                                    {{ ic.symbol }} {{ ic.key | t }}
+                                  </button>
+                                }
+                              </div>
+                            </div>
                           }
                           @if (e.kind === 'audio' || e.kind === 'video') {
                             <label
@@ -518,6 +681,16 @@
                               [ngModel]="e.color || '#30231c'"
                               (ngModelChange)="setItem({ color: $event })"
                           /></label>
+                          <div class="row swatches">
+                            @for (sw of swatches; track sw) {
+                              <button
+                                class="swatch-btn"
+                                [style.background]="sw"
+                                [attr.aria-label]="'books.color' | t"
+                                (click)="setItem({ color: sw })"
+                              ></button>
+                            }
+                          </div>
                           @if (e.kind !== 'qr') {
                             <label
                               >{{ 'books.opacity' | t
@@ -537,18 +710,19 @@
                               />{{ 'books.shadow' | t }}</label
                             >
                           }
-                          <label
-                            >{{ 'books.motion' | t
-                            }}<select
-                              [ngModel]="e.animation || ''"
-                              (ngModelChange)="setItem({ animation: $event || null })"
-                            >
-                              <option value="">{{ 'books.none' | t }}</option>
-                              @for (a of ['fade', 'slide', 'zoom', 'pulse']; track a) {
-                                <option [value]="a">{{ 'books.' + a | t }}</option>
+                          <div class="stack">
+                            <small>{{ 'books.motion' | t }}</small>
+                            <div class="motion-grid">
+                              @for (a of ['', 'fade', 'slide', 'zoom', 'pulse']; track a) {
+                                <button
+                                  [attr.aria-pressed]="(e.animation || '') === a"
+                                  (click)="setItem({ animation: a || null })"
+                                >
+                                  {{ 'books.' + (a || 'none') | t }}
+                                </button>
                               }
-                            </select></label
-                          >
+                            </div>
+                          </div>
                           <label
                             >{{ 'books.duration' | t
                             }}<input
@@ -609,12 +783,35 @@
                         </select></label
                       >
                       <div class="row">
-                        <button (click)="cover('front')">{{ 'books.front' | t }}</button><button
+                        <button
+                          [attr.aria-pressed]="p.details?.coverSide === 'front'"
+                          (click)="cover('front')"
+                        >
+                          {{ 'books.front' | t }}</button><button
+                          [attr.aria-pressed]="p.details?.coverSide === 'back'"
                           (click)="cover('back')"
                         >
                           {{ 'books.rear' | t }}
                         </button>
                       </div>
+                      @if (isCoverPage()) {
+                        <div class="pane stack">
+                          <label>
+                            <input
+                              type="checkbox"
+                              [checked]="hasCoverTitle()"
+                              (change)="toggleCoverField('text', $event.target.checked)"
+                            />{{ 'books.showTitle' | t }}
+                          </label>
+                          <label>
+                            <input
+                              type="checkbox"
+                              [checked]="hasCoverDate()"
+                              (change)="toggleCoverField('date', $event.target.checked)"
+                            />{{ 'books.showDate' | t }}
+                          </label>
+                        </div>
+                      }
                       <label
                         >{{ 'books.chapter' | t
                         }}<select
@@ -629,29 +826,43 @@
                         </select></label
                       ><button (click)="chapter()">{{ 'books.addChapter' | t }}</button>
                       @for (c of d.binding?.chapters; track c.id; let j = $index) {
-                        <div class="row">
-                          <b dir="auto">{{ c.title }}</b>
-                          <button (click)="manageChapter(c.id, 'rename', j)">
-                            {{ 'books.renameChapter' | t }}
-                          </button>
-                          <button
-                            [disabled]="$first"
-                            (click)="manageChapter(c.id, 'up', j)"
-                            [attr.aria-label]="'books.previousChapter' | t"
-                          >
-                            ↑
-                          </button>
-                          <button
-                            [disabled]="$last"
-                            (click)="manageChapter(c.id, 'down', j)"
-                            [attr.aria-label]="'books.nextChapter' | t"
-                          >
-                            ↓
-                          </button>
-                          <button (click)="manageChapter(c.id, 'remove', j)">
-                            {{ 'books.remove' | t }}
-                          </button>
-                        </div>
+                        <details class="chapter-row" open>
+                          <summary class="row split">
+                            <b dir="auto">{{ c.title }}</b>
+                            <small>{{ i.number(chapterPages(c.id).length) }}</small>
+                          </summary>
+                          <div class="chapter-thumbs">
+                            @for (cp of chapterPages(c.id).slice(0, 2); track cp.page.id) {
+                              <button (click)="selectPage(cp.i)">
+                                <oc-scene [page]="cp.page" />
+                              </button>
+                            } @empty {
+                              <small>{{ 'books.emptyChapter' | t }}</small>
+                            }
+                          </div>
+                          <div class="row">
+                            <button (click)="manageChapter(c.id, 'rename', j)">
+                              {{ 'books.renameChapter' | t }}
+                            </button>
+                            <button
+                              [disabled]="$first"
+                              (click)="manageChapter(c.id, 'up', j)"
+                              [attr.aria-label]="'books.previousChapter' | t"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              [disabled]="$last"
+                              (click)="manageChapter(c.id, 'down', j)"
+                              [attr.aria-label]="'books.nextChapter' | t"
+                            >
+                              ↓
+                            </button>
+                            <button (click)="manageChapter(c.id, 'remove', j)">
+                              {{ 'books.remove' | t }}
+                            </button>
+                          </div>
+                        </details>
                       }
                       <button [disabled]="!p.details?.spread && !canPair()" (click)="pair()">
                         {{ (p.details?.spread ? 'books.unpairPages' : 'books.pairPages') | t }}
@@ -663,9 +874,29 @@
                       } @else if (!canPair()) {
                         <p>{{ 'books.pairHint' | t }}</p>
                       }
+                      <div class="row">
+                        <button (click)="openSizeSettings()">{{ 'books.bookSettings' | t }}</button>
+                        <button (click)="openRegenerate()">
+                          {{ 'books.regenerate' | t }}
+                        </button>
+                        <button (click)="savePrivateTemplate()">
+                          {{ 'books.savePrivateTemplate' | t }}
+                        </button>
+                      </div>
                       @if (p.sourceMemory) {
                         <button (click)="previewSource()">{{ 'books.source' | t }}</button>
                       }
+                      <details>
+                        <summary>{{ 'books.pageGrid' | t }}</summary>
+                        <div class="page-grid">
+                          @for (gp of d.pages; track gp.id; let gi = $index) {
+                            <button [attr.aria-pressed]="index() === gi" (click)="selectPage(gi)">
+                              <oc-scene [page]="gp" [qrVersions]="qrVersions()" />
+                              <small>{{ i.number(gi + 1) }}</small>
+                            </button>
+                          }
+                        </div>
+                      </details>
                     }
                     @case ('layers') {
                       <label
@@ -681,11 +912,55 @@
                         </button>
                       </div>
                       @for (l of layers(); track l.id) {
-                        <button [attr.aria-pressed]="selection().includes(l.id)" (click)="layer(l)">
-                          {{ 'books.' + l.kind | t }} {{ i.number($index + 1) }}
-                          {{ l.style?.locked ? ('books.lock' | t) : '' }}
-                          {{ l.style?.hidden ? ('books.hidden' | t) : '' }}
-                        </button>
+                        <div class="layer-row" [class.selected]="selection().includes(l.id)">
+                          <button
+                            class="layer-select"
+                            [attr.aria-pressed]="selection().includes(l.id)"
+                            (click)="layer(l)"
+                          >
+                            <span class="layer-thumb">
+                              @if (l.media && (l.kind === 'photo' || l.kind === 'video')) {
+                                <oc-private-image [id]="l.media" />
+                              } @else {
+                                <span
+                                  class="layer-swatch"
+                                  [style.background]="l.color || '#794b36'"
+                                ></span>
+                              }
+                            </span>
+                            <span>
+                              {{ 'books.' + l.kind | t }} {{ i.number($index + 1) }}
+                              {{ l.style?.locked ? ('books.lock' | t) : '' }}
+                              {{ l.style?.hidden ? ('books.hidden' | t) : '' }}
+                            </span>
+                          </button>
+                          @if (!l.panorama) {
+                            <div class="layer-actions">
+                              <button
+                                [attr.aria-label]="
+                                  (l.style?.locked ? 'books.unlock' : 'books.lock') | t
+                                "
+                                (click)="setLayerStyle(l, { locked: !l.style?.locked })"
+                              >
+                                🔒
+                              </button>
+                              <button
+                                [attr.aria-label]="
+                                  (l.style?.hidden ? 'books.show' : 'books.hide') | t
+                                "
+                                (click)="setLayerStyle(l, { hidden: !l.style?.hidden })"
+                              >
+                                👁
+                              </button>
+                              <button [attr.aria-label]="'books.up' | t" (click)="order(-1, l.id)">
+                                ↑
+                              </button>
+                              <button [attr.aria-label]="'books.down' | t" (click)="order(1, l.id)">
+                                ↓
+                              </button>
+                            </div>
+                          }
+                        </div>
                       }
                       @if (selected(); as e) {
                         @if (e.panorama) {
@@ -705,7 +980,16 @@
                     }
                     @case ('source') {
                       @if (source(); as s) {
-                        <oc-scene [page]="s.proposed" />
+                        <div class="two">
+                          <div class="stack">
+                            <small>{{ 'books.regenerateCurrent' | t }}</small>
+                            <oc-scene [page]="s.current" />
+                          </div>
+                          <div class="stack">
+                            <small>{{ 'books.regenerateProposed' | t }}</small>
+                            <oc-scene [page]="s.proposed" />
+                          </div>
+                        </div>
                         @for (f of applicable(); track f) {
                           <label
                             ><input
@@ -722,6 +1006,29 @@
                     }
                     @case ('review') {
                       <p>{{ 'books.approval' | t }}</p>
+                      <div class="stack checks">
+                        <div class="check-row" [class.ok]="mediaCheckOk()">
+                          <span>{{ mediaCheckOk() ? '✓' : '!' }}</span>
+                          <b>{{ 'books.checkNoMissingMedia' | t }}</b>
+                          <small>{{
+                            (mediaCheckOk() ? 'books.checkPassed' : 'books.checkAttention') | t
+                          }}</small>
+                        </div>
+                        <div class="check-row" [class.ok]="qrCheckOk()">
+                          <span>{{ qrCheckOk() ? '✓' : '!' }}</span>
+                          <b>{{ 'books.checkQrValid' | t }}</b>
+                          <small>{{
+                            (qrCheckOk() ? 'books.checkPassed' : 'books.checkAttention') | t
+                          }}</small>
+                        </div>
+                        <div class="check-row" [class.ok]="layoutCheckOk()">
+                          <span>{{ layoutCheckOk() ? '✓' : '!' }}</span>
+                          <b>{{ 'books.checkPagesReady' | t }}</b>
+                          <small>{{
+                            (layoutCheckOk() ? 'books.checkPassed' : 'books.checkAttention') | t
+                          }}</small>
+                        </div>
+                      </div>
                       @for (w of warnings(); track $index) {
                         <button (click)="locate(w.resource)">{{ 'books.' + w.code | t }}</button>
                       }
@@ -736,6 +1043,177 @@
                       >
                         {{ 'books.finalize' | t }}
                       </button>
+                    }
+                    @case ('regenerate') {
+                      <p>{{ 'books.regenerateHint' | t }}</p>
+                      @if (pendingRegenJobs().length && !regen()) {
+                        @for (jid of pendingRegenJobs(); track jid) {
+                          <button (click)="resumeRegeneration(jid)">
+                            {{ 'books.regeneratePending' | t }}
+                          </button>
+                        }
+                      }
+                      <div class="row">
+                        <button [disabled]="io.busy()" (click)="startRegenerate('page')">
+                          {{ 'books.regeneratePage' | t }}
+                        </button>
+                        <button [disabled]="io.busy()" (click)="startRegenerate('photos')">
+                          {{ 'books.regeneratePhotos' | t }}
+                        </button>
+                        <button
+                          [disabled]="io.busy() || (!p.details?.chapterId && !p.chapter)"
+                          (click)="startRegenerate('chapter')"
+                        >
+                          {{ 'books.regenerateChapter' | t }}
+                        </button>
+                        <button [disabled]="io.busy()" (click)="startRegenerate('layout')">
+                          {{ 'books.regenerateBook' | t }}
+                        </button>
+                        <button [disabled]="io.busy()" (click)="startRegenerate('cover')">
+                          {{ 'books.regenerateCover' | t }}
+                        </button>
+                      </div>
+                      @if (themes().length) {
+                        <label>
+                          {{ 'books.theme' | t }}
+                          <select
+                            [ngModel]="regenThemeId() || themes()[0]!.id"
+                            (ngModelChange)="regenThemeId.set($event)"
+                          >
+                            @for (th of themes(); track th.id) {
+                              <option [value]="th.id">
+                                {{ i.locale() === 'ar' ? th.arabic : th.english }}
+                              </option>
+                            }
+                          </select>
+                        </label>
+                        <button [disabled]="io.busy()" (click)="startRegenerate('theme')">
+                          {{ 'books.regenerateTheme' | t }}
+                        </button>
+                      }
+                      @if (regen(); as r) {
+                        @if (r.state === 'pending') {
+                          <progress></progress>
+                          <p role="status">{{ 'books.preparing' | t }}</p>
+                          <button (click)="cancelRegeneration()">{{ 'books.cancel' | t }}</button>
+                        } @else if (r.proposals; as props) {
+                          <div class="row">
+                            @for (ch of props.choices; track ch.style; let ci = $index) {
+                              <button
+                                [attr.aria-pressed]="r.choiceIndex === ci"
+                                (click)="regen.set({ ...r, choiceIndex: ci })"
+                              >
+                                {{ 'books.' + ch.style | t }}
+                              </button>
+                            }
+                          </div>
+                          @if (regenChoice(); as choice) {
+                            <small>{{
+                              'books.regenerateChanged' | t: { count: regenChangedCount() }
+                            }}</small>
+                            <small>{{
+                              'books.regenerateExcluded' | t: { count: regenPreservedCount() }
+                            }}</small>
+                            <div class="two">
+                              <div class="stack">
+                                <small>{{ 'books.regenerateCurrent' | t }}</small>
+                                @if (d.pages[r.previewPage]; as curP) {
+                                  <oc-scene [page]="curP" />
+                                }
+                              </div>
+                              <div class="stack">
+                                <small>{{ 'books.regenerateProposed' | t }}</small>
+                                @if (choice.design.pages[r.previewPage]; as propP) {
+                                  <oc-scene [page]="propP" />
+                                }
+                              </div>
+                            </div>
+                            @if (choice.warnings.length) {
+                              <p role="alert">
+                                {{ 'books.warnings' | t: { count: choice.warnings.length } }}
+                              </p>
+                            }
+                            @if (regenStale()) {
+                              <p role="alert">{{ 'books.staleSpread' | t }}</p>
+                            }
+                            <div class="row">
+                              <button
+                                class="primary"
+                                [disabled]="regenStale() || io.busy()"
+                                (click)="acceptRegeneration()"
+                              >
+                                {{ 'books.regenerateAccept' | t }}
+                              </button>
+                              <button (click)="cancelRegeneration()">
+                                {{ 'books.cancel' | t }}
+                              </button>
+                            </div>
+                          }
+                        } @else {
+                          <p role="alert">{{ 'books.failed' | t }}</p>
+                          <button (click)="cancelRegeneration()">{{ 'books.cancel' | t }}</button>
+                        }
+                      }
+                    }
+                    @case ('settings') {
+                      <p>{{ 'books.sizeChangeHint' | t }}</p>
+                      <label>
+                        {{ 'books.size' | t }}
+                        <select
+                          [ngModel]="sizeDraft()"
+                          (ngModelChange)="setSizeChoice($event, landscapeDraft())"
+                        >
+                          @for (sz of ['A4', 'A5', 'square']; track sz) {
+                            <option [value]="sz">{{ 'books.' + sz | t }}</option>
+                          }
+                        </select>
+                      </label>
+                      @if (sizeDraft() !== 'square') {
+                        <label>
+                          <input
+                            type="checkbox"
+                            [checked]="landscapeDraft()"
+                            (change)="setSizeChoice(sizeDraft(), $event.target.checked)"
+                          />{{ 'books.landscape' | t }}
+                        </label>
+                      }
+                      @if (sizeChanged()) {
+                        <button class="primary" [disabled]="io.busy()" (click)="queueSizePreview()">
+                          {{ (d.pages.length ? 'books.previewSize' : 'books.confirmSize') | t }}
+                        </button>
+                      }
+                      @if (sizePlan(); as sp) {
+                        @if (sp.previewState === 'pending') {
+                          <progress></progress>
+                          <p role="status">{{ 'books.preparing' | t }}</p>
+                        } @else if (sp.previewState === 'ready') {
+                          <p class="good">{{ 'books.previewReady' | t }}</p>
+                          @if (sp.previewWarning) {
+                            <p role="alert">{{ 'books.' + sp.previewWarning | t }}</p>
+                          }
+                          @if (sp.pdfUrl) {
+                            <a [href]="sp.pdfUrl" target="_blank" rel="noopener noreferrer">
+                              {{ 'books.openRenderedPdf' | t }}
+                            </a>
+                          }
+                          @if (sizePreviewStale()) {
+                            <p role="alert">{{ 'books.staleSpread' | t }}</p>
+                          }
+                          <div class="row">
+                            <button
+                              class="primary"
+                              [disabled]="sizePreviewStale() || dirty() || io.busy()"
+                              (click)="confirmSizeChange()"
+                            >
+                              {{ 'books.confirmSize' | t }}
+                            </button>
+                            <button (click)="cancelSizePreview()">{{ 'books.cancel' | t }}</button>
+                          </div>
+                        } @else {
+                          <p role="alert">{{ 'books.failed' | t }}</p>
+                          <button (click)="cancelSizePreview()">{{ 'books.cancel' | t }}</button>
+                        }
+                      }
                     }
                   }
                 </aside>

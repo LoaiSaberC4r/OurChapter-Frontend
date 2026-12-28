@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   OnDestroy,
@@ -10,11 +11,11 @@ import {
 import { BrowserPush } from '@core/operations/browser-push';
 import { LiveResource } from '@core/realtime/live-resource';
 import { untracked } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter, Subscription } from 'rxjs';
 import { SessionCoordinator } from '@core/auth/session';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
-import { MediaDomain, type PrivateMediaHandle } from '@domains/media/index';
+import { MediaDomain } from '@domains/media/index';
 import type { Option } from '@shared/forms/fields';
 import { StateView } from '@shared/ui/feedback';
 import {
@@ -70,6 +71,7 @@ const UNPAIRED_ITEMS: readonly NavigationItem[] = [
       <oc-workspace-shell
         [access]="access()"
         [items]="navItems()"
+        [topBarOnly]="topBarOnly()"
         [avatarPreview]="photoUrl()"
         [avatarAlt]="'workspace.couplePhotoAlt' | t"
         [statusBadge]="statusBadge()"
@@ -97,10 +99,12 @@ export class WorkspaceLayout implements OnDestroy {
   private readonly media = inject(MediaDomain);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly currentUrl = signal(this.router.url);
+  protected readonly topBarOnly = computed(() => this.currentUrl().startsWith('/app/books'));
   protected readonly bootstrap = this.session.bootstrapState;
   protected readonly photoUrl = signal('');
-  private photoHandle?: PrivateMediaHandle;
   private photoSub?: Subscription;
   private loadedPhotoId = '';
 
@@ -165,6 +169,10 @@ export class WorkspaceLayout implements OnDestroy {
   private readonly live = inject(LiveResource);
   private readonly liveSpace = computed(() => this.session.space()?.id);
   constructor() {
+    const navSub = this.router.events
+      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+      .subscribe((e) => this.currentUrl.set(e.urlAfterRedirects));
+    this.destroyRef.onDestroy(() => navSub.unsubscribe());
     effect(() => {
       const space = this.liveSpace();
       untracked(() => {
@@ -191,10 +199,9 @@ export class WorkspaceLayout implements OnDestroy {
       if (targetId === this.loadedPhotoId) return;
       this.releasePhoto();
       this.loadedPhotoId = targetId;
-      this.photoSub = this.media.loadPreview(targetId).subscribe({
-        next: (handle) => {
-          this.photoHandle = handle;
-          this.photoUrl.set(handle.url);
+      this.photoSub = this.media.acquirePreview(targetId).subscribe({
+        next: (url) => {
+          this.photoUrl.set(url);
         },
         error: () => {
           this.photoUrl.set('');
@@ -241,8 +248,6 @@ export class WorkspaceLayout implements OnDestroy {
   private releasePhoto() {
     this.photoSub?.unsubscribe();
     this.photoSub = undefined;
-    this.photoHandle?.release();
-    this.photoHandle = undefined;
     this.loadedPhotoId = '';
     this.photoUrl.set('');
   }

@@ -9,11 +9,38 @@ header {
   padding: 8px 12px;
   max-block-size: 28dvh;
   overflow: auto;
+  border-block-end: 1px solid var(--bk-line);
 }
 .bookspace input.name {
-  inline-size: min(220px, 45vw);
+  inline-size: min(210px, 40vw);
   border-color: transparent;
   background: var(--bk-canvas);
+}
+.peer-pill {
+  background: #ede4f7;
+  color: var(--bk-partner);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.final-card {
+  max-inline-size: 560px;
+  margin: 24px auto;
+  align-items: center;
+  justify-items: center;
+  text-align: center;
+}
+.ribbon {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #f3e4c6;
+  color: #5b3826;
+  font-weight: 700;
+}
+.final-cover {
+  inline-size: min(220px, 60vw);
+  margin-inline: auto;
 }
 .workspace {
   display: flex;
@@ -26,37 +53,147 @@ header {
   gap: 4px;
   background: var(--bk-panel);
   padding: 4px;
-  flex: 0 0 96px;
+  flex: 0 0 88px;
   overflow: auto;
+  border-inline-end: 1px solid var(--bk-line);
 }
 .rail button {
   flex-direction: column;
-  min-block-size: 66px;
+  min-block-size: 64px;
   padding: 6px;
   border-color: transparent;
-  font-size: 14px;
+  font-size: 13px;
 }
 .tools {
-  flex: 0 0 clamp(300px, 24vw, 384px);
+  flex: 0 0 clamp(256px, 21vw, 320px);
   border-radius: 0;
   overflow: auto;
-  padding: 16px;
+  padding: 14px;
 }
 .end {
-  flex-basis: clamp(300px, 23vw, 360px);
+  flex-basis: clamp(270px, 22vw, 340px);
+  border-inline-start: 1px solid var(--bk-line);
 }
 .thumbs,
-.coords {
+.coords,
+.catalog-grid,
+.motion-grid,
+.page-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.thumbs button {
-  padding: 0;
+.page-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.thumbs button,
+.chapter-thumbs button,
+.page-grid button {
+  padding: 4px;
+  flex-direction: column;
 }
 .thumbs oc-private-image {
   aspect-ratio: 1.2;
   inline-size: 100%;
+}
+.asset-chip {
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  padding: 8px;
+  gap: 2px;
+}
+.swatch-btn {
+  inline-size: 32px;
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  border-radius: 50%;
+  padding: 0;
+}
+.note-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f9efdf;
+  border: 1px solid #d9c3a7;
+}
+.wax-dot {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  background: #9f261e;
+  color: #ffe8d6;
+}
+.chapter-row {
+  padding: 8px;
+  border: 1px solid var(--bk-line);
+  border-radius: 10px;
+  background: var(--bk-canvas);
+}
+.chapter-thumbs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-block: 6px;
+}
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--bk-line);
+}
+.layer-row.selected {
+  border-color: var(--bk-primary);
+  background: #f5ebe1;
+}
+.layer-select {
+  flex: 1;
+  justify-content: flex-start;
+  border-color: transparent;
+  padding: 4px 6px;
+}
+.layer-thumb {
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  background: var(--bk-canvas);
+}
+.layer-swatch {
+  inline-size: 100%;
+  block-size: 100%;
+}
+.layer-actions {
+  display: flex;
+  gap: 2px;
+}
+.layer-actions button {
+  min-inline-size: 30px;
+  min-block-size: 32px;
+  padding: 2px 4px;
+}
+.check-row {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fdf2ec;
+  border: 1px solid #e3b9a8;
+}
+.check-row.ok {
+  background: #edf6f0;
+  border-color: #a9cfb8;
 }
 main {
   min-inline-size: 0;
@@ -89,14 +226,56 @@ main {
 .paper-wrap oc-scene {
   box-shadow: 0 8px 24px #39211624;
 }
+.snap-line {
+  position: absolute;
+  pointer-events: none;
+  background: var(--bk-partner);
+  opacity: 0.7;
+}
+.snap-x {
+  inset-block: 0;
+  inset-inline-start: 50%;
+  inline-size: 1px;
+}
+.snap-y {
+  inset-inline: 0;
+  inset-block-start: 50%;
+  block-size: 1px;
+}
+.crop-grid {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #794b36;
+  background-image:
+    linear-gradient(
+      to right,
+      transparent 33%,
+      #ffffffaa 33.3%,
+      transparent 33.6%,
+      transparent 66%,
+      #ffffffaa 66.3%,
+      transparent 66.6%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 33%,
+      #ffffffaa 33.3%,
+      transparent 33.6%,
+      transparent 66%,
+      #ffffffaa 66.3%,
+      transparent 66.6%
+    );
+}
 footer.strip {
   background: var(--bk-panel);
-  flex: 0 0 144px;
+  flex: 0 0 132px;
+  border-block-start: 1px solid var(--bk-line);
 }
 footer.strip button {
-  max-block-size: 128px;
+  max-block-size: 118px;
   padding: 4px;
-  flex-basis: 74px;
+  flex-basis: 72px;
 }
 .focus footer,
 .focus .tools,
@@ -110,12 +289,15 @@ footer.strip button {
   margin: auto;
   overflow: auto;
 }
+.conflict .two,
+.tools .two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .conflict oc-scene {
   max-inline-size: 240px;
 }
 @media (max-width: 959px) {
   .workspace {
-    // Let the thumbnail strip precede the bottom tools without changing tab order on desktop.
     display: contents;
   }
   .desk {
@@ -144,8 +326,6 @@ footer.strip button {
     z-index: 20;
     box-shadow: 0 -6px 28px #25150f24;
   }
-  // A button press must not move its target between pointerdown and click.
-  // Expand for software keyboard input only.
   .tools:has(textarea:focus, input:not([type='checkbox'], [type='range'], [type='color']):focus) {
     max-block-size: calc(100% - var(--dock-size) - var(--strip-size) - 52px);
   }
@@ -172,7 +352,9 @@ footer.strip button {
     max-block-size: 82px;
     font-size: 13px;
   }
-  .tools button {
+  .tools button,
+  .tools .swatch-btn,
+  .tools .layer-actions button {
     min-inline-size: 44px;
     min-block-size: 44px;
   }
@@ -212,7 +394,6 @@ footer.strip button {
     }
   }
 }
-
 .panorama-preview {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -252,7 +433,6 @@ footer.strip button {
     }
   }
 }
-
 .peer {
   position: absolute;
   pointer-events: none;

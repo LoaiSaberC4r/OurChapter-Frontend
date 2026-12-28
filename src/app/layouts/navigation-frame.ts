@@ -37,47 +37,49 @@ import { visibleItems, type NavigationItem, type ShellAccess } from './access';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: ` @if (allowed()) {
       <a class="oc-skip" href="#main">{{ 'common.skip' | t }}</a>
-      <div class="frame" [class.admin]="admin()">
-        <aside>
-          <div class="oc-stack">
-            <oc-identity />
-            @if (name()) {
-              <div class="couple-chip oc-row">
-                @if (avatarPreview()) {
-                  <oc-avatar [preview]="avatarPreview()" [alt]="avatarAlt()" />
-                }
-                <div class="oc-flow">
-                  <bdi class="couple-name">{{ name() }}</bdi>
-                  @if (statusBadge()) {
-                    <small class="oc-metadata">{{ statusBadge() }}</small>
+      <div class="frame" [class.admin]="admin()" [class.top-bar-only]="topBarOnly()">
+        @if (!topBarOnly()) {
+          <aside>
+            <div class="oc-stack">
+              <oc-identity />
+              @if (name()) {
+                <div class="couple-chip oc-row">
+                  @if (avatarPreview()) {
+                    <oc-avatar [preview]="avatarPreview()" [alt]="avatarAlt()" />
                   }
+                  <div class="oc-flow">
+                    <bdi class="couple-name">{{ name() }}</bdi>
+                    @if (statusBadge()) {
+                      <small class="oc-metadata">{{ statusBadge() }}</small>
+                    }
+                  </div>
                 </div>
-              </div>
-            }
-          </div>
-          <nav [attr.aria-label]="'navigation.primary' | t">
-            @for (item of visible(); track item.path) {
-              <a
-                [routerLink]="item.path"
-                routerLinkActive="active"
-                ariaCurrentWhenActive="page"
-                [routerLinkActiveOptions]="{ exact: true }"
-                >{{ item.label | t }}</a
+              }
+            </div>
+            <nav [attr.aria-label]="'navigation.primary' | t">
+              @for (item of visible(); track item.path) {
+                <a
+                  [routerLink]="item.path"
+                  routerLinkActive="active"
+                  ariaCurrentWhenActive="page"
+                  [routerLinkActiveOptions]="{ exact: true }"
+                  >{{ item.label | t }}</a
+                >
+              }
+            </nav>
+            @if (signOutLabel()) {
+              <button
+                type="button"
+                class="oc-btn ghost sign-out"
+                data-testid="sidebar-signout"
+                (click)="signOut.emit()"
               >
+                <svg lucideLogOut [size]="18" aria-hidden="true"></svg>
+                {{ signOutLabel() }}
+              </button>
             }
-          </nav>
-          @if (signOutLabel()) {
-            <button
-              type="button"
-              class="oc-btn ghost sign-out"
-              data-testid="sidebar-signout"
-              (click)="signOut.emit()"
-            >
-              <svg lucideLogOut [size]="18" aria-hidden="true"></svg>
-              {{ signOutLabel() }}
-            </button>
-          }
-        </aside>
+          </aside>
+        }
         <div class="content">
           <header class="oc-row oc-between">
             <div class="oc-row header-start">
@@ -89,7 +91,22 @@ import { visibleItems, type NavigationItem, type ShellAccess } from './access';
               >
                 <svg lucideMenu aria-hidden="true"></svg>
               </button>
-              <bdi>{{ name() }}</bdi>
+              @if (topBarOnly()) {
+                <oc-identity />
+                <nav class="top-nav" [attr.aria-label]="'navigation.primary' | t">
+                  @for (item of primary(); track item.path) {
+                    <a
+                      [routerLink]="item.path"
+                      routerLinkActive="active"
+                      ariaCurrentWhenActive="page"
+                      [routerLinkActiveOptions]="{ exact: item.path !== '/app/books' }"
+                      >{{ item.label | t }}</a
+                    >
+                  }
+                </nav>
+              } @else {
+                <bdi>{{ name() }}</bdi>
+              }
             </div>
             <div class="oc-row header-end">
               @if (!admin() && accountActions().length && access().kind === 'member') {
@@ -158,6 +175,7 @@ import { visibleItems, type NavigationItem, type ShellAccess } from './access';
 export class NavigationFrame {
   readonly access = input.required<ShellAccess>();
   readonly admin = input(false);
+  readonly topBarOnly = input(false);
   readonly grant = input('');
   readonly items = input.required<readonly NavigationItem[]>();
   readonly body = input.required<TemplateRef<unknown> | null>();
@@ -186,6 +204,6 @@ export class NavigationFrame {
   protected readonly primary = computed(() =>
     this.visible()
       .filter((item) => item.primary)
-      .slice(0, 4),
+      .slice(0, this.topBarOnly() ? 5 : 4),
   );
 }

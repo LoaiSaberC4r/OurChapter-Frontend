@@ -29,7 +29,7 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
       <p role="status">{{ 'common.loading' | t }}</p>
     }
     @if (design(); as d) {
-      <div class="two" [class.job]="!!job()">
+      <div class="print-grid" [class.job]="!!job()">
         <div class="stack pane">
           <h2 dir="auto">{{ d.title }}</h2>
           @if (job()) {
@@ -45,19 +45,36 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
               <progress></progress>
               <p role="status">{{ 'books.preparing' | t }}</p>
               <p>{{ 'books.exportContinue' | t }}</p>
+            } @else if (outcome() === 'ready') {
+              <h2 class="good">{{ 'books.ready' | t }}</h2>
+            } @else {
+              <p role="alert">{{ 'books.' + outcome() | t }}</p>
+            }
+            <p class="summary-line">
+              {{ 'books.pages' | t: { count: pages().length } }} · {{ size() }} ·
+              {{ (high() ? 'books.high' : 'books.standard') | t }}
+              @if (size() !== 'square') {
+                · {{ (landscape() ? 'books.landscape' : 'books.portrait') | t }}
+              }
+            </p>
+            <p class="summary-line">
+              {{ 'books.revision' | t }} {{ i.number(revision || +(book()?.version ?? 0)) }} ·
+              {{ 'books.numbers' | t }} {{ (numbers() ? 'books.on' : 'books.off') | t }} ·
+              {{ 'books.codes' | t }} {{ (codes() ? 'books.on' : 'books.off') | t }}
+            </p>
+            @if (outcome() === 'ready') {
+              <p>{{ 'books.expiry' | t }} {{ i.instant(until()) }}</p>
+              <p>{{ 'books.copies' | t }}</p>
+              <div class="row">
+                <button class="primary" (click)="download(false)">
+                  {{ 'books.download' | t }}</button><button (click)="download(true)">
+                  {{ 'books.preview' | t }}
+                </button>
+              </div>
+            } @else if (outcome() === 'pending') {
               <button class="risk" [disabled]="io.busy()" (click)="cancel()">
                 {{ 'books.cancel' | t }}
               </button>
-            } @else if (outcome() === 'ready') {
-              <h2 class="good">{{ 'books.ready' | t }}</h2>
-              <p>{{ 'books.expiry' | t }} {{ i.instant(until()) }}</p>
-              <p>{{ 'books.copies' | t }}</p>
-              <button class="primary" (click)="download(false)">
-                {{ 'books.download' | t }}</button><button (click)="download(true)">
-                {{ 'books.preview' | t }}
-              </button>
-            } @else {
-              <p role="alert">{{ 'books.' + outcome() | t }}</p>
             }
             @if (outcome() !== 'pending') {
               <button (click)="settings()">
@@ -97,6 +114,13 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
             @if (!pages().length) {
               <p role="alert">{{ 'books.invalidRange' | t }}</p>
             }
+            <p class="summary-line">
+              {{ 'books.pages' | t: { count: pages().length } }} · {{ size() }} ·
+              {{ (high() ? 'books.high' : 'books.standard') | t }}
+              @if (size() !== 'square') {
+                · {{ (landscape() ? 'books.landscape' : 'books.portrait') | t }}
+              }
+            </p>
             <button
               class="primary"
               (click)="submit()"
@@ -114,20 +138,6 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
                 {{ 'books.resumeJob' | t }} · {{ i.instant(receipt.until) }}
               </button>
             }
-          }
-          <p>
-            {{ 'books.pages' | t: { count: pages().length } }} · {{ size() }} ·
-            {{ (high() ? 'books.high' : 'books.standard') | t }}
-            @if (size() !== 'square') {
-              · {{ (landscape() ? 'books.landscape' : 'books.portrait') | t }}
-            }
-          </p>
-          @if (job()) {
-            <p>
-              {{ 'books.revision' | t }} {{ i.number(revision || +(book()?.version ?? 0)) }} ·
-              {{ 'books.numbers' | t }} {{ (numbers() ? 'books.on' : 'books.off') | t }} ·
-              {{ 'books.codes' | t }} {{ (codes() ? 'books.on' : 'books.off') | t }}
-            </p>
           }
         </div>
         <div class="stack preview">
@@ -224,14 +234,27 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
     }
   </section>`,
   styles: `
+    .print-grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 36fr) minmax(0, 64fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .summary-line {
+      margin: 0;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--bk-canvas);
+      font-size: 14px;
+    }
     .preview {
       background: #e8e2df;
-      padding: 16px;
+      padding: 20px;
       border-radius: 12px;
     }
     .proof-cover {
       position: relative;
-      inline-size: min(55%, 150px);
+      inline-size: min(55%, 160px);
       margin: auto;
     }
     .proof-cover b {
@@ -253,7 +276,7 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
       text-align: center;
     }
     .zoomport {
-      --height: 58dvh;
+      --height: 62dvh;
       max-block-size: var(--height);
       overflow: auto;
       min-inline-size: 0;
@@ -265,9 +288,10 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
       position: relative;
       display: grid;
       place-items: center;
-      inline-size: min(100%, 360px);
+      inline-size: min(100%, 420px);
       margin: auto;
       background: white;
+      box-shadow: 0 8px 24px #321b1222;
     }
     .guide::after {
       position: absolute;
@@ -279,12 +303,15 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
       position: absolute;
       inset-block-end: 1%;
     }
-    @media (max-width: 767px) {
-      .two:not(.job) .preview {
+    @media (max-width: 959px) {
+      .print-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .print-grid:not(.job) .preview {
         grid-row: 1;
       }
       .zoomport {
-        --height: 40dvh;
+        --height: 38dvh;
       }
       .zoom button {
         min-inline-size: 44px;

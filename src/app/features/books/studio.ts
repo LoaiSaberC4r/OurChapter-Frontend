@@ -20,6 +20,7 @@ import {
 import { TranslatePipe } from '@core/i18n/i18n';
 import { LiveResource } from '@core/realtime/live-resource';
 import { SessionCoordinator } from '@core/auth/session';
+import { Jobs, type JobResult } from '@core/operations/jobs';
 import {
   MediaPickerDialogComponent,
   VoiceRecorderComponent,
@@ -27,13 +28,14 @@ import {
 } from '@features/media/index';
 import type { VoiceRecordingResult, MediaAssetRef, MediaFilterKind } from '@domains/media/index';
 import { Modal } from '@shared/ui/modal';
-import { Scene, Picture } from './scene';
+import { Scene, Picture, Cover } from './scene';
 import { Draft } from './draft';
 import {
   element,
   blank,
   clamp,
   uid,
+  same,
   reordered,
   updateChapter,
   reorderChapter,
@@ -48,6 +50,50 @@ import {
   type Design,
 } from './model';
 import { QrDesigner } from './qr';
+
+interface PointerEventPayload {
+  page: string;
+  element: string | null;
+  x: number;
+  y: number;
+  author?: string | null;
+}
+
+interface RegenSession {
+  scope: 'page' | 'photos' | 'chapter' | 'layout' | 'cover' | 'theme';
+  baseVersion: number;
+  jobId: string;
+  state: JobResult['outcome'] | 'idle';
+  proposals: Schema['Proposals'] | null;
+  choiceIndex: number;
+  previewPage: number;
+}
+
+interface SizePlan {
+  size: string;
+  landscape: boolean;
+  baseVersion: number;
+  previewJobId: string;
+  previewState: JobResult['outcome'] | 'idle';
+  previewWarning: string | null;
+  pdfUrl: string;
+  releasePdf?: () => void;
+}
+
+interface PrivateTemplate {
+  id: string;
+  count: number;
+  slots: {
+    kind: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    rotation?: number;
+    style?: Style;
+  }[];
+}
+
 @Component({
   selector: 'oc-studio',
   providers: [LiveResource],
@@ -55,6 +101,7 @@ import { QrDesigner } from './qr';
     FormsModule,
     Scene,
     Picture,
+    Cover,
     Modal,
     TranslatePipe,
     RouterLink,
@@ -78,11 +125,17 @@ import { QrDesigner } from './qr';
   ],
   templateUrl: './studio.html',
   styleUrl: './studio.scss',
-  host: { '(window:keydown)': 'key($event)', '(window:beforeunload)': 'before($event)' },
+  host: {
+    '(window:keydown)': 'key($event)',
+    '(window:beforeunload)': 'before($event)',
+    '(window:resize)': 'onResize()',
+  },
 })
 export class Studio extends Draft {
   readonly auth = inject(SessionCoordinator);
+  private readonly jobs = inject(Jobs);
   private readonly arrival = this.router.currentNavigation()?.extras.state;
+
   protected override onLoaded(book: Schema['BookView']) {
     const position = this.arrival?.['position'];
     if (
@@ -92,10 +145,36 @@ export class Studio extends Draft {
       book.design.pages[position]
     )
       this.selectPage(position);
+    this.syncSizeDraft();
   }
+
+  readonly wide = signal(typeof window !== 'undefined' ? window.innerWidth >= 1200 : true);
+  onResize() {
+    this.wide.set(window.innerWidth >= 1200);
+  }
+  readonly showStartPanel = computed(
+    () =>
+      !this.focus() &&
+      (this.panel() === 'insert' || this.panel() === 'assets' || (this.wide() && !!this.panel())),
+  );
+  readonly endPanel = computed(() => {
+    if (this.focus() || !this.panel()) return '';
+    if (this.panel() === 'insert' || this.panel() === 'assets') return this.wide() ? 'edit' : '';
+    return this.panel();
+  });
+
   readonly invalid = computed(() =>
     this.warnings().some((w) => w.code === 'media.missing' || w.code === 'qr.invalid'),
   );
+  readonly mediaCheckOk = computed(() => !this.warnings().some((w) => w.code === 'media.missing'));
+  readonly qrCheckOk = computed(() => !this.warnings().some((w) => w.code === 'qr.invalid'));
+  readonly layoutCheckOk = computed(
+    () =>
+      !this.warnings().some((w) =>
+        ['canvas.bounds', 'canvas.overlap', 'print.resolution', 'text.overflow'].includes(w.code),
+      ),
+  );
+
   layer(l: Item) {
     this.pick(l);
     this.panel.set('layers');
@@ -104,7 +183,8 @@ export class Studio extends Draft {
     this.setItem({ attachments: this.selected()?.attachments?.filter((a, n) => n !== i) });
   }
   slider(key: string) {
-    const s = this.selected()?.style;
+    const item = this.cropDraft() ?? this.selected();
+    const s = item?.style;
     return key === 'panX'
       ? (s?.panX ?? 0.5)
       : key === 'panY'
@@ -114,7 +194,14 @@ export class Studio extends Draft {
           : (s?.zoom ?? 1);
   }
   adjust(key: string, value: number) {
-    this.style({ [key]: value });
+    if (this.cropActive()) {
+      this.cropDraft.update((item) =>
+        item ? { ...item, style: { ...item.style, [key]: value } } : null,
+      );
+      this.applyCropTentative();
+    } else {
+      this.style({ [key]: value });
+    }
   }
   locate(id: string) {
     const index = present(this.work()).pages.findIndex((p) =>
@@ -156,7 +243,16 @@ export class Studio extends Draft {
     ),
   ]);
   readonly assets = signal<Schema['CatalogView'][]>([]);
+  readonly themes = computed(() => this.assets().filter((c) => c.kind === 'theme'));
   readonly photos = signal<readonly Schema['AssetInfo'][]>([]);
+  readonly swatches = ['#30231c', '#794b36', '#c68b59', '#2e5d45', '#5b4b8a', '#f5efe6'];
+  readonly audioIcons = [
+    { id: 'mic', key: 'books.iconMic', symbol: '🎙' },
+    { id: 'music', key: 'books.iconMusic', symbol: '♫' },
+    { id: 'heart', key: 'books.iconHeart', symbol: '♥' },
+    { id: 'star', key: 'books.iconStar', symbol: '★' },
+    { id: 'wave', key: 'books.iconWave', symbol: '≈' },
+  ] as const;
   readonly strip = computed(() => {
     const start = Math.max(0, this.index() - 6);
     return (
@@ -165,9 +261,522 @@ export class Studio extends Draft {
         .map((page, i) => ({ page, i: start + i })) ?? []
     );
   });
-  readonly pointer = signal<{ page: string; element: string | null; x: number; y: number } | null>(
-    null,
+
+  // Snap guides during drag
+  readonly snapX = signal(false);
+  readonly snapY = signal(false);
+
+  // Tentative interactive crop mode (20L)
+  readonly cropActive = signal(false);
+  readonly cropDraft = signal<Item | null>(null);
+  readonly cropPreset = signal<'free' | 'square' | 'portrait' | 'landscape'>('free');
+  beginCrop() {
+    const sel = this.selected();
+    if (!sel || (sel.kind !== 'photo' && sel.kind !== 'video')) return;
+    this.cropDraft.set({ ...sel, style: { ...sel.style } });
+    this.cropActive.set(true);
+    this.cropPreset.set('free');
+  }
+  setCropPreset(preset: 'free' | 'square' | 'portrait' | 'landscape') {
+    const item = this.cropDraft() ?? this.selected();
+    if (!item) return;
+    if (!this.cropActive()) this.beginCrop();
+    this.cropPreset.set(preset);
+    const w = +item.width;
+    const h =
+      preset === 'square'
+        ? w
+        : preset === 'portrait'
+          ? Math.round((w * 5) / 4)
+          : preset === 'landscape'
+            ? Math.round((w * 9) / 16)
+            : +item.height;
+    this.cropDraft.update((d) =>
+      d
+        ? {
+            ...d,
+            height: clamp(h, 40, +(this.page()?.height ?? 1132)),
+            style: { ...d.style, fit: 'cover' },
+          }
+        : null,
+    );
+    this.applyCropTentative();
+  }
+  toggleCropStyle(patch: Partial<Style>) {
+    if (this.cropActive()) {
+      this.cropDraft.update((d) => (d ? { ...d, style: { ...d.style, ...patch } } : null));
+      this.applyCropTentative();
+    } else {
+      this.style(patch);
+    }
+  }
+  private applyCropTentative() {
+    const p = this.page(),
+      draft = this.cropDraft();
+    if (!p || !draft) return;
+    this.tentative.set({
+      ...p,
+      elements: p.elements.map((e) => (e.id === draft.id ? draft : e)),
+    });
+  }
+  applyCrop() {
+    const draft = this.cropDraft();
+    if (!draft) return;
+    this.cropActive.set(false);
+    this.cropDraft.set(null);
+    this.tentative.set(null);
+    this.setItem({ height: draft.height, style: draft.style });
+  }
+  cancelCrop() {
+    this.cropActive.set(false);
+    this.cropDraft.set(null);
+    this.tentative.set(null);
+  }
+
+  // Private local templates (in-memory only — personal payloads stripped!)
+  readonly privateTemplates = signal<PrivateTemplate[]>([]);
+  savePrivateTemplate() {
+    const p = this.page();
+    if (!p || !p.elements.length) return;
+    const slots = p.elements
+      .filter((e) => !e.panorama && e.kind !== 'note' && e.kind !== 'qr')
+      .map((e) => ({
+        kind: e.kind,
+        x: +e.x,
+        y: +e.y,
+        width: +e.width,
+        height: +e.height,
+        rotation: +(e.rotation ?? 0),
+        style: e.style
+          ? { fit: e.style.fit, radius: e.style.radius, shadow: e.style.shadow }
+          : undefined,
+      }));
+    if (!slots.length) return;
+    this.privateTemplates.update((all) => [
+      { id: uid(), count: slots.length, slots },
+      ...all.slice(0, 7),
+    ]);
+  }
+  applyPrivateTemplate(tpl: PrivateTemplate) {
+    const p = this.page();
+    if (!p) return;
+    const existingMedia = p.elements.filter((e) => e.media).map((e) => e.media);
+    const existingText = p.elements.filter((e) => e.kind === 'text').map((e) => e.text ?? '');
+    let mIdx = 0;
+    let tIdx = 0;
+    const nextElements: Item[] = tpl.slots.map((s, layer) => {
+      const base = element(s.kind, p);
+      return {
+        ...base,
+        x: s.x,
+        y: s.y,
+        width: s.width,
+        height: s.height,
+        rotation: s.rotation ?? 0,
+        layer,
+        style: { ...base.style, ...s.style },
+        media:
+          s.kind === 'photo' || s.kind === 'video'
+            ? (existingMedia[mIdx++] ?? undefined)
+            : undefined,
+        text: s.kind === 'text' ? (existingText[tIdx++] ?? '') : undefined,
+      };
+    });
+    this.patch({ elements: nextElements });
+    this.selection.set([]);
+  }
+
+  // Cover title/date visibility helpers (22R)
+  readonly isCoverPage = computed(() => !!this.page()?.details?.coverSide);
+  readonly hasCoverTitle = computed(
+    () => !!this.page()?.elements.some((e) => e.kind === 'text' && !e.style?.hidden),
   );
+  readonly hasCoverDate = computed(
+    () => !!this.page()?.elements.some((e) => e.kind === 'date' && !e.style?.hidden),
+  );
+  toggleCoverField(kind: 'text' | 'date', show: boolean) {
+    const p = this.page();
+    if (!p) return;
+    const existing = p.elements.find((e) => e.kind === kind);
+    if (existing) {
+      this.patch({
+        elements: p.elements.map((e) =>
+          e.id === existing.id ? { ...e, style: { ...e.style, hidden: !show } } : e,
+        ),
+      });
+    } else if (show) {
+      if (kind === 'text') this.add('text', undefined, this.work()?.title ?? '');
+      else this.add('date');
+    }
+  }
+
+  // Chapter page lookup (22C)
+  chapterPages(chapterId: string) {
+    return (
+      this.work()
+        ?.pages.map((page, i) => ({ page, i }))
+        .filter((x) => x.page.details?.chapterId === chapterId) ?? []
+    );
+  }
+
+  // Workstream D: Local copy from conflict
+  readonly localCopyId = signal('');
+  copyLocalWork() {
+    const d = this.work();
+    if (!d || this.io.busy()) return;
+    this.send(
+      this.commands.prepare('POST /api/v1/books', {
+        body: {
+          design: {
+            ...d,
+            title: `${d.title} (${this.i.t('books.mine')})`.slice(0, 200),
+          },
+        },
+      }),
+      (receipt) => {
+        this.localCopyId.set(receipt.id);
+      },
+    );
+  }
+
+  // Workstream B1: Existing-book Regeneration
+  readonly pendingRegenJobs = signal<string[]>([]);
+  readonly regen = signal<RegenSession | null>(null);
+  readonly regenThemeId = signal('');
+  readonly regenChoice = computed(() => {
+    const r = this.regen();
+    return r?.proposals?.choices[r.choiceIndex] ?? null;
+  });
+  readonly regenChangedCount = computed(() => {
+    const current = this.work()?.pages ?? [];
+    const proposed = this.regenChoice()?.design.pages ?? [];
+    let count = Math.abs(current.length - proposed.length);
+    const min = Math.min(current.length, proposed.length);
+    for (let i = 0; i < min; i++) {
+      if (!same(current[i], proposed[i])) count++;
+    }
+    return count;
+  });
+  readonly regenPreservedCount = computed(() => {
+    const pages = this.work()?.pages ?? [];
+    return pages.reduce(
+      (sum, p) => sum + p.elements.filter((e) => e.style?.locked || e.panorama).length,
+      0,
+    );
+  });
+  readonly regenStale = computed(() => {
+    const r = this.regen();
+    return !!r && Number(this.book()?.version ?? 0) !== r.baseVersion;
+  });
+
+  openRegenerate() {
+    this.panel.set('regenerate');
+    this.io.read(
+      this.api.request('GET /api/v1/books/generation/jobs', {}),
+      (ids) => this.pendingRegenJobs.set(ids),
+      'pendingRegen',
+    );
+  }
+
+  startRegenerate(
+    scope: 'page' | 'photos' | 'chapter' | 'layout' | 'cover' | 'theme',
+    themeId?: string,
+  ) {
+    const d = this.work(),
+      p = this.page();
+    if (!d || !p || this.book()?.final || this.conflict()) return;
+    if (scope === 'chapter' && !p.details?.chapterId && !p.chapter) return;
+    const chosenTheme = themeId ?? (this.regenThemeId() || this.themes()[0]?.id || undefined);
+    if (scope === 'theme' && !chosenTheme) return;
+    this.flush(() => {
+      const freshBook = this.book();
+      const freshDesign = this.work();
+      const freshPage = this.page();
+      if (!freshBook || !freshDesign || !freshPage) return;
+      const baseVersion = Number(freshBook.version);
+      this.panel.set('regenerate');
+      this.regen.set({
+        scope,
+        baseVersion,
+        jobId: '',
+        state: 'pending',
+        proposals: null,
+        choiceIndex: 0,
+        previewPage: this.index(),
+      });
+      this.send(
+        this.commands.prepare('POST /api/v1/books/{id}/regeneration', {
+          path: { id: this.id },
+          body: {
+            title: freshDesign.title || this.i.t('books.book'),
+            strategy: 'completeJourney',
+            size: freshDesign.size ?? 'A4',
+            landscape: freshDesign.size === 'square' ? false : !!freshDesign.landscape,
+            language: freshDesign.language ?? this.i.locale(),
+            version: baseVersion,
+            change: scope,
+            page: scope === 'page' || scope === 'photos' ? freshPage.id : null,
+            chapterId: scope === 'chapter' ? (freshPage.details?.chapterId ?? null) : null,
+            chapter: scope === 'chapter' ? (freshPage.chapter ?? null) : null,
+            theme: scope === 'theme' ? (chosenTheme ?? null) : null,
+            styles: ['balanced', 'photoFirst'],
+          },
+        }),
+        (receipt) => {
+          this.regen.update((r) => (r ? { ...r, jobId: receipt.id, state: 'pending' } : null));
+          this.watchRegeneration(receipt.id, baseVersion, scope);
+        },
+      );
+    });
+  }
+
+  resumeRegeneration(jobId: string) {
+    const baseVersion = Number(this.book()?.version ?? 0);
+    this.panel.set('regenerate');
+    this.regen.set({
+      scope: 'layout',
+      baseVersion,
+      jobId,
+      state: 'pending',
+      proposals: null,
+      choiceIndex: 0,
+      previewPage: this.index(),
+    });
+    this.watchRegeneration(jobId, baseVersion, 'layout');
+  }
+
+  private watchRegeneration(jobId: string, baseVersion: number, scope: RegenSession['scope']) {
+    this.io.read(
+      this.jobs.watch('generation', jobId),
+      (res) => {
+        this.regen.update((r) =>
+          r && r.jobId === jobId ? { ...r, state: res.outcome, scope, baseVersion } : r,
+        );
+        if (res.outcome === 'completed' || res.outcome === 'partial') {
+          this.io.read(
+            this.api.request('GET /api/v1/books/generation/jobs/{id}/proposals', {
+              path: { id: jobId },
+            }),
+            (proposals) => {
+              this.regen.update((r) =>
+                r && r.jobId === jobId
+                  ? {
+                      ...r,
+                      proposals,
+                      choiceIndex: 0,
+                      previewPage: Math.min(
+                        this.index(),
+                        Math.max(0, (proposals.choices[0]?.design.pages.length ?? 1) - 1),
+                      ),
+                    }
+                  : r,
+              );
+            },
+            'regenProposals',
+          );
+        }
+      },
+      'regenJob',
+    );
+  }
+
+  acceptRegeneration() {
+    const r = this.regen();
+    if (!r || !r.jobId || !r.proposals || this.regenStale() || this.io.busy()) return;
+    this.send(
+      this.commands.prepare('POST /api/v1/books/{id}/regeneration/{proposalId}/accept', {
+        path: { id: this.id, proposalId: r.jobId },
+        body: { index: r.choiceIndex },
+      }),
+      (receipt) => {
+        this.live.acknowledge(Number(receipt.version));
+        this.pendingRegenJobs.update((all) => all.filter((id) => id !== r.jobId));
+        this.regen.set(null);
+        this.panel.set('insert');
+        this.refresh();
+      },
+    );
+  }
+
+  cancelRegeneration() {
+    const r = this.regen();
+    this.io.cancel('regenJob');
+    this.io.cancel('regenProposals');
+    if (r?.jobId && r.state === 'pending') {
+      this.io.write(
+        this.api.request('POST /api/v1/books/generation/jobs/{id}/cancel', {
+          path: { id: r.jobId },
+        }),
+        () => {},
+        () => {},
+      );
+    }
+    this.regen.set(null);
+    this.panel.set('insert');
+  }
+
+  // Workstream B2: Safe Book Size & Orientation Settings
+  readonly sizePlan = signal<SizePlan | null>(null);
+  readonly sizeDraft = signal('A4');
+  readonly landscapeDraft = signal(false);
+  readonly sizeChanged = computed(() => {
+    const d = this.work();
+    if (!d) return false;
+    const curSize = d.size ?? 'A4';
+    const nextSize = this.sizeDraft();
+    const curLand = curSize === 'square' ? false : !!d.landscape;
+    const nextLand = nextSize === 'square' ? false : this.landscapeDraft();
+    return curSize !== nextSize || curLand !== nextLand;
+  });
+  readonly sizePreviewStale = computed(() => {
+    const plan = this.sizePlan();
+    return !!plan?.previewJobId && Number(this.book()?.version ?? 0) !== plan.baseVersion;
+  });
+
+  private syncSizeDraft() {
+    const d = this.work() ?? this.book()?.design;
+    if (!d) return;
+    const sz = d.size ?? 'A4';
+    this.sizeDraft.set(sz);
+    this.landscapeDraft.set(sz === 'square' ? false : !!d.landscape);
+  }
+
+  openSizeSettings() {
+    this.syncSizeDraft();
+    this.cancelSizePreview(false);
+    this.panel.set('settings');
+  }
+
+  setSizeChoice(size: string, landscape: boolean) {
+    this.sizeDraft.set(size);
+    this.landscapeDraft.set(size === 'square' ? false : landscape);
+    this.cancelSizePreview(false);
+  }
+
+  queueSizePreview() {
+    const d = this.work();
+    if (!d || !this.sizeChanged() || this.book()?.final) return;
+    const nextSize = this.sizeDraft();
+    const nextLandscape = nextSize === 'square' ? false : this.landscapeDraft();
+    // Empty book fast path: direct update with no preview required.
+    if (!d.pages.length) {
+      this.change({ size: nextSize, landscape: nextLandscape });
+      this.panel.set('insert');
+      return;
+    }
+    this.flush(() => {
+      const b = this.book();
+      if (!b || b.final) return;
+      const baseVersion = Number(b.version);
+      this.sizePlan.set({
+        size: nextSize,
+        landscape: nextLandscape,
+        baseVersion,
+        previewJobId: '',
+        previewState: 'pending',
+        previewWarning: null,
+        pdfUrl: '',
+      });
+      this.send(
+        this.commands.prepare('POST /api/v1/books/{id}/preview', {
+          path: { id: this.id },
+          body: { size: nextSize, landscape: nextLandscape, revision: baseVersion },
+        }),
+        (receipt) => {
+          this.sizePlan.update((p) => (p ? { ...p, previewJobId: receipt.id } : null));
+          this.io.read(
+            this.jobs.watch('export', receipt.id),
+            (res) => {
+              const warning =
+                'warning' in res.status && typeof res.status.warning === 'string'
+                  ? res.status.warning
+                  : null;
+              this.sizePlan.update((p) =>
+                p && p.previewJobId === receipt.id
+                  ? { ...p, previewState: res.outcome, previewWarning: warning }
+                  : p,
+              );
+              if (res.outcome === 'ready') {
+                this.io.read(
+                  this.api.request('GET /api/v1/exports/{id}/download', {
+                    path: { id: receipt.id },
+                    maxBytes: 250000000,
+                  }),
+                  (blob) => {
+                    if (blob.type !== 'application/pdf') return;
+                    const handle = this.media.createLocalPreview(blob);
+                    this.sizePlan.update((p) => {
+                      if (!p || p.previewJobId !== receipt.id) {
+                        handle.release();
+                        return p;
+                      }
+                      p.releasePdf?.();
+                      return { ...p, pdfUrl: handle.url, releasePdf: () => handle.release() };
+                    });
+                  },
+                  'sizePdf',
+                );
+              }
+            },
+            'sizePreview',
+          );
+        },
+      );
+    });
+  }
+
+  confirmSizeChange() {
+    const b = this.book(),
+      d = this.work(),
+      plan = this.sizePlan();
+    if (
+      !b ||
+      !d ||
+      !plan ||
+      plan.previewState !== 'ready' ||
+      !plan.previewJobId ||
+      this.sizePreviewStale() ||
+      this.dirty() ||
+      this.io.busy()
+    )
+      return;
+    const resized: Design = { ...d, size: plan.size, landscape: plan.landscape };
+    this.send(
+      this.commands.prepare('PUT /api/v1/books/{id}/canvas', {
+        path: { id: this.id },
+        body: {
+          version: b.version,
+          design: resized,
+          layoutPreview: plan.previewJobId,
+        },
+      }),
+      (receipt) => {
+        this.live.acknowledge(Number(receipt.version));
+        plan.releasePdf?.();
+        this.sizePlan.set(null);
+        this.panel.set('insert');
+        this.refresh();
+      },
+    );
+  }
+
+  cancelSizePreview(closePanel = true) {
+    const plan = this.sizePlan();
+    this.io.cancel('sizePreview');
+    this.io.cancel('sizePdf');
+    if (plan?.previewJobId) {
+      this.io.write(
+        this.api.request('DELETE /api/v1/exports/{id}', { path: { id: plan.previewJobId } }),
+        () => {},
+        () => {},
+      );
+    }
+    plan?.releasePdf?.();
+    this.sizePlan.set(null);
+    if (closePanel) this.panel.set('insert');
+  }
+
+  readonly pointer = signal<PointerEventPayload | null>(null);
   readonly peer = computed(() => {
     const p = this.pointer();
     return this.live.state() === 'connected' &&
@@ -183,6 +792,16 @@ export class Studio extends Draft {
     this.pointerSequence++;
     this.pointer.set(null);
   }
+  private showPeerPointer(p: PointerEventPayload | null) {
+    clearTimeout(this.pointerExpiry);
+    if (!p || p.page !== this.page()?.id || !(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)) {
+      this.pointer.set(null);
+      return;
+    }
+    this.pointer.set(p);
+    this.pointerExpiry = setTimeout(() => this.pointer.set(null), 5000);
+  }
+
   readonly tentative = signal<Canvas | null>(null);
   readonly properties = ['x', 'y', 'width', 'height', 'rotation'] as const;
   readonly qrOpen = signal(false);
@@ -251,13 +870,19 @@ export class Studio extends Draft {
   };
   constructor() {
     super();
+    const unsubPointer = this.live.onBookEvent('pointer', (_, payload) => {
+      if (this.inactive()) return;
+      this.showPeerPointer((payload as PointerEventPayload | null) ?? null);
+    });
     this.destroy.onDestroy(() => {
+      unsubPointer();
       this.stopGesture();
       clearTimeout(this.pointerExpiry);
+      this.sizePlan()?.releasePdf?.();
       this.uploads.dispose();
     });
     this.io.read(
-      this.api.request('GET /api/v1/catalog', {}),
+      this.cache.catalog(),
       (a) =>
         this.assets.set(
           a.filter(
@@ -277,11 +902,7 @@ export class Studio extends Draft {
         ),
       'catalog',
     );
-    this.io.read(
-      this.media.list({ kind: 'photo', limit: 12 }),
-      (v) => this.photos.set(v.items),
-      'photos',
-    );
+    this.io.read(this.cache.photos(), (v) => this.photos.set(v.items), 'photos');
   }
   override clear() {
     super.clear();
@@ -290,6 +911,10 @@ export class Studio extends Draft {
     this.qrOpen.set(false);
     this.voiceOpen.set(false);
     this.closePanorama();
+    this.cancelCrop();
+    this.cancelSizePreview(false);
+    this.regen.set(null);
+    this.localCopyId.set('');
     this.recording.set(false);
     this.clipboard = [];
     this.source.set(null);
@@ -322,6 +947,14 @@ export class Studio extends Draft {
       },
       typing,
     );
+  }
+  setLayerStyle(target: Item, s: Partial<Style>) {
+    if (target.panorama) return;
+    this.patch({
+      elements: present(this.page()).elements.map((e) =>
+        e.id === target.id ? { ...e, style: { ...e.style, ...s } } : e,
+      ),
+    });
   }
   style(s: Partial<Style>) {
     this.setItem(
@@ -371,6 +1004,7 @@ export class Studio extends Draft {
     if (text?.trim()) this.add('note', undefined, text);
   }
   pick(e: Item) {
+    this.cancelCrop();
     if (this.multi()) {
       this.selection.update((s) =>
         s.includes(e.id) ? s.filter((id) => id !== e.id) : [...s, e.id],
@@ -442,6 +1076,7 @@ export class Studio extends Draft {
   selectPage(n: number) {
     this.stopGesture();
     this.resetPointer();
+    this.cancelCrop();
     this.index.set(clamp(n, 0, Math.max(0, present(this.work()).pages.length - 1)));
     this.selection.set([]);
     this.source.set(null);
@@ -474,7 +1109,7 @@ export class Studio extends Draft {
     const idx = present(this.work()).pages.findIndex((p) => p.details?.coverSide === side);
     if (idx >= 0) this.selectPage(idx);
     else this.addPage(side);
-    this.panel.set('insert');
+    this.panel.set('pages');
   }
   movable(direction: number) {
     const pages = present(this.work()).pages;
@@ -633,10 +1268,12 @@ export class Studio extends Draft {
       ),
     });
   }
-  order(delta: number) {
+  order(delta: number, targetId?: string) {
     const items = this.layers().filter((e) => !e.panorama);
     const background = this.currentPanorama();
-    const index = items.findIndex((e) => e.id === this.selected()?.id);
+    const id = targetId ?? this.selected()?.id;
+    const index = items.findIndex((e) => e.id === id);
+    if (index < 0) return;
     this.patch({
       elements: [
         ...(background ? [{ ...background, layer: -1 }] : []),
@@ -802,8 +1439,12 @@ export class Studio extends Draft {
       g.dy = Math.round((event.clientY - g.y) * g.scale);
       const cx = (+g.page.width - +e.width) / 2 - +e.x,
         cy = (+g.page.height - +e.height) / 2 - +e.y;
-      if (Math.abs(g.dx - cx) < 6 * g.scale) g.dx = cx;
-      if (Math.abs(g.dy - cy) < 6 * g.scale) g.dy = cy;
+      const sx = Math.abs(g.dx - cx) < 6 * g.scale;
+      const sy = Math.abs(g.dy - cy) < 6 * g.scale;
+      if (sx) g.dx = cx;
+      if (sy) g.dy = cy;
+      this.snapX.set(sx);
+      this.snapY.set(sy);
       this.tentative.set(this.moved(g.page, g.dx, g.dy));
     }
     if (
@@ -817,20 +1458,16 @@ export class Studio extends Draft {
       const seq = ++this.pointerSequence;
       const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
       void this.live
-        .bookEvent<{ page: string; element: string | null; x: number; y: number } | null>(
+        .bookEvent<PointerEventPayload | null>(
           'Point',
           present(this.page()).id,
           this.selected()?.id ?? null,
-          (event.clientX - rect.left) / rect.width,
-          (event.clientY - rect.top) / rect.height,
+          clamp((event.clientX - rect.left) / Math.max(1, rect.width), 0, 1),
+          clamp((event.clientY - rect.top) / Math.max(1, rect.height), 0, 1),
         )
         .then((p) => {
           if (seq !== this.pointerSequence || this.inactive()) return;
-          this.resetPointer();
-          if (!p || p.page !== this.page()?.id || !(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1))
-            return;
-          this.pointer.set(p);
-          this.pointerExpiry = setTimeout(() => this.pointer.set(null), 5000);
+          this.showPeerPointer(p);
         })
         .catch(() => {
           if (seq === this.pointerSequence) this.resetPointer();
@@ -842,7 +1479,9 @@ export class Studio extends Draft {
     if (!cancel && g && g.page === this.page() && (g.dx || g.dy))
       this.patch(this.moved(g.page, g.dx, g.dy));
     this.drag = undefined;
-    this.tentative.set(null);
+    this.snapX.set(false);
+    this.snapY.set(false);
+    if (!this.cropActive()) this.tentative.set(null);
   }
   key(event: KeyboardEvent) {
     if (
@@ -857,6 +1496,7 @@ export class Studio extends Draft {
       ctrl = event.ctrlKey || event.metaKey;
     if (k === 'escape') {
       this.end(true);
+      this.cancelCrop();
       this.focus.set(false);
       this.selection.set([]);
       this.panel.set('');
@@ -926,6 +1566,10 @@ export class Studio extends Draft {
     );
   }
   catalog(c: Schema['CatalogView']) {
+    if (c.kind === 'theme') {
+      this.startRegenerate('theme', c.id);
+      return;
+    }
     this.flush(() => {
       if (confirm(this.i.t('books.layoutConfirm')))
         this.send(

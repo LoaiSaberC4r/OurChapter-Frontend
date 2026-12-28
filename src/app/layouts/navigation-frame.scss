@@ -116,10 +116,34 @@ nav a.active {
     display: none;
   }
 }
+.top-nav {
+  display: none;
+}
+.top-bar-only .content {
+  max-width: 100%;
+  padding-inline: clamp(12px, 2vw, 32px);
+}
+.top-bar-only header {
+  padding-block: var(--s2);
+  background: var(--surface);
+  gap: var(--s2);
+}
+.top-bar-only .header-start {
+  overflow: hidden;
+}
+.top-bar-only main {
+  padding-block: var(--s4) var(--s6);
+}
 @media (min-width: bp.$desktop) {
-  .frame {
+  .frame:not(.top-bar-only) {
     grid-template-columns: 16rem minmax(0, 1fr);
     grid-template-rows: auto;
+  }
+  .frame.top-bar-only .top-nav {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    margin-inline-start: var(--s4);
   }
   aside {
     display: flex;
