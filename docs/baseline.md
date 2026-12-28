@@ -1,3 +1,7 @@
+# OC-MASTER-009 · Phase 05.1 completion
+
+The reviewed bases are frontend `main` (`271fbe1b0f23468f34af24c95ea14e86d9c1d8fd`, PR #7) and backend `master` (`da3e76a1ed68aa0e6902fb3243840ea6d178772e`, PR #9). The new [contract pin](../contracts/baseline.json) points at `f38d23dcaa4efaa2aeb00ef9f36267720a7a6bb8` on `codex/oc-be-012-phase-05-1-studio-completion` with 222 REST operations and 141 schemas. See [Phase 05.1 verification ledger](verification/OC-MASTER-009.md), [resources report](verification/OC-MASTER-009-resources.md), [API matrix](verification/OC-MASTER-009-api.csv), [requirements matrix](verification/OC-MASTER-009-requirements.csv), and [visual matrix](verification/OC-MASTER-009-visual.csv). Historical baselines follow intact.
+
 # OC-MASTER-008 · Phase 05 draft
 
 The reviewed bases are frontend `029a4dd3e8e956066064498e8d9a5258482109da` and backend `47bfb78bec9b72650f56ca5ffacc3ed6500e7774`. The new [pin](../contracts/baseline.json) points at `3213134c48228525a6aadbb7b4655b3ae998d9b8` with 222 operations. The [Phase 05 ledger](verification/OC-MASTER-008.md) lists implemented scope and remaining gates. Prior baselines follow.
