@@ -56,9 +56,11 @@ export const apiInterceptor: HttpInterceptorFn = (request, next) => {
       delay: (error: unknown, attempt) => {
         const mapped = mapApiError(error);
         if (![429, 500, 502, 503, 504].includes(mapped.status)) return throwError(() => error);
-        return timer(
-          mapped.retryAfterMs ?? 250 * 2 ** (attempt - 1) + Math.floor(Math.random() * 100),
-        );
+        const baseDelay =
+          mapped.retryAfterMs !== undefined
+            ? Math.max(250, mapped.retryAfterMs) + Math.floor(Math.random() * 250)
+            : 250 * 2 ** (attempt - 1) + Math.floor(Math.random() * 100);
+        return timer(baseDelay);
       },
     }),
     catchError((error: unknown) =>

@@ -39,7 +39,9 @@ var settings = new Dictionary<string, string?> {
     ["Logging:LogLevel:OurChapter.Api.ProblemMiddleware"]="Information",
     ["Worker:MinPollIntervalMs"] = "250",
     ["Worker:MaxPollIntervalMs"] = "1000",
-    ["EmailOutbox:Enabled"] = "false", ["PublicOrigin"] = "https://example.test", ["Rendering:Browser"] = Environment.GetEnvironmentVariable("OC_BROWSER") ?? @"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    ["EmailOutbox:Enabled"] = "false", ["PublicOrigin"] = "https://example.test",
+    ["Rendering:Browser"] = Environment.GetEnvironmentVariable("OC_BROWSER") ?? @"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    ["Tools:ChromiumPath"] = Environment.GetEnvironmentVariable("OC_BROWSER") ?? @"C:\Program Files\Google\Chrome\Application\chrome.exe",
     ["Cors:AllowedOrigins:0"] = "http://localhost:4200"
 };
 if (Environment.GetEnvironmentVariable("OC_FFMPEG") is { Length: > 0 } ffmpegPath) settings["Tools:FfmpegPath"] = ffmpegPath;
@@ -118,8 +120,8 @@ server.OutputDataReceived += (_, line) => {
         Console.Error.WriteLine("Published host rejected the SQL certificate chain.");
     if (line.Data?.Contains("Confirm encrypted private volumes before startup.",StringComparison.Ordinal)==true)
         Console.Error.WriteLine("Published host requires verified encrypted private volumes.");
-    var endpoint = System.Text.RegularExpressions.Regex.Match(line.Data ?? "", @"\b(GET|POST|PUT|DELETE).*?(/api/v1/[a-z-]+).*?\s(?:500|429)\s+[a-f0-9]{32}");
-    if(endpoint.Success)Console.Error.WriteLine("Failed route "+endpoint.Groups[1].Value+" "+endpoint.Groups[2].Value);
+    var endpoint = System.Text.RegularExpressions.Regex.Match(line.Data ?? "", @"\b(GET|POST|PUT|DELETE)\s+(\S+)\s+(500|429|409)\s+([a-f0-9]{32})");
+    if(endpoint.Success)Console.Error.WriteLine($"Failed route {endpoint.Groups[1].Value} {endpoint.Groups[2].Value} status={endpoint.Groups[3].Value} trace={endpoint.Groups[4].Value}");
 };
 var created = false;
 var launched = false;
@@ -296,7 +298,9 @@ try {
     }
     var filter = Environment.GetEnvironmentVariable("OC_LIVE_FILTER");
     if (transportOnly) run.ArgumentList.Add("transport.spec.ts");
-    else if (!string.IsNullOrWhiteSpace(filter)) run.ArgumentList.Add(filter);
+    else if (!string.IsNullOrWhiteSpace(filter))
+        foreach (var token in filter.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            run.ArgumentList.Add(token);
     run.Environment["OC_FIXTURE_ID"]=id;
     run.Environment["OC_FIXTURE_PASSWORD"]=password;
     run.Environment["OC_FIXTURE_HELPER_URL"]=helperOrigin;

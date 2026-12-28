@@ -59,6 +59,7 @@ export class Commands {
     // TypeScript cannot reconnect a computed query/body key with its operation-specific input.
     let snapshot: ApiInput<K> | undefined = draft as unknown as ApiInput<K>;
     let attempts = 0;
+    let throttled = 0;
     let pending = false;
     const discard = () => {
       snapshot = undefined;
@@ -70,21 +71,25 @@ export class Commands {
       discard,
       send: () =>
         defer(() => {
-          if (!snapshot || attempts >= 2 || pending)
+          if (!snapshot || attempts >= 2 || throttled >= 2 || pending)
             throw new Error('Reconcile command before submitting');
           pending = true;
-          ++attempts;
           return this.api.request<K>(name, structuredClone(snapshot)).pipe(
             tap({
               next: discard,
               error: (error: unknown) => {
                 const { status } = mapApiError(error);
-                if (attempts === 2 || !(status === 0 || status >= 500)) discard();
+                if (status === 429) {
+                  throttled++;
+                  if (throttled >= 2) discard();
+                  return;
+                }
+                attempts++;
+                if (attempts >= 2 || !(status === 0 || status >= 500)) discard();
               },
             }),
             finalize(() => {
               pending = false;
-              if (attempts === 2) discard();
             }),
           );
         }),

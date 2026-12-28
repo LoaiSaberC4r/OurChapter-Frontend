@@ -58,4 +58,20 @@ describe('header-only SignalR transport', () => {
     expect(hint(resource, 'A', 8, 'updated')).toBe('refresh');
     expect(hint(resource, 'A', Number.NaN, 'updated')).toBe('ignore');
   });
+  it('propagates Retry-After on 429 SignalR hub rejections', async () => {
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response('rate limited', {
+          status: 429,
+          statusText: 'Too Many Requests',
+          headers: { 'Retry-After': '4' },
+        }),
+    );
+    const http = new HeaderTransport(base, () => 'fixture');
+    await expect(http.post(base + '/live/negotiate?negotiateVersion=1')).rejects.toMatchObject({
+      statusCode: 429,
+      retryAfterMs: 4000,
+    });
+  });
 });

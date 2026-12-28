@@ -1,5 +1,6 @@
 import {
   Component,
+  Injectable,
   computed,
   effect,
   inject,
@@ -13,11 +14,60 @@ import { HttpContext } from '@angular/common/http';
 import { ApiClient } from '@core/http/api-client';
 import { HANDLE_DENIAL } from '@core/http/api-context';
 import { TranslatePipe } from '@core/i18n/i18n';
-import { MediaDomain } from '@domains/media/index';
+import { MediaDomain, type PrivateMediaHandle } from '@domains/media/index';
 import { Lifecycle } from '@core/auth/lifecycle';
-import { map } from 'rxjs';
+import { finalize, map, type Observable, of, shareReplay } from 'rxjs';
 import { LucideMail, LucideHeadphones, LucideVideo, LucideImageOff } from '@lucide/angular';
 import type { Canvas, Item } from './model';
+
+@Injectable({ providedIn: 'root' })
+export class QrImageCache {
+  private readonly api = inject(ApiClient);
+  private readonly media = inject(MediaDomain);
+  private readonly life = inject(Lifecycle);
+  private readonly pool = new Map<string, PrivateMediaHandle>();
+  private readonly inflight = new Map<string, Observable<string>>();
+  constructor() {
+    this.life.register(() => this.clear());
+  }
+  acquire(id: string, version: number): Observable<string> {
+    const key = `${id}:${version}`;
+    const cached = this.pool.get(key);
+    if (cached) return of(cached.url);
+    const active = this.inflight.get(key);
+    if (active) return active;
+    const epoch = this.life.epoch();
+    const req$ = this.api
+      .request('GET /api/v1/qr/{id}/image', {
+        path: { id },
+        context: new HttpContext().set(HANDLE_DENIAL, true),
+      })
+      .pipe(
+        map((blob) => {
+          if (epoch !== this.life.epoch()) throw new Error('qr.expired');
+          const handle = this.media.createLocalPreview(blob);
+          if (this.pool.size >= 48) {
+            const oldest = this.pool.keys().next().value;
+            if (oldest) {
+              this.pool.get(oldest)?.release();
+              this.pool.delete(oldest);
+            }
+          }
+          this.pool.set(key, handle);
+          return handle.url;
+        }),
+        finalize(() => this.inflight.delete(key)),
+        shareReplay(1),
+      );
+    this.inflight.set(key, req$);
+    return req$;
+  }
+  clear() {
+    this.inflight.clear();
+    for (const h of this.pool.values()) h.release();
+    this.pool.clear();
+  }
+}
 
 @Component({
   selector: 'oc-private-image',
@@ -62,36 +112,26 @@ export class Picture {
   readonly url = signal('');
   readonly failed = signal(false);
   private media = inject(MediaDomain);
-  private api = inject(ApiClient);
+  private qrCache = inject(QrImageCache);
   private life = inject(Lifecycle);
   constructor() {
     effect((cleanup) => {
       const id = this.id(),
-        qr = this.qr();
-      this.refresh();
+        qr = this.qr(),
+        ver = this.refresh();
       this.url.set('');
       this.failed.set(false);
       if (!id) return;
       untracked(() => {
         const stream = qr
-          ? this.api
-              .request('GET /api/v1/qr/{id}/image', {
-                path: { id },
-                context: new HttpContext().set(HANDLE_DENIAL, true),
-              })
-              .pipe(map((blob) => this.media.createLocalPreview(blob)))
-          : this.media.loadPreview(id, 'preview');
-        let release: (() => void) | undefined;
+          ? this.qrCache.acquire(id, ver)
+          : this.media.acquirePreview(id, 'preview');
         const sub = stream.subscribe({
-          next: (h) => {
-            release = () => h.release();
-            this.url.set(h.url);
-          },
+          next: (url) => this.url.set(url),
           error: () => this.failed.set(true),
         });
         const stop = () => {
           sub.unsubscribe();
-          release?.();
           this.url.set('');
         };
         const unregister = this.life.register(stop);
