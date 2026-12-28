@@ -1,7 +1,7 @@
 import { InjectionToken } from '@angular/core';
 export const API_BASE = new InjectionToken<string>('Reviewed API base');
 
-export function parseConfig(value: unknown, pageOrigin: string, local = false): string {
+export function parseConfig(value: unknown, pageOrigin: string): string {
   if (
     !value ||
     typeof value !== 'object' ||
@@ -18,16 +18,12 @@ export function parseConfig(value: unknown, pageOrigin: string, local = false): 
   )
     throw new Error('config.path');
   const url = new URL(source, pageOrigin);
-  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  if (
-    url.origin !== pageOrigin ||
-    (url.protocol !== 'https:' && !(local && loopback && url.protocol === 'http:'))
-  )
+  if (url.origin !== pageOrigin || (url.protocol !== 'https:' && url.protocol !== 'http:'))
     throw new Error('config.origin');
   return url.href.replace(/\/$/, '');
 }
 
-export async function config(local: boolean) {
+export async function config() {
   const response = await fetch('app-config.json', {
     redirect: 'error',
     cache: 'no-store',
@@ -37,5 +33,5 @@ export async function config(local: boolean) {
   });
   if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
     throw new Error('config.unavailable');
-  return parseConfig(await response.json(), location.origin, local);
+  return parseConfig(await response.json(), location.origin);
 }

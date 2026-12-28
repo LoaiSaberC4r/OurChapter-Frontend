@@ -56,7 +56,7 @@ export async function start(extras?: {
   const locale = initialLocale();
   applyDirection(document, locale);
   try {
-    const [base, dictionary] = await Promise.all([config(!!extras), messages(extras?.namespaces)]);
+    const [base, dictionary] = await Promise.all([config(), messages(extras?.namespaces)]);
     return await bootstrapApplication(App, {
       providers: [
         { provide: API_BASE, useValue: base },
