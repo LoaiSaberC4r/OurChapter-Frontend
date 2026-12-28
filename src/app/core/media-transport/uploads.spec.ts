@@ -13,7 +13,7 @@ import { API_BASE } from '@core/config/config';
 import { apiInterceptor } from '@core/http/api-interceptor';
 import { ProtectedMedia, validatePart } from './protected-media';
 import { inspectMp4Header } from './range-player';
-import { CHUNK_BYTES, descriptors, type Selection } from './upload-rules';
+import { CHUNK_BYTES, descriptors, fingerprint, type Selection } from './upload-rules';
 import { Uploads } from './uploads';
 
 const base = 'https://private.example/api/v1';
@@ -256,5 +256,66 @@ describe('private file transport', () => {
 
     const nonFrag = concat(ftyp, box('moov', box('trak', stsd)));
     expect(inspectMp4Header(nonFrag.buffer as ArrayBuffer).fragmented).toBe(false);
+  });
+
+  it('produces identical SHA-256 fingerprints with Web Crypto and fallback across single and multi-chunk files', async () => {
+    const singleFile = new Blob(['ourchapter-http-fingerprint-check'], { type: 'text/plain' });
+    const multiBytes = new Uint8Array(CHUNK_BYTES + 1024);
+    for (let i = 0; i < multiBytes.length; i++) multiBytes[i] = (i * 31 + 7) & 0xff;
+    const multiFile = new Blob([multiBytes], { type: 'application/octet-stream' });
+
+    const nativeSingle = await fingerprint(singleFile);
+    const nativeMulti = await fingerprint(multiFile);
+    expect(nativeSingle).toMatch(/^[0-9a-f]{64}$/);
+    expect(nativeMulti).toMatch(/^[0-9a-f]{64}$/);
+
+    const realCrypto = globalThis.crypto;
+    vi.stubGlobal('crypto', {
+      getRandomValues: realCrypto.getRandomValues.bind(realCrypto),
+    });
+    try {
+      expect(await fingerprint(singleFile)).toBe(nativeSingle);
+      expect(await fingerprint(multiFile)).toBe(nativeMulti);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('recovers the original file and rejects a different file when crypto.subtle is unavailable', async () => {
+    const realCrypto = globalThis.crypto;
+    vi.stubGlobal('crypto', {
+      getRandomValues: realCrypto.getRandomValues.bind(realCrypto),
+    });
+    try {
+      const [task] = service.select([selection], 4);
+      if (!task) throw new Error('missing task');
+      http.expectOne(init).flush([receipt(0)]);
+      const first = http.expectOne(path + '?offset=0');
+      task.pause();
+      expect(first.cancelled).toBe(true);
+      const checkpoint = await task.checkpoint();
+      expect(checkpoint.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+
+      const wrongFile: Selection = {
+        file: new Blob(['abcdeg'], { type: 'text/plain' }),
+        scope: 'personal',
+      };
+      await expect(service.recover(checkpoint, wrongFile)).rejects.toThrow(
+        'File identity could not be verified',
+      );
+
+      const recovering = service.recover(checkpoint, selection);
+      await vi.waitFor(() => {
+        http.expectOne(path).flush(receipt(4));
+      });
+      const recovered = await recovering;
+      await vi.waitFor(() => {
+        http.expectOne(path + '?offset=4').flush(receipt(6, 'ready'));
+      });
+      await tick();
+      expect(recovered.assetId).toBe('asset');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

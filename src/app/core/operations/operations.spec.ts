@@ -153,4 +153,28 @@ describe('scoped operations', () => {
     expect(pages.items()).toEqual([]);
     expect(pages.next()).toBeUndefined();
   });
+
+  it('prepares book creation and PDF export commands without crypto.randomUUID', () => {
+    const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    const realCrypto = globalThis.crypto;
+    vi.stubGlobal('crypto', {
+      getRandomValues: realCrypto.getRandomValues.bind(realCrypto),
+    });
+    try {
+      const commands = TestBed.inject(Commands);
+      const bookTicket = commands.prepare('POST /api/v1/books', {
+        body: {
+          design: { title: 'HTTP Book', size: 'A4', landscape: false, language: 'en', pages: [] },
+        },
+      });
+      const exportTicket = commands.prepare('POST /api/v1/exports', {
+        body: { kind: 'pdf', target: '00000000-0000-4000-8000-000000000001' },
+      });
+      expect(bookTicket.id).toMatch(uuidV4);
+      expect(exportTicket.id).toMatch(uuidV4);
+      expect(bookTicket.id).not.toBe(exportTicket.id);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

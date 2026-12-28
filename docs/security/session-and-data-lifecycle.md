@@ -2,7 +2,7 @@
 
 ## Trust decisions
 
-Only a strictly validated same-origin API mount ending once in /api/v1 is eligible. Production requires HTTPS. A loopback HTTP exception belongs to development. Anonymous auth calls, translations, images, arbitrary origins and look-alike prefixes receive no bearer. Drop supplied authorization, reject redirects, omit cookies and use no-store. The API authorizes every resource. UI guards and hidden menu entries are convenience controls.
+Only a strictly validated same-origin HTTP or HTTPS API mount ending once in /api/v1 is eligible. Anonymous auth calls, translations, images, arbitrary origins and look-alike prefixes receive no bearer. Drop supplied authorization, reject redirects, omit cookies and use no-store. The API authorizes every resource. UI guards and hidden menu entries are convenience controls.
 
 Login supplies the actual rotating pair. No cookie session or BFF exists. The common login denial cannot safely distinguish unverified, wrong secret, suspended or second factor. Accept optional TOTP or recovery proof through the operation, and never infer the reason. Keep responses, challenge data, export results and private command snapshots in memory. A remember flag can affect server lifetime but cannot make a browser restore the pair. A new document ordinarily starts anonymous. The sole persistent user preference is oc.locale.
 

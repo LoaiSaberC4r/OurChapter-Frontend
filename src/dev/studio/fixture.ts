@@ -1,3 +1,4 @@
+import { generateUuid } from '@shared/utils/uuid';
 import { elementSchema, parseDesign, type Artwork, type Design } from './design';
 export const artId = 'aaaa0000-0101-4545-8888-000000000001';
 export const localKinds = ['photo', 'text', 'shape', 'frame', 'decoration'] as const;
@@ -15,7 +16,7 @@ export function newArt(
     decoration: { width: 125, height: 125, icon: 'star', color: '#bc7f48' },
   };
   return elementSchema.parse({
-    id: crypto.randomUUID(),
+    id: generateUuid(),
     kind,
     x: 150,
     y: 180,
@@ -31,7 +32,7 @@ export function sample(): Design {
     language: 'mixed',
     pages: [
       {
-        id: crypto.randomUUID(),
+        id: generateUuid(),
         width: 800,
         height: 1131,
         schema: 1,
@@ -74,7 +75,7 @@ export function sample(): Design {
             color: '#745444',
             text: 'بَحْرٌ هادئ  ·  12 / 09 / 2026',
           },
-        ].map((e) => ({ ...e, id: crypto.randomUUID() })),
+        ].map((e) => ({ ...e, id: generateUuid() })),
       },
     ],
   });
@@ -83,7 +84,7 @@ export function dense(): Design {
   const page = sample().pages[0];
   if (!page) throw new Error('fixture.page');
   const elements = Array.from({ length: 500 }, (_, n) => ({
-    id: crypto.randomUUID(),
+    id: generateUuid(),
     kind: 'text',
     text: n % 2 ? 'آب' : 'Jan',
     fontSize: 13,
@@ -97,7 +98,7 @@ export function dense(): Design {
     title: '500 × 500',
     pages: Array.from({ length: 500 }, (_, i) => ({
       ...page,
-      id: crypto.randomUUID(),
+      id: generateUuid(),
       elements: i === 0 ? elements : [],
     })),
   });

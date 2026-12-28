@@ -3,6 +3,7 @@ import { Lifecycle } from '@core/auth/lifecycle';
 import { ApiClient, type ApiInput, type ApiOutput } from '@core/http/api-client';
 import { mapApiError } from '@core/http/api-error';
 import { keyed, keyedInQuery, type ApiOperations, type OperationName } from '@generated/operations';
+import { generateUuid } from '@shared/utils/uuid';
 import { defer, finalize, Observable, tap } from 'rxjs';
 
 type HasOperationKey<T> = T extends object
@@ -49,7 +50,7 @@ export class Commands {
     input: Draft<ApiOperations[K]['input']>,
   ): CommandTicket<ApiOutput<K>> {
     if (!keyed.has(name)) throw new Error('Operation UUID is unsupported');
-    const id = crypto.randomUUID();
+    const id = generateUuid();
     const field = keyedInQuery.has(name) ? 'query' : 'body';
     const draft: Record<string, unknown> = structuredClone(input);
     const value = draft[field];

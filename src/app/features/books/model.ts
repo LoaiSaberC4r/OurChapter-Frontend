@@ -1,10 +1,11 @@
 import type { components } from '@generated/api';
+import { generateUuid } from '@shared/utils/uuid';
 export type Schema = components['schemas'];
 export type Design = Schema['Design'];
 export type Canvas = Schema['Canvas'];
 export type Item = Schema['Element'];
 export type Style = Schema['Appearance'];
-export const uid = () => crypto.randomUUID();
+export const uid = () => generateUuid();
 export const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 export function blank(size: string, landscape: boolean): Canvas {
