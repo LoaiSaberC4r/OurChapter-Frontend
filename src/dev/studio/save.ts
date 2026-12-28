@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { generateUuid } from '@shared/utils/uuid';
 import type { Design, Head, Size } from './design';
 import { parseDesign } from './design';
 
@@ -101,7 +102,7 @@ export class SerialSave {
     try {
       request = {
         version: head.version,
-        operation: crypto.randomUUID(),
+        operation: generateUuid(),
         design: parseDesign(draft),
         ...(this.layoutPreview ? { layoutPreview: this.layoutPreview } : {}),
       };

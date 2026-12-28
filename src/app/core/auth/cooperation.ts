@@ -1,3 +1,5 @@
+import { generateUuid } from '@shared/utils/uuid';
+
 // One owner holds the rotating credential for its entire lifetime. A cooperating
 // tab receives only access, never a replayable refresh secret. Epochs are random,
 // explicitly shared in memory. They are never advertised or saved on reload.
@@ -81,7 +83,7 @@ export class Cooperation {
   }
   request(version: number, ms = 12000): Promise<Lease | null> {
     if (this.closed || this.owner) return Promise.resolve(null);
-    const id = crypto.randomUUID();
+    const id = generateUuid();
     return new Promise((resolve) => {
       const finish = (answer: Lease | null) => {
         clearTimeout(timer);

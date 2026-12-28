@@ -166,16 +166,39 @@ export interface Checkpoint {
   readonly fingerprint: string;
 }
 
+let fallbackSha256: Promise<(data: Uint8Array) => Uint8Array> | undefined;
+
+async function sha256Bytes(data: ArrayBuffer | Uint8Array): Promise<Uint8Array> {
+  const subtle = globalThis.crypto?.subtle;
+  if (typeof subtle?.digest === 'function') {
+    const buffer =
+      data instanceof ArrayBuffer
+        ? data
+        : data.buffer instanceof ArrayBuffer &&
+            data.byteOffset === 0 &&
+            data.byteLength === data.buffer.byteLength
+          ? data.buffer
+          : data.slice().buffer;
+    return new Uint8Array(await subtle.digest('SHA-256', buffer));
+  }
+  fallbackSha256 ??= import('@noble/hashes/sha2.js').then((mod) => mod.sha256);
+  const hash = await fallbackSha256;
+  return hash(data instanceof Uint8Array ? data : new Uint8Array(data));
+}
+
 // Bounded full-file identity without retaining the private file or digests in browser storage.
 export async function fingerprint(file: Blob): Promise<string> {
-  const hashes = [];
+  const hashes: Uint8Array[] = [];
   for (let offset = 0; offset < file.size; offset += CHUNK_BYTES) {
     const block = await file.slice(offset, offset + CHUNK_BYTES).arrayBuffer();
-    hashes.push(new Uint8Array(await crypto.subtle.digest('SHA-256', block)));
+    hashes.push(await sha256Bytes(block));
   }
-  const combined = await crypto.subtle.digest(
-    'SHA-256',
-    new Uint8Array(hashes.flatMap((h) => [...h])),
-  );
-  return Array.from(new Uint8Array(combined), (n) => n.toString(16).padStart(2, '0')).join('');
+  const joined = new Uint8Array(hashes.reduce((total, hash) => total + hash.byteLength, 0));
+  let position = 0;
+  for (const hash of hashes) {
+    joined.set(hash, position);
+    position += hash.byteLength;
+  }
+  const combined = await sha256Bytes(joined);
+  return Array.from(combined, (n) => n.toString(16).padStart(2, '0')).join('');
 }

@@ -13,6 +13,7 @@ import {
 } from './validators';
 import { supportedTimeZones } from './timezones';
 import { buildTotpUri, encodeQrSvg, formatSetupKey } from './totp-qr';
+import { generateUuid } from './uuid';
 
 describe('shared validation and enrollment utilities', () => {
   it('validates email bounds and control characters', () => {
@@ -96,5 +97,36 @@ describe('shared validation and enrollment utilities', () => {
     expect(qr.quietZone).toBe(4);
     expect(qr.viewBox).toBe(`0 0 ${qr.size + 8} ${qr.size + 8}`);
     expect(qr.path.length).toBeGreaterThan(100);
+  });
+
+  it('generates valid distinct UUID v4 identifiers with native randomUUID and getRandomValues fallback', () => {
+    const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+    const nativeA = generateUuid();
+    const nativeB = generateUuid();
+    expect(nativeA).toMatch(uuidV4);
+    expect(nativeB).toMatch(uuidV4);
+    expect(nativeA).not.toBe(nativeB);
+
+    const httpCrypto = {
+      getRandomValues: (array: Uint8Array<ArrayBuffer>) => crypto.getRandomValues(array),
+    };
+    const fallbackA = generateUuid(httpCrypto);
+    const fallbackB = generateUuid(httpCrypto);
+    expect(fallbackA).toMatch(uuidV4);
+    expect(fallbackB).toMatch(uuidV4);
+    expect(fallbackA).not.toBe(fallbackB);
+
+    const allZero = generateUuid({
+      getRandomValues: (array: Uint8Array<ArrayBuffer>) => array.fill(0x00),
+    });
+    expect(allZero).toBe('00000000-0000-4000-8000-000000000000');
+
+    const allOnes = generateUuid({
+      getRandomValues: (array: Uint8Array<ArrayBuffer>) => array.fill(0xff),
+    });
+    expect(allOnes).toBe('ffffffff-ffff-4fff-bfff-ffffffffffff');
+
+    expect(() => generateUuid({})).toThrow('Secure random UUID generation is unavailable.');
   });
 });

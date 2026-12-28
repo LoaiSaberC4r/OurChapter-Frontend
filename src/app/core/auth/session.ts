@@ -3,6 +3,7 @@ import { I18n } from '@core/i18n/i18n';
 import type { ApiOutput } from '@core/http/api-client';
 import { UploadCheckpointStore } from '@core/media-transport/upload-checkpoints';
 import type { components } from '@generated/api';
+import { generateUuid } from '@shared/utils/uuid';
 import { AuthApi, type Credentials } from './auth-api';
 import { Lifecycle } from './lifecycle';
 import { available, Cooperation, type Lease } from './cooperation';
@@ -277,7 +278,7 @@ export class SessionCoordinator {
       );
       if (available()) {
         const bus = new Cooperation(
-          crypto.randomUUID(),
+          generateUuid(),
           () => this.expire(false),
           async (version) => {
             if (stamp !== this.identity || !this.lease || version > this.lease.version) return null;
