@@ -644,6 +644,7 @@ export class Reader extends Surface {
     moved: boolean;
   } | null = null;
   private idle?: ReturnType<typeof setTimeout>;
+  private turnFallback?: ReturnType<typeof setTimeout>;
   private raf = 0;
   private pinned = 0;
   private nearby = new Map<string, Canvas>();
@@ -663,6 +664,7 @@ export class Reader extends Surface {
       unsubReading();
       unsubMedia();
       cancelAnimationFrame(this.raf);
+      clearTimeout(this.turnFallback);
       clearTimeout(this.idle);
     });
     effect(() => {
@@ -678,6 +680,7 @@ export class Reader extends Surface {
 
   override clear() {
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.turnFallback);
     clearTimeout(this.idle);
     this.nearby.clear();
     this.turnState.set('idle');
@@ -693,6 +696,7 @@ export class Reader extends Surface {
 
   load(number = this.revision) {
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.turnFallback);
     this.turnState.set('idle');
     this.turnProgress.set(0);
     this.turnPreviewPages.set([]);
@@ -868,13 +872,28 @@ export class Reader extends Surface {
 
   private animateTurn(dir: 1 | -1, from: number, commit: boolean) {
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.turnFallback);
     const fullDuration = commit ? (window.innerWidth < 768 ? 420 : 520) : 180;
     const duration = Math.max(80, fullDuration * (commit ? 1 - from : Math.max(0.25, from)));
     this.turnState.set(commit ? 'turning' : 'cancelling');
     let start = 0;
     let last = 0;
+    let settled = false;
     const samples: number[] = [];
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      cancelAnimationFrame(this.raf);
+      clearTimeout(this.turnFallback);
+      this.turnFallback = undefined;
+      if (samples.length) this.turnFrameMs.set(samples.slice(-60));
+      this.turnState.set('idle');
+      this.turnProgress.set(0);
+      this.turnPreviewPages.set([]);
+      if (commit) this.seek(this.targetIndex(dir));
+    };
     const step = (ts: number) => {
+      if (settled) return;
       if (!start) {
         start = ts;
         last = ts;
@@ -890,12 +909,10 @@ export class Reader extends Surface {
         this.raf = requestAnimationFrame(step);
         return;
       }
-      if (samples.length) this.turnFrameMs.set(samples.slice(-60));
-      this.turnState.set('idle');
-      this.turnProgress.set(0);
-      this.turnPreviewPages.set([]);
-      if (commit) this.seek(this.targetIndex(dir));
+      finish();
     };
+    // Guard against throttled/stalled requestAnimationFrame in headless or background tabs.
+    this.turnFallback = setTimeout(finish, Math.ceil(duration) + 120);
     this.raf = requestAnimationFrame(step);
   }
 
