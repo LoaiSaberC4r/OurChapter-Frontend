@@ -69,7 +69,7 @@ test('Quick Book reviews an authorized generation job and creates only a draft',
   await page.getByLabel('Book title', { exact: true }).fill('Book from memories');
   await page.locator('oc-wizard footer .primary').click();
   await page.locator('oc-wizard footer .primary').click();
-  await expect(page.locator('oc-wizard oc-scene')).toBeVisible({ timeout: 40000 });
+  await expect(page.locator('oc-wizard oc-scene').first()).toBeVisible({ timeout: 40000 });
   await button(page, 'Create book').click();
   await expect(page.locator('oc-wizard h1')).toHaveText('Draft created');
   await liveLogout(page);
@@ -89,8 +89,11 @@ test('Two readers join the same revision, turn together and hand over control wh
     await liveLogin(peer, 'partner');
     await liveLogin(outside, 'outsider');
     await go(page, '/' + book + '/studio');
+    await expect(page.locator('oc-studio .strip oc-scene').first()).toBeVisible({ timeout: 15000 });
+    const beforePages = await page.locator('oc-studio .strip oc-scene').count();
+    const expectedPages = beforePages + 1;
     await button(page, 'Add page').click({ timeout: 10000 });
-    await expect(page.locator('oc-studio .strip oc-scene')).toHaveCount(2);
+    await expect(page.locator('oc-studio .strip oc-scene')).toHaveCount(expectedPages);
     await expect(page.locator('oc-studio header [role="status"]')).toHaveText('Saved', {
       timeout: 20000,
     });
@@ -111,7 +114,7 @@ test('Two readers join the same revision, turn together and hand over control wh
       await button(p, label).click({ timeout: 12000 });
     };
     for (const tab of [page, peer]) {
-      await expect(status(tab)).toHaveText('1 / 2');
+      await expect(status(tab)).toHaveText(`1 / ${expectedPages}`);
       await expect(tab.locator('oc-book-reader .reader > p[role=status]')).toHaveCount(0, {
         timeout: 20000,
       });
@@ -124,7 +127,7 @@ test('Two readers join the same revision, turn together and hand over control wh
     await click(peer, 'Join');
     await expect(room(page)).toHaveText('You control the pages', { timeout: 16000 });
     await click(page, 'Next');
-    await expect(status(peer)).toHaveText('2 / 2', { timeout: 16000 });
+    await expect(status(peer)).toHaveText(`2 / ${expectedPages}`, { timeout: 16000 });
     await room(peer).click();
     await click(peer, 'Request control');
     await room(page).click();
@@ -219,6 +222,9 @@ test('Concurrent editors decide an overlap and replay a lost acknowledgement onl
     expect(writes).toBe(2);
     expect(same).toBe(true);
     await expect(title(peer)).toHaveValue('Our journal', { timeout: 18000 });
+    await page.unroute(endpoint);
+    await title(page).fill('Fixture');
+    await expect(status(page)).toHaveText('Saved', { timeout: 18000 });
     await liveLogout(page);
   } finally {
     release();
