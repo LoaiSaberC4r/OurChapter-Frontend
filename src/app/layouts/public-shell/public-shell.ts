@@ -6,7 +6,8 @@ import {
   LucideLockKeyhole,
   LucideBookOpen,
 } from '@lucide/angular';
-import { defaultAuthenticatedRoute } from '@core/auth/guards';
+import { NavigationResolver } from '@core/auth/navigation-resolver';
+import { AdminPermissionsService } from '@core/auth/permissions';
 import { SessionCoordinator } from '@core/auth/session';
 import { TranslatePipe } from '@core/i18n/i18n';
 import { Identity, Language } from '../identity';
@@ -21,7 +22,7 @@ import { Identity, Language } from '../identity';
       <div class="oc-row">
         @if (authenticatedRoute(); as destination) {
           <a [routerLink]="destination" class="oc-btn secondary">{{
-            'auth.continueToSpace' | t
+            (isAdminOnly() ? 'auth.continueToAdmin' : 'auth.continueToSpace') | t
           }}</a>
         } @else {
           <a routerLink="/auth/login" class="oc-btn ghost">{{ 'auth.signIn' | t }}</a>
@@ -40,9 +41,14 @@ import { Identity, Language } from '../identity';
 })
 export class PublicShell {
   private readonly session = inject(SessionCoordinator);
+  private readonly permissions = inject(AdminPermissionsService);
+  private readonly resolver = inject(NavigationResolver);
+  protected readonly isAdminOnly = computed(
+    () => this.permissions.isAdmin() && this.session.membership().kind === 'unpaired',
+  );
   protected readonly authenticatedRoute = computed(() => {
     const member = this.session.membership();
-    return 'user' in member ? defaultAuthenticatedRoute(member) : null;
+    return 'user' in member ? this.resolver.syncLandingRoute() : null;
   });
 }
 
@@ -58,7 +64,9 @@ export class PublicShell {
       <p>{{ 'common.intro' | t }}</p>
       <div class="oc-row cta-row">
         @if (authenticatedRoute(); as destination) {
-          <a [routerLink]="destination" class="oc-btn">{{ 'auth.continueToSpace' | t }}</a>
+          <a [routerLink]="destination" class="oc-btn">{{
+            (isAdminOnly() ? 'auth.continueToAdmin' : 'auth.continueToSpace') | t
+          }}</a>
         } @else {
           <a routerLink="/auth/register" class="oc-btn">{{ 'auth.createAccount' | t }}</a>
           <a routerLink="/auth/login" class="oc-btn secondary">{{ 'auth.signIn' | t }}</a>
@@ -84,9 +92,14 @@ export class PublicShell {
 })
 export class LandingPage {
   private readonly session = inject(SessionCoordinator);
+  private readonly permissions = inject(AdminPermissionsService);
+  private readonly resolver = inject(NavigationResolver);
+  protected readonly isAdminOnly = computed(
+    () => this.permissions.isAdmin() && this.session.membership().kind === 'unpaired',
+  );
   protected readonly authenticatedRoute = computed(() => {
     const member = this.session.membership();
-    return 'user' in member ? defaultAuthenticatedRoute(member) : null;
+    return 'user' in member ? this.resolver.syncLandingRoute() : null;
   });
 }
 

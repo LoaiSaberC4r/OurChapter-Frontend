@@ -1,29 +1,20 @@
 import { inject } from '@angular/core';
-import { Router, type CanActivateFn, type CanDeactivateFn } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import { ApiClient } from '@core/http/api-client';
+import { Router, type CanActivateFn, type CanDeactivateFn, type CanMatchFn } from '@angular/router';
 import type { MessageKey } from '@core/i18n/i18n';
+import {
+  defaultAuthenticatedRoute,
+  isKnownAdminPath,
+  NavigationResolver,
+  safeReturn,
+} from './navigation-resolver';
+import { AdminPermissionsService, isAdminPermission, type AdminPermission } from './permissions';
 import { SessionCoordinator, type Membership } from './session';
-import { Lifecycle } from './lifecycle';
 
-const grantReads = {
-  'platform.read': 'GET /api/v1/admin/statistics',
-  'catalog.manage': 'GET /api/v1/admin/catalog',
-  'permissions.manage': 'GET /api/v1/admin/permissions',
-  'accounts.manage': 'GET /api/v1/admin/accounts',
-  'audit.read': 'GET /api/v1/admin/audit',
-  'couples.read': 'GET /api/v1/admin/couples',
-  'jobs.manage': 'GET /api/v1/admin/jobs',
-  'settings.manage': 'GET /api/v1/admin/settings',
-  'storage.manage': 'GET /api/v1/admin/storage/health',
-  'security.read': 'GET /api/v1/admin/security',
-  'support.manage': 'GET /api/v1/admin/support',
-  'backup.manage': 'GET /api/v1/admin/backups',
-} as const;
+export { defaultAuthenticatedRoute, safeReturn };
 
 export type Access =
   | { kind: 'public' | 'guest' | 'auth' | 'unpaired' | 'member' }
-  | { kind: 'admin'; grant: keyof typeof grantReads };
+  | { kind: 'admin'; grant?: AdminPermission };
 
 export type RouteInfo = {
   access: Access;
@@ -34,33 +25,6 @@ export type RouteInfo = {
 
 export interface HasUnsavedChanges {
   canDeactivate(): boolean | Promise<boolean>;
-}
-
-export function safeReturn(value: string | null): string {
-  if (!value || value.length > 512 || !/^\/(?!\/)[a-zA-Z0-9/_-]*(?:[?#].*)?$/.test(value))
-    return '/';
-  const path = value.split(/[?#]/)[0] ?? '/';
-  if (/\/\//.test(path) || /(?:^|\/)(?:invite|qr|reset|verify|auth|dev)(?:\/|$)/i.test(path))
-    return '/';
-  if (path === '/app/memories') {
-    const raw = new URLSearchParams(value.split('#')[0]?.split('?')[1] ?? '');
-    const allowed: Record<string, RegExp> = {
-      filters: /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i,
-      page: /^\d{1,7}$/,
-      offset: /^\d{1,7}$/,
-      count: /^\d{1,2}$/,
-      view: /^(?:gallery|timeline|category|book)$/,
-      sort: /^(?:newest|oldest|created|title)$/,
-      favorite: /^(?:personal|shared)$/,
-    };
-    const safe = new URLSearchParams();
-    for (const [key, pattern] of Object.entries(allowed)) {
-      const part = raw.get(key);
-      if (part && pattern.test(part)) safe.set(key, part);
-    }
-    if (safe.size) return path + '?' + safe.toString();
-  }
-  return path;
 }
 
 export function allowed(kind: Access['kind'], context: Membership) {
@@ -79,12 +43,6 @@ export function allowed(kind: Access['kind'], context: Membership) {
   }
 }
 
-export function defaultAuthenticatedRoute(context: Membership): string {
-  if (context.kind === 'pending' || context.kind === 'active') return '/app/home';
-  if (context.kind === 'unpaired') return '/onboarding';
-  return '/unavailable';
-}
-
 function loginRedirect(router: Router, session: SessionCoordinator, url: string) {
   const safe = safeReturn(url);
   const queryParams: Record<string, string> = {};
@@ -93,11 +51,32 @@ function loginRedirect(router: Router, session: SessionCoordinator, url: string)
   return router.createUrlTree(['/auth/login'], { queryParams });
 }
 
+/**
+ * Prevents loading lazy Admin Portal feature bundles for unauthenticated visitors
+ * or invalid `/admin/*` paths. Valid admin paths redirect unauthenticated users to
+ * `/auth/login?returnUrl=...`; unknown admin paths fall through to `/unavailable`.
+ */
+export const adminRouteCanMatch: CanMatchFn = (_route, segments) => {
+  const subPath = segments
+    .slice(1)
+    .map((s) => s.path)
+    .join('/');
+  if (!isKnownAdminPath(subPath)) return false;
+
+  const session = inject(SessionCoordinator);
+  if (!session.accessToken()) {
+    const router = inject(Router);
+    const target = subPath ? `/admin/${subPath}` : '/admin';
+    return loginRedirect(router, session, target);
+  }
+  return true;
+};
+
 export const authorize: CanActivateFn = async (route, state) => {
   const router = inject(Router);
   const session = inject(SessionCoordinator);
-  const api = inject(ApiClient);
-  const life = inject(Lifecycle);
+  const permissions = inject(AdminPermissionsService);
+  const resolver = inject(NavigationResolver);
   const access: Access | undefined = route.data['access'];
   const unavailable = router.parseUrl('/unavailable');
   if (!access) return unavailable;
@@ -106,22 +85,38 @@ export const authorize: CanActivateFn = async (route, state) => {
     if (!session.accessToken()) return true;
     if (session.membership().kind === 'unknown') await session.revalidate();
     const member = session.membership();
-    if ('user' in member) return router.parseUrl(defaultAuthenticatedRoute(member));
+    if ('user' in member) {
+      if (permissions.isAdmin()) {
+        const adminHome = permissions.firstAuthorizedRoute();
+        if (adminHome) return router.parseUrl(adminHome);
+      }
+      if (member.kind === 'unpaired' && permissions.state() === 'unknown') {
+        const target = await resolver.resolvePostAuthDestination({
+          consumeTransientHandoffs: false,
+        });
+        return router.parseUrl(target);
+      }
+      return router.parseUrl(defaultAuthenticatedRoute(member));
+    }
     return true;
   }
   if (!session.accessToken()) {
-    if (access.kind === 'admin') return unavailable;
     return loginRedirect(router, session, state?.url ?? '/');
   }
   if (!(await session.revalidate())) {
-    if (access.kind === 'admin') return unavailable;
     if (!session.accessToken()) return loginRedirect(router, session, state?.url ?? '/');
     return unavailable;
   }
   const membership = session.membership();
   if (access.kind === 'member') {
     if (membership.kind === 'pending' || membership.kind === 'active') return true;
-    if (membership.kind === 'unpaired') return router.parseUrl('/onboarding');
+    if (membership.kind === 'unpaired') {
+      if (permissions.isAdmin()) {
+        const adminHome = permissions.firstAuthorizedRoute();
+        if (adminHome) return router.parseUrl(adminHome);
+      }
+      return router.parseUrl('/onboarding');
+    }
     return unavailable;
   }
   if (access.kind === 'unpaired') {
@@ -132,16 +127,17 @@ export const authorize: CanActivateFn = async (route, state) => {
   }
   if (access.kind === 'auth') return allowed('auth', membership) || unavailable;
   if (access.kind !== 'admin') return unavailable;
-  // Permissions are read from the server on every check. The JWT contains no grants.
-  const epoch = life.epoch();
-  try {
-    const read = grantReads[access.grant];
-    if (!read) return unavailable;
-    await firstValueFrom(api.request(read, {}));
-    return life.epoch() === epoch || unavailable;
-  } catch {
-    return unavailable;
-  }
+
+  // Admin entry / access-denied routes require an authenticated session and resolve locally.
+  if (!access.grant) return 'user' in membership || unavailable;
+
+  if (!isAdminPermission(access.grant)) return unavailable;
+
+  // Authoritative server verification per navigation; handles 403 locally without logging out.
+  const outcome = await permissions.verifyGrant(access.grant);
+  if (outcome === 'allowed') return true;
+  if (outcome === 'error') return router.parseUrl('/admin/access-denied?reason=unavailable');
+  return router.parseUrl('/admin/access-denied');
 };
 
 export const unsavedChangesGuard: CanDeactivateFn<HasUnsavedChanges> = (component) =>

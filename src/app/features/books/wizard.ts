@@ -295,7 +295,12 @@ export class Wizard extends Surface {
     );
     this.io.read(
       this.cache.catalog(),
-      (c) => this.catalog.set(c.filter((x) => x.published && !!x.definition)),
+      (c) =>
+        this.catalog.set(
+          c.filter(
+            (x) => x.published && !!x.definition && (x.kind === 'theme' || x.kind === 'template'),
+          ),
+        ),
       'catalog',
     );
   }
@@ -541,15 +546,14 @@ export class Wizard extends Surface {
   swatch(c: Schema['CatalogView'], key: 'background' | 'accent' = 'background') {
     try {
       const p: unknown = JSON.parse(c.definition ?? '{}');
-      return p &&
-        typeof p === 'object' &&
-        key in p &&
-        typeof (p as Record<string, unknown>)[key] === 'string' &&
-        /^#[0-9a-f]{6}$/i.test((p as Record<string, unknown>)[key] as string)
-        ? ((p as Record<string, unknown>)[key] as string)
-        : key === 'accent'
-          ? '#794b36'
-          : '#fff5e3';
+      if (p && typeof p === 'object') {
+        const rec = p as Record<string, unknown>;
+        const candidate = key === 'accent' ? (rec['accent'] ?? rec['text']) : rec['background'];
+        if (typeof candidate === 'string' && /^#[0-9a-f]{6}$/i.test(candidate)) {
+          return candidate;
+        }
+      }
+      return key === 'accent' ? '#794b36' : '#fff5e3';
     } catch {
       return key === 'accent' ? '#794b36' : '#fff5e3';
     }

@@ -90,6 +90,7 @@
   "accountSettings": "إعدادات الملف الشخصي",
   "securitySettings": "إعدادات الأمان",
   "spaceSettings": "إعدادات مساحة الزوجين",
+  "switchToAdmin": "الانتقال إلى لوحة الإدارة",
   "retrySection": "إعادة المحاولة",
   "recoverableError": "تعذّر التحقق من مساحتك حاليًا. تحقق من الاتصال ثم أعد المحاولة."
 }

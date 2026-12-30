@@ -98,10 +98,20 @@ describe('CoupleDomain', () => {
         version: 1,
         published: false,
       },
+      {
+        id: '4',
+        kind: 'theme',
+        english: 'Romantic Book Theme',
+        arabic: 'ثيم كتاب رومانسي',
+        definition: null,
+        version: 1,
+        published: true,
+      },
     ];
     expect(hasPublishedDefaultCategories(items)).toBe(true);
     const themes = publishedSpaceThemes(items);
     expect(themes).toHaveLength(1);
+    expect(themes[0]?.kind).toBe('space-theme');
     const first = themes[0];
     if (!first) throw new Error('expected published theme');
     expect(catalogLabel(first, 'ar')).toBe('كتان دافئ');

@@ -86,6 +86,7 @@
   "accountSettings": "Profile settings",
   "securitySettings": "Security settings",
   "spaceSettings": "Couple space settings",
+  "switchToAdmin": "Switch to Admin Portal",
   "retrySection": "Retry section",
   "recoverableError": "We could not verify your space right now. Check your connection and try again."
 }

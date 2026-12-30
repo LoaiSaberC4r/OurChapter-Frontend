@@ -244,6 +244,39 @@ export class Studio extends Draft {
   ]);
   readonly assets = signal<Schema['CatalogView'][]>([]);
   readonly themes = computed(() => this.assets().filter((c) => c.kind === 'theme'));
+  readonly fontOptions = computed(() => {
+    const allowed = ['serif', 'sans-serif', 'monospace'] as const;
+    const published = this.assets().filter(
+      (c) =>
+        c.kind === 'font' &&
+        c.published &&
+        allowed.includes(c.definition as (typeof allowed)[number]),
+    );
+    if (!published.length) {
+      return allowed.map((value) => ({ value, label: this.i.t(`books.${value}`) }));
+    }
+    const locale = this.i.locale();
+    const seen = new Set<string>();
+    const options: { value: string; label: string }[] = [];
+    for (const item of published) {
+      const value = item.definition as string;
+      if (seen.has(value)) continue;
+      seen.add(value);
+      options.push({
+        value,
+        label: locale === 'ar' ? item.arabic || item.english : item.english || item.arabic,
+      });
+    }
+    const currentFont = this.selected()?.font;
+    if (
+      currentFont &&
+      allowed.includes(currentFont as (typeof allowed)[number]) &&
+      !seen.has(currentFont)
+    ) {
+      options.push({ value: currentFont, label: this.i.t(`books.${currentFont}`) });
+    }
+    return options;
+  });
   readonly photos = signal<readonly Schema['AssetInfo'][]>([]);
   readonly swatches = ['#30231c', '#794b36', '#c68b59', '#2e5d45', '#5b4b8a', '#f5efe6'];
   readonly audioIcons = [

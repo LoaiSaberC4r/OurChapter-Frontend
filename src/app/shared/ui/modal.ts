@@ -98,10 +98,15 @@ export class Modal {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private origin?: HTMLElement;
   open() {
-    if (this.dialog().nativeElement.open) return;
+    const el = this.dialog().nativeElement;
+    if (el.open) return;
     const target = document.activeElement;
     this.origin = target instanceof HTMLElement ? target : undefined;
-    this.dialog().nativeElement.showModal();
+    el.showModal();
+    el.scrollTop = 0;
+    requestAnimationFrame(() => {
+      el.scrollTop = 0;
+    });
   }
   close() {
     this.dialog().nativeElement.close();

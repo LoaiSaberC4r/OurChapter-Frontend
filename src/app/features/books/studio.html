@@ -435,8 +435,8 @@
                                 [ngModel]="e.font || 'sans-serif'"
                                 (ngModelChange)="setItem({ font: $event })"
                               >
-                                @for (f of ['serif', 'sans-serif', 'monospace']; track f) {
-                                  <option [value]="f">{{ 'books.' + f | t }}</option>
+                                @for (f of fontOptions(); track f.value) {
+                                  <option [value]="f.value">{{ f.label }}</option>
                                 }
                               </select></label
                             >

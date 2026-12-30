@@ -7,6 +7,7 @@ import { API_BASE } from '@core/config/config';
 import { apiInterceptor } from '@core/http/api-interceptor';
 import { CategoriesDomain } from './categories-api';
 import {
+  CATEGORY_ICON_KEYS,
   hasDuplicateCategoryName,
   normalizeCategoryKey,
   reorderList,
@@ -79,6 +80,34 @@ describe('CategoriesDomain & helpers', () => {
     expect(reorderList(src, 2, 0)).toEqual(['c', 'a', 'b']);
     expect(reorderList(src, 0, 2)).toEqual(['b', 'c', 'a']);
     expect(src).toEqual(['a', 'b', 'c']);
+  });
+
+  it('includes all 20 backend seeded category icon identifiers', () => {
+    const seededIcons = [
+      'heart',
+      'ring',
+      'wedding',
+      'island',
+      'cake',
+      'calendar-heart',
+      'plane',
+      'coffee',
+      'mountain',
+      'gift',
+      'party',
+      'family',
+      'users',
+      'utensils',
+      'sparkles',
+      'sun',
+      'trophy',
+      'home',
+      'smile',
+      'camera',
+    ];
+    for (const icon of seededIcons) {
+      expect(CATEGORY_ICON_KEYS).toContain(icon);
+    }
   });
 
   it('calls reorder, impact, reset, and softDelete with exact backend contracts', async () => {

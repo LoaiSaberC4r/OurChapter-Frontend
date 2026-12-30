@@ -1,4 +1,3 @@
-import { ScanReturn } from '@core/auth/scan-return';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,7 +9,7 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { defaultAuthenticatedRoute } from '@core/auth/guards';
+import { NavigationResolver } from '@core/auth/navigation-resolver';
 import { SessionCoordinator } from '@core/auth/session';
 import { applyFieldErrors, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
@@ -152,7 +151,7 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
 })
 export class TwoFactorPage implements OnDestroy {
   private readonly session = inject(SessionCoordinator);
-  private readonly scan = inject(ScanReturn);
+  private readonly resolver = inject(NavigationResolver);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly host = inject(ElementRef<HTMLElement>);
@@ -229,6 +228,7 @@ export class TwoFactorPage implements OnDestroy {
     const remember = handoff?.remember ?? false;
     const device = handoff?.device ?? defaultDeviceLabel();
     const returnUrl = handoff?.returnUrl ?? '/';
+    const preferAdmin = handoff?.preferAdmin ?? false;
     try {
       const ok = await this.session.login({
         email,
@@ -249,31 +249,14 @@ export class TwoFactorPage implements OnDestroy {
         }
         return;
       }
-      const invite = this.session.pendingInvite();
-      if (invite) {
-        await this.router.navigate(['/invite']);
-        return;
-      }
-      const membership = this.session.membership();
-      const scan = this.scan.take();
-      if (scan && (membership.kind === 'active' || membership.kind === 'pending')) {
-        await this.router.navigate(['/qr', scan], { replaceUrl: true });
-        return;
-      }
-
-      if (returnUrl !== '/') {
-        const isMember = membership.kind === 'pending' || membership.kind === 'active';
-        if (
-          (returnUrl === '/onboarding' && membership.kind === 'unpaired') ||
-          returnUrl.startsWith('/app/settings/profile') ||
-          returnUrl.startsWith('/app/settings/security') ||
-          (returnUrl.startsWith('/app/') && isMember)
-        ) {
-          await this.router.navigateByUrl(returnUrl);
-          return;
-        }
-      }
-      await this.router.navigateByUrl(defaultAuthenticatedRoute(membership));
+      const destination = await this.resolver.resolvePostAuthDestination({
+        returnUrl,
+        preferAdmin,
+      });
+      if (this.destroyed) return;
+      await this.router.navigateByUrl(destination, {
+        replaceUrl: destination.startsWith('/qr/'),
+      });
     } catch (error) {
       if (this.destroyed) {
         this.clearSensitive();

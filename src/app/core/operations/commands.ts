@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Lifecycle } from '@core/auth/lifecycle';
 import { ApiClient, type ApiInput, type ApiOutput } from '@core/http/api-client';
@@ -48,6 +49,7 @@ export class Commands {
   prepare<K extends KeyedName>(
     name: K,
     input: Draft<ApiOperations[K]['input']>,
+    context?: HttpContext,
   ): CommandTicket<ApiOutput<K>> {
     if (!keyed.has(name)) throw new Error('Operation UUID is unsupported');
     const id = generateUuid();
@@ -75,24 +77,29 @@ export class Commands {
           if (!snapshot || attempts >= 2 || throttled >= 2 || pending)
             throw new Error('Reconcile command before submitting');
           pending = true;
-          return this.api.request<K>(name, structuredClone(snapshot)).pipe(
-            tap({
-              next: discard,
-              error: (error: unknown) => {
-                const { status } = mapApiError(error);
-                if (status === 429) {
-                  throttled++;
-                  if (throttled >= 2) discard();
-                  return;
-                }
-                attempts++;
-                if (attempts >= 2 || !(status === 0 || status >= 500)) discard();
-              },
-            }),
-            finalize(() => {
-              pending = false;
-            }),
-          );
+          return this.api
+            .request<K>(name, {
+              ...structuredClone(snapshot),
+              ...(context ? { context } : {}),
+            } as ApiInput<K>)
+            .pipe(
+              tap({
+                next: discard,
+                error: (error: unknown) => {
+                  const { status } = mapApiError(error);
+                  if (status === 429) {
+                    throttled++;
+                    if (throttled >= 2) discard();
+                    return;
+                  }
+                  attempts++;
+                  if (attempts >= 2 || !(status === 0 || status >= 500)) discard();
+                },
+              }),
+              finalize(() => {
+                pending = false;
+              }),
+            );
         }),
     };
   }

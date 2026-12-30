@@ -1,4 +1,3 @@
-import { ScanReturn } from '@core/auth/scan-return';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,7 +9,8 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { defaultAuthenticatedRoute, safeReturn } from '@core/auth/guards';
+import { safeReturn } from '@core/auth/guards';
+import { NavigationResolver } from '@core/auth/navigation-resolver';
 import { SessionCoordinator } from '@core/auth/session';
 import { applyFieldErrors, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
@@ -96,6 +96,16 @@ import {
           <small class="oc-metadata">{{ 'auth.loginRememberHelp' | t }}</small>
         </div>
 
+        <div class="oc-stack remember-group">
+          <oc-choice
+            kind="checkbox"
+            testId="login-admin-portal"
+            [label]="'auth.loginAdminPortal' | t"
+            [checked]="form.controls.preferAdmin"
+          />
+          <small class="oc-metadata">{{ 'auth.loginAdminPortalHelp' | t }}</small>
+        </div>
+
         <div class="oc-stack actions">
           <button ocButton kind="submit" data-testid="login-submit" [loading]="submitting()">
             {{ (submitting() ? 'auth.loginSubmitting' : 'auth.loginSubmit') | t }}
@@ -152,7 +162,7 @@ import {
 })
 export class LoginPage implements OnDestroy {
   private readonly session = inject(SessionCoordinator);
-  private readonly scan = inject(ScanReturn);
+  private readonly resolver = inject(NavigationResolver);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -175,6 +185,10 @@ export class LoginPage implements OnDestroy {
   );
 
   private readonly returnUrl = safeReturn(this.route.snapshot.queryParamMap.get('returnUrl'));
+  private readonly initialPreferAdmin =
+    this.route.snapshot.queryParamMap.get('portal') === 'admin' ||
+    this.returnUrl === '/admin' ||
+    this.returnUrl.startsWith('/admin/');
 
   protected readonly form = new FormGroup({
     email: new FormControl(this.session.pendingEmail(), {
@@ -190,6 +204,7 @@ export class LoginPage implements OnDestroy {
       validators: [trimmedTextValidator(160, false)],
     }),
     remember: new FormControl(false, { nonNullable: true }),
+    preferAdmin: new FormControl(this.initialPreferAdmin, { nonNullable: true }),
   });
 
   private resolveInitialBanner() {
@@ -228,6 +243,7 @@ export class LoginPage implements OnDestroy {
         remember: this.form.controls.remember.value,
         device: this.form.controls.device.value.trim() || defaultDeviceLabel(),
         returnUrl: this.returnUrl,
+        preferAdmin: this.form.controls.preferAdmin.value,
       });
     } else {
       this.session.clearLoginHandoff();
@@ -276,6 +292,7 @@ export class LoginPage implements OnDestroy {
           device,
           returnUrl: this.returnUrl,
           challenged: true,
+          preferAdmin: this.form.controls.preferAdmin.value,
         });
         this.form.controls.password.setValue('');
         await this.router.navigate(['/auth/2fa']);
@@ -294,37 +311,14 @@ export class LoginPage implements OnDestroy {
   }
 
   private async navigateAfterLogin() {
-    const invite = this.session.pendingInvite();
-    if (invite) {
-      await this.router.navigate(['/invite']);
-      return;
-    }
-    const membership = this.session.membership();
-    const scan = this.scan.take();
-    if (scan && (membership.kind === 'active' || membership.kind === 'pending')) {
-      await this.router.navigate(['/qr', scan], { replaceUrl: true });
-      return;
-    }
-
-    if (this.returnUrl !== '/') {
-      const isMember = membership.kind === 'pending' || membership.kind === 'active';
-      if (this.returnUrl === '/onboarding' && membership.kind === 'unpaired') {
-        await this.router.navigateByUrl('/onboarding');
-        return;
-      }
-      if (
-        this.returnUrl.startsWith('/app/settings/profile') ||
-        this.returnUrl.startsWith('/app/settings/security')
-      ) {
-        await this.router.navigateByUrl(this.returnUrl);
-        return;
-      }
-      if (this.returnUrl.startsWith('/app/') && isMember) {
-        await this.router.navigateByUrl(this.returnUrl);
-        return;
-      }
-    }
-    await this.router.navigateByUrl(defaultAuthenticatedRoute(membership));
+    const destination = await this.resolver.resolvePostAuthDestination({
+      returnUrl: this.returnUrl,
+      preferAdmin: this.form.controls.preferAdmin.value,
+    });
+    if (this.destroyed) return;
+    await this.router.navigateByUrl(destination, {
+      replaceUrl: destination.startsWith('/qr/'),
+    });
   }
 
   ngOnDestroy() {

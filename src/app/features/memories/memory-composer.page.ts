@@ -70,7 +70,11 @@ import {
   type MemoryViewModel,
   type TagModel,
 } from '@domains/memories/index';
-import { CategoryFormDialogComponent, type CategorySavedEvent } from '@features/categories/index';
+import {
+  CategoryFormDialogComponent,
+  CategoryIconComponent,
+  type CategorySavedEvent,
+} from '@features/categories/index';
 import {
   MediaPickerDialogComponent,
   UploadCenterComponent,
@@ -147,6 +151,7 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
     UploadCenterComponent,
     VoiceRecorderComponent,
     CategoryFormDialogComponent,
+    CategoryIconComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -619,6 +624,11 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
                   >
                     @if (isCategorySelected(cat.id)) {
                       <svg lucideCheck [size]="15" aria-hidden="true"></svg>
+                    }
+                    @if (categoryArtworkOf(cat); as art) {
+                      <img class="cat-choice-art" [src]="art" alt="" width="24" height="24" />
+                    } @else if (cat.icon) {
+                      <oc-category-icon [icon]="cat.icon" [size]="16" />
                     }
                     <bdi>{{ cat.name }}</bdi>
                   </button>
@@ -1112,6 +1122,13 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
       font-weight: 600;
       color: var(--primary);
     }
+    .cat-choice-art {
+      inline-size: 1.5rem;
+      block-size: 1.5rem;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
     .preserved-hidden,
     .suggestions-row,
     .selected-tags {
@@ -1435,6 +1452,8 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
     const catSub = this.categoriesDomain.list().subscribe({
       next: (cats) => {
         this.allCategories.set(cats);
+        const catImages = cats.map((c) => c.image).filter((id): id is string => !!id);
+        if (catImages.length) this.hydratePhotoPreviews(catImages);
         const editId = this.memoryId();
         if (editId) {
           this.loadExistingMemory(editId);
@@ -1452,6 +1471,18 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
 
   protected numericOf(value: number | string): number {
     return memoryNumeric(value);
+  }
+
+  protected categoryArtworkOf(cat: CategoryModel): string | null {
+    if (cat.image) {
+      const url = this.photoPreviews()[cat.image];
+      if (url) return localPreview(url);
+    }
+    if (cat.representative && cat.representative.startsWith('data:image/png;base64,')) {
+      const resolved = this.categoriesDomain.resolveInlineArtwork(cat.representative);
+      if (resolved) return localPreview(resolved);
+    }
+    return null;
   }
 
   protected inputValue(event: Event): string {

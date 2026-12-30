@@ -55,9 +55,7 @@ export function diffSpaceChanges(
 export function publishedSpaceThemes(
   catalog: readonly CatalogItemModel[],
 ): readonly CatalogItemModel[] {
-  return catalog.filter(
-    (item) => item.published && (item.kind === 'space-theme' || item.kind === 'theme'),
-  );
+  return catalog.filter((item) => item.published && item.kind === 'space-theme');
 }
 
 export function hasPublishedDefaultCategories(catalog: readonly CatalogItemModel[]): boolean {
