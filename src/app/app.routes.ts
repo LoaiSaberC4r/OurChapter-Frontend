@@ -18,7 +18,6 @@ const adminLayout = () => import('./layouts/admin-shell/admin-layout').then((m) 
 export const routes: Routes = [
   {
     path: 'auth',
-    loadComponent: authLayout,
     loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
   },
   {

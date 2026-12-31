@@ -1,6 +1,6 @@
 # Page & Journey Experience Specifications (`docs/design/experiences/`)
 
-- **Directory Status:** `Initialized (No Page Specifications Authored Yet)`
+- **Directory Status:** `Active (First Mode A Experience Implemented — OC-DESIGN-002)`
 - **Scope Rule (`OC-DESIGN-001` §17, §23):** Individual page specifications (Authentication, Home, Gallery, Timeline, Memory Books, Creative Studio, Admin Portal, etc.) are **explicitly out of scope** for `OC-DESIGN-001`. This directory MUST remain empty of page designs until the Global Design Constitution is approved by the Product Owner and individual Mode A tasks are authorized.
 
 ---
@@ -54,4 +54,4 @@ Every experience specification **MUST** display an explicit status at the top of
 
 | Experience Spec | Screen IDs | Surface Tier | Status | Decision Log ID |
 | --- | --- | --- | --- | --- |
-| *(Pending PO approval of `OC-DESIGN-001` before starting first redesign)* | — | — | — | `DD-P06` |
+| [01-AUTHENTICATION-EXPERIENCE.md](./01-AUTHENTICATION-EXPERIENCE.md) — *The Opening Chapter (The Living Book)* | `S03`–`S06` (`/auth/*`) | Tier 1 — Signature | `Implemented — Pending PO Visual Review` | `DD-007`, `DD-PR03` |

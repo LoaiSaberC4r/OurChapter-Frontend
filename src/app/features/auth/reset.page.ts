@@ -4,6 +4,7 @@ import {
   ElementRef,
   inject,
   OnDestroy,
+  OnInit,
   signal,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -13,14 +14,16 @@ import { applyFieldErrors, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { AccountDomain } from '@domains/account/index';
 import { Field } from '@shared/forms/fields';
+import { MotionPreferencesService } from '@shared/motion/motion';
 import { Button } from '@shared/ui/buttons';
-import { NoticeView } from '@shared/ui/feedback';
+import { NoticeView, ToastService } from '@shared/ui/feedback';
 import {
   emailValidator,
   matchControlValidator,
   normalizeCode,
   passwordLengthValidator,
 } from '@shared/utils/validators';
+import { AuthBookStateService } from './auth-book.state';
 import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-helpers';
 
 @Component({
@@ -28,10 +31,15 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
   imports: [ReactiveFormsModule, RouterLink, TranslatePipe, Field, Button, NoticeView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="auth-card oc-stack oc-panel" aria-labelledby="reset-heading">
-      <div class="oc-stack heading-group">
-        <h1 id="reset-heading">{{ 'auth.resetTitle' | t }}</h1>
-        <p class="lead">{{ 'auth.resetSubtitle' | t }}</p>
+    <section class="oc-book-form-page" aria-labelledby="reset-heading">
+      <div class="oc-book-page-header">
+        <span class="oc-book-chapter-kicker">
+          {{ (step() === 'request' ? 'auth.chapterForgotBadge' : 'auth.chapterResetBadge') | t }}
+        </span>
+        <h1 id="reset-heading">
+          {{ (step() === 'request' ? 'auth.resetStepRequest' : 'auth.resetStepConfirm') | t }}
+        </h1>
+        <p class="oc-book-lead">{{ 'auth.resetSubtitle' | t }}</p>
       </div>
 
       @if (infoMessage()) {
@@ -68,7 +76,7 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
             </button>
             <button
               ocButton
-              variant="ghost"
+              variant="secondary"
               data-testid="reset-have-code"
               (click)="openConfirmStep()"
             >
@@ -132,7 +140,7 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
             [error]="confirmPasswordError()"
           />
 
-          <small class="oc-metadata">{{ 'auth.resetTwoFactorNote' | t }}</small>
+          <small class="oc-meta">{{ 'auth.resetTwoFactorNote' | t }}</small>
 
           <div class="oc-stack actions">
             <button
@@ -156,41 +164,30 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
         </form>
       }
 
-      <footer class="auth-links oc-row oc-between">
-        <a routerLink="/auth/login">{{ 'auth.verifyBackToLogin' | t }}</a>
-        @if (step() === 'confirm') {
-          <button type="button" class="oc-btn ghost" (click)="step.set('request')">
-            {{ 'auth.resetRequestAnother' | t }}
-          </button>
-        }
+      <footer class="oc-book-links">
+        <div class="oc-row oc-between">
+          <a routerLink="/auth/login">{{ 'auth.verifyBackToLogin' | t }}</a>
+          @if (step() === 'confirm') {
+            <button type="button" class="oc-btn ghost" (click)="returnToRequestStep()">
+              {{ 'auth.resetRequestAnother' | t }}
+            </button>
+          }
+        </div>
       </footer>
     </section>
   `,
   styles: `
-    .auth-card {
-      max-inline-size: 30rem;
-      margin-inline: auto;
-      padding: clamp(1.25rem, 4vw, 2.5rem);
-    }
-    .heading-group {
-      gap: var(--s2);
-    }
-    .lead {
-      color: var(--muted);
-    }
     .actions {
       gap: var(--s3);
     }
-    .auth-links {
-      padding-block-start: var(--s3);
-      border-block-start: 1px solid var(--border);
-      font-size: 0.9375rem;
-    }
   `,
 })
-export class ResetPage implements OnDestroy {
+export class ResetPage implements OnInit, OnDestroy {
   private readonly account = inject(AccountDomain);
   private readonly session = inject(SessionCoordinator);
+  private readonly book = inject(AuthBookStateService);
+  private readonly motion = inject(MotionPreferencesService);
+  private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly host = inject(ElementRef<HTMLElement>);
@@ -200,6 +197,7 @@ export class ResetPage implements OnDestroy {
   protected readonly resending = signal(false);
   protected readonly errorMessage = signal('');
   protected readonly infoMessage = signal('');
+  private destroyed = false;
 
   protected readonly requestForm = new FormGroup({
     email: new FormControl(this.session.pendingEmail(), {
@@ -233,6 +231,10 @@ export class ResetPage implements OnDestroy {
         this.confirmForm.controls.confirmPassword.updateValueAndValidity({ emitEvent: false });
       }
     });
+  }
+
+  ngOnInit() {
+    this.book.enterChapter('forgot');
   }
 
   protected requestEmailError() {
@@ -280,6 +282,13 @@ export class ResetPage implements OnDestroy {
     const email = this.requestForm.controls.email.value.trim();
     if (email) this.confirmForm.controls.email.setValue(email);
     this.step.set('confirm');
+    this.book.enterChapter('reset', true);
+  }
+
+  protected returnToRequestStep() {
+    this.errorMessage.set('');
+    this.step.set('request');
+    this.book.enterChapter('forgot', true);
   }
 
   protected async requestCode() {
@@ -295,12 +304,24 @@ export class ResetPage implements OnDestroy {
     const email = this.requestForm.controls.email.value.trim();
     try {
       await this.account.requestPasswordReset(email);
+      if (this.destroyed) return;
       this.confirmForm.controls.email.setValue(email);
-      this.infoMessage.set(this.i18n.t('auth.resetSentNotice'));
+      this.book.triggerAction('envelope-opened', false);
+      const notice = this.i18n.t('auth.resetSentNotice');
+      this.infoMessage.set(notice);
+      this.toasts.info(this.i18n.t('auth.toastEnvelopeSent'), { key: 'auth-reset-sent' });
+      if (!this.motion.reduced()) {
+        await new Promise((resolve) => setTimeout(resolve, 420));
+      }
+      if (this.destroyed) return;
       this.step.set('confirm');
+      this.book.enterChapter('reset', true);
     } catch (error) {
+      if (this.destroyed) return;
       const mapped = mapApiError(error);
-      this.errorMessage.set(authApiMessage(mapped, 'errors.failed', this.i18n));
+      const message = authApiMessage(mapped, 'errors.failed', this.i18n);
+      this.errorMessage.set(message);
+      this.toasts.error(message, { key: 'auth-reset-error' });
     } finally {
       this.submitting.set(false);
     }
@@ -318,10 +339,16 @@ export class ResetPage implements OnDestroy {
     this.resending.set(true);
     try {
       await this.account.requestPasswordReset(this.confirmForm.controls.email.value.trim());
-      this.infoMessage.set(this.i18n.t('auth.resetSentNotice'));
+      if (this.destroyed) return;
+      const notice = this.i18n.t('auth.resetSentNotice');
+      this.infoMessage.set(notice);
+      this.toasts.info(this.i18n.t('auth.toastEnvelopeSent'), { key: 'auth-reset-sent' });
     } catch (error) {
+      if (this.destroyed) return;
       const mapped = mapApiError(error);
-      this.errorMessage.set(authApiMessage(mapped, 'errors.failed', this.i18n));
+      const message = authApiMessage(mapped, 'errors.failed', this.i18n);
+      this.errorMessage.set(message);
+      this.toasts.error(message, { key: 'auth-reset-error' });
     } finally {
       this.resending.set(false);
     }
@@ -348,15 +375,24 @@ export class ResetPage implements OnDestroy {
       this.clearSecrets();
       this.session.setPendingEmail(email);
       this.session.setBanner('password-reset');
+      if (this.destroyed) return;
+      this.book.triggerAction('key-unlocked', true);
+      this.toasts.success(this.i18n.t('auth.toastResetUnlocked'), { key: 'auth-reset-ok' });
+      if (!this.motion.reduced()) {
+        await new Promise((resolve) => setTimeout(resolve, 360));
+      }
+      if (this.destroyed) return;
       await this.router.navigate(['/auth/login']);
     } catch (error) {
+      if (this.destroyed) return;
       const mapped = mapApiError(error);
       const summary = applyFieldErrors(this.confirmForm, mapped);
-      this.errorMessage.set(
+      const message =
         mapped.kind === 'unauthenticated' || mapped.kind === 'throttled'
           ? authApiMessage(mapped, 'auth.resetDenied', this.i18n)
-          : (summary[0] ?? authApiMessage(mapped, 'auth.resetDenied', this.i18n)),
-      );
+          : (summary[0] ?? authApiMessage(mapped, 'auth.resetDenied', this.i18n));
+      this.errorMessage.set(message);
+      this.toasts.error(message, { key: 'auth-reset-error' });
       focusFirstInvalid(this.host.nativeElement);
     } finally {
       this.submitting.set(false);
@@ -370,6 +406,7 @@ export class ResetPage implements OnDestroy {
   }
 
   ngOnDestroy() {
+    this.destroyed = true;
     this.clearSecrets();
   }
 }

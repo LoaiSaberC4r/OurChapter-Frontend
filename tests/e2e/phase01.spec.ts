@@ -702,3 +702,49 @@ test('fragment-based backend invitation link (/invite#token=...) scrubs URL hist
   await expect(page).toHaveURL(/\/app\/home$/);
   expect(acceptedToken).toBe('backend-fragment-secret-token');
 });
+
+test('OC-DESIGN-002 Living Book: Arabic default, page-corner navigation, recovery toast, reduced motion and zero pre-auth private calls', async ({
+  page,
+}) => {
+  const privateCalls: string[] = [];
+  page.on('request', (req) => {
+    if (
+      /\/api\/v1\/(?:space|memories|books|media|journey|capsules|notifications)/.test(req.url())
+    ) {
+      privateCalls.push(req.url());
+    }
+  });
+  await page.route('**/api/v1/auth/reset/request', (route) =>
+    route.fulfill({ status: 202, body: '' }),
+  );
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/auth/login');
+
+  // Arabic First default without saved oc.locale
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByTestId('living-book')).toBeVisible();
+  await expect(page.locator('oc-book-emotional-page img').first()).toBeVisible();
+  expect(privateCalls).toEqual([]);
+
+  // Interactive page corner curls from Login -> Register and back to Login
+  await page.getByTestId('auth-page-corner').click();
+  await expect(page).toHaveURL(/\/auth\/register$/);
+  await page.getByTestId('auth-page-corner').click();
+  await expect(page).toHaveURL(/\/auth\/login$/);
+
+  // Recovery step emits neutral toast and advances into Reset Password chapter
+  await page.goto('/auth/reset');
+  await page.getByTestId('reset-request-email').fill('partner@example.test');
+  await page.getByTestId('reset-request-submit').click();
+  await expect(page.getByTestId('toast-info')).toBeVisible();
+  await expect(page.getByTestId('reset-code')).toBeVisible();
+
+  // Language switch persists explicit English LTR preference
+  await page.getByTestId('language').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  expect(privateCalls).toEqual([]);
+});

@@ -42,6 +42,9 @@ try {
   });
   await page.goto(origin);
   await page.locator('oc-landing h1').waitFor();
+  assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
+  await page.getByTestId('language').click();
+  assert.equal(await page.locator('html').getAttribute('dir'), 'ltr');
   await page.getByTestId('language').click();
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
 

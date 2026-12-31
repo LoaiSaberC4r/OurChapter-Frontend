@@ -37,8 +37,10 @@ type Message = string | Partial<Record<Intl.LDMLPluralRule, string>>;
 export type Dictionary = Readonly<Record<string, Message>>;
 export const MESSAGES = new InjectionToken<Record<Locale, Dictionary>>('Localized messages');
 const preference = 'oc.locale';
-export function preferred(saved: unknown, browser: string): Locale {
-  return saved === 'ar' || saved === 'en' ? saved : /^ar(?:-|$)/i.test(browser) ? 'ar' : 'en';
+export function preferred(saved: unknown, browser = ''): Locale {
+  if (saved === 'ar' || saved === 'en') return saved;
+  void browser;
+  return 'ar';
 }
 export function initialLocale(): Locale {
   let saved: unknown;

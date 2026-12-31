@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   OnDestroy,
+  OnInit,
   signal,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -15,9 +16,11 @@ import { SessionCoordinator } from '@core/auth/session';
 import { applyFieldErrors, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { Choice, Field } from '@shared/forms/fields';
+import { MotionPreferencesService } from '@shared/motion/motion';
 import { Button } from '@shared/ui/buttons';
-import { NoticeView } from '@shared/ui/feedback';
+import { NoticeView, ToastService } from '@shared/ui/feedback';
 import { defaultDeviceLabel, emailValidator, trimmedTextValidator } from '@shared/utils/validators';
+import { AuthBookStateService } from './auth-book.state';
 import {
   authApiMessage,
   bannerMessageKey,
@@ -30,10 +33,11 @@ import {
   imports: [ReactiveFormsModule, RouterLink, TranslatePipe, Field, Choice, Button, NoticeView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="auth-card oc-stack oc-panel" aria-labelledby="login-heading">
-      <div class="oc-stack heading-group">
-        <h1 id="login-heading">{{ 'auth.loginTitle' | t }}</h1>
-        <p class="lead">{{ 'auth.loginSubtitle' | t }}</p>
+    <section class="oc-book-form-page" aria-labelledby="login-heading">
+      <div class="oc-book-page-header">
+        <span class="oc-book-chapter-kicker">{{ 'auth.chapterLoginBadge' | t }}</span>
+        <h1 id="login-heading">{{ 'auth.loginWelcomeHeading' | t }}</h1>
+        <p class="oc-book-lead">{{ 'auth.loginWelcomeSubtitle' | t }}</p>
       </div>
 
       @if (bannerText()) {
@@ -75,17 +79,6 @@ import {
           [error]="passwordError()"
         />
 
-        <oc-field
-          id="login-device"
-          type="text"
-          testId="login-device"
-          [label]="'auth.loginDeviceLabel' | t"
-          [help]="'auth.loginDeviceHelp' | t"
-          [control]="form.controls.device"
-          [maxLength]="160"
-          [error]="deviceError()"
-        />
-
         <div class="oc-stack remember-group">
           <oc-choice
             kind="checkbox"
@@ -93,18 +86,34 @@ import {
             [label]="'auth.loginRemember' | t"
             [checked]="form.controls.remember"
           />
-          <small class="oc-metadata">{{ 'auth.loginRememberHelp' | t }}</small>
+          <small class="oc-meta">{{ 'auth.loginRememberHelp' | t }}</small>
         </div>
 
-        <div class="oc-stack remember-group">
-          <oc-choice
-            kind="checkbox"
-            testId="login-admin-portal"
-            [label]="'auth.loginAdminPortal' | t"
-            [checked]="form.controls.preferAdmin"
-          />
-          <small class="oc-metadata">{{ 'auth.loginAdminPortalHelp' | t }}</small>
-        </div>
+        <details class="oc-book-details" [open]="advancedOpen()">
+          <summary>{{ 'auth.loginAdvancedOptions' | t }}</summary>
+          <div class="oc-book-details-body">
+            <oc-field
+              id="login-device"
+              type="text"
+              testId="login-device"
+              [label]="'auth.loginDeviceLabel' | t"
+              [help]="'auth.loginDeviceHelp' | t"
+              [control]="form.controls.device"
+              [maxLength]="160"
+              [error]="deviceError()"
+            />
+
+            <div class="oc-stack remember-group">
+              <oc-choice
+                kind="checkbox"
+                testId="login-admin-portal"
+                [label]="'auth.loginAdminPortal' | t"
+                [checked]="form.controls.preferAdmin"
+              />
+              <small class="oc-meta">{{ 'auth.loginAdminPortalHelp' | t }}</small>
+            </div>
+          </div>
+        </details>
 
         <div class="oc-stack actions">
           <button ocButton kind="submit" data-testid="login-submit" [loading]="submitting()">
@@ -122,7 +131,7 @@ import {
         </div>
       </form>
 
-      <footer class="auth-links oc-stack">
+      <footer class="oc-book-links">
         <div class="oc-row oc-between">
           <a routerLink="/auth/reset">{{ 'auth.loginForgotPassword' | t }}</a>
           <a routerLink="/auth/verify">{{ 'auth.loginVerifyLink' | t }}</a>
@@ -135,34 +144,20 @@ import {
     </section>
   `,
   styles: `
-    .auth-card {
-      max-inline-size: 30rem;
-      margin-inline: auto;
-      padding: clamp(1.25rem, 4vw, 2.5rem);
-    }
-    .heading-group {
-      gap: var(--s2);
-    }
-    .lead {
-      color: var(--muted);
-    }
     .remember-group {
       gap: var(--s1);
     }
     .actions {
       gap: var(--s3);
     }
-    .auth-links {
-      padding-block-start: var(--s3);
-      border-block-start: 1px solid var(--border);
-      font-size: 0.9375rem;
-      gap: var(--s2);
-    }
   `,
 })
-export class LoginPage implements OnDestroy {
+export class LoginPage implements OnInit, OnDestroy {
   private readonly session = inject(SessionCoordinator);
   private readonly resolver = inject(NavigationResolver);
+  private readonly book = inject(AuthBookStateService);
+  private readonly motion = inject(MotionPreferencesService);
+  private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -206,6 +201,12 @@ export class LoginPage implements OnDestroy {
     remember: new FormControl(false, { nonNullable: true }),
     preferAdmin: new FormControl(this.initialPreferAdmin, { nonNullable: true }),
   });
+
+  protected readonly advancedOpen = signal(this.initialPreferAdmin);
+
+  ngOnInit() {
+    this.book.enterChapter('login');
+  }
 
   private resolveInitialBanner() {
     const consumed = this.session.consumeBanner();
@@ -257,6 +258,7 @@ export class LoginPage implements OnDestroy {
     this.errorMessage.set('');
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      if (this.form.controls.device.invalid) this.advancedOpen.set(true);
       focusFirstInvalid(this.host.nativeElement);
       return;
     }
@@ -274,7 +276,9 @@ export class LoginPage implements OnDestroy {
       if (!ok) {
         const member = this.session.membership();
         if (member.kind === 'offline') {
-          this.errorMessage.set(this.i18n.t('errors.offline'));
+          const msg = this.i18n.t('errors.offline');
+          this.errorMessage.set(msg);
+          this.toasts.error(msg, { key: 'auth-login-error' });
         } else {
           await this.router.navigate(['/unavailable']);
         }
@@ -299,11 +303,13 @@ export class LoginPage implements OnDestroy {
         return;
       }
       const summary = applyFieldErrors(this.form, mapped);
-      this.errorMessage.set(
+      if (this.form.controls.device.invalid) this.advancedOpen.set(true);
+      const message =
         mapped.kind === 'unauthenticated' || mapped.kind === 'throttled'
           ? authApiMessage(mapped, 'auth.loginDenied', this.i18n)
-          : (summary[0] ?? authApiMessage(mapped, 'auth.loginDenied', this.i18n)),
-      );
+          : (summary[0] ?? authApiMessage(mapped, 'auth.loginDenied', this.i18n));
+      this.errorMessage.set(message);
+      this.toasts.error(message, { key: 'auth-login-error' });
       focusFirstInvalid(this.host.nativeElement);
     } finally {
       this.submitting.set(false);
@@ -316,6 +322,18 @@ export class LoginPage implements OnDestroy {
       preferAdmin: this.form.controls.preferAdmin.value,
     });
     if (this.destroyed) return;
+    const isAdminRoute = destination.startsWith('/admin');
+    if (isAdminRoute) {
+      this.book.beginWorldTransition('admin');
+      this.toasts.success(this.i18n.t('auth.toastAdminSignedIn'), { key: 'auth-login-ok' });
+    } else {
+      this.book.beginWorldTransition('member');
+      this.toasts.success(this.i18n.t('auth.toastWelcomeBack'), { key: 'auth-login-ok' });
+      if (!this.motion.reduced()) {
+        await new Promise((resolve) => setTimeout(resolve, 260));
+      }
+    }
+    if (this.destroyed) return;
     await this.router.navigateByUrl(destination, {
       replaceUrl: destination.startsWith('/qr/'),
     });
@@ -323,6 +341,7 @@ export class LoginPage implements OnDestroy {
 
   ngOnDestroy() {
     this.destroyed = true;
+    this.book.resetWorldTransition();
     this.form.controls.password.setValue('');
   }
 }
