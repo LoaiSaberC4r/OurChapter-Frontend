@@ -155,6 +155,12 @@ async function setupPhase03Mock(page: Page, state: Phase03Mock) {
   await page.route('**/api/v1/auth/login', (r) => r.fulfill({ json: pair(1) }));
   await page.route('**/api/v1/auth/refresh', (r) => r.fulfill({ json: pair(2) }));
   await page.route('**/api/v1/auth/logout', (r) => r.fulfill({ status: 200, body: '' }));
+  await page.route('**/api/v1/me/permissions', (r) =>
+    r.fulfill({ json: { isAdmin: false, permissions: [] } }),
+  );
+  await page.route('**/api/v1/me/features', (r) =>
+    r.fulfill({ json: { generation: true, import: true, bulk: true } }),
+  );
   await page.route('**/api/v1/account', (r) =>
     r.fulfill({
       json: {

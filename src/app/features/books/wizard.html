@@ -153,7 +153,36 @@
                   </div>
                   <h2>{{ c.title | t }}</h2>
                   <p>{{ c.hint | t }}</p>
-                  <button [class.primary]="j === 0" (click)="start(j === 2 ? -1 : j + 1)">
+                  @if (j === 0 && generationDisabled()) {
+                    <p role="status" data-testid="wizard-generation-disabled">
+                      {{ 'books.generationDisabled' | t }}
+                    </p>
+                  } @else if (j === 0 && generationUnavailable()) {
+                    <p role="alert" data-testid="wizard-generation-error">
+                      {{ 'errors.featureAvailabilityError' | t }}
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="wizard-generation-retry"
+                      (click)="retryFeatureAvailability()"
+                    >
+                      {{ 'common.retry' | t }}
+                    </button>
+                  } @else if (j === 0 && generationChecking()) {
+                    <p role="status">{{ 'errors.featureAvailabilityLoading' | t }}</p>
+                  }
+                  <button
+                    [class.primary]="j === 0"
+                    [attr.data-testid]="
+                      j === 0
+                        ? 'wizard-choice-quick'
+                        : j === 1
+                          ? 'wizard-choice-studio'
+                          : 'wizard-choice-copy'
+                    "
+                    [disabled]="j === 0 && !generationEnabled()"
+                    (click)="start(j === 2 ? -1 : j + 1)"
+                  >
                     {{ c.action | t }}
                   </button>
                 </div>
@@ -506,7 +535,8 @@
               io.busy() ||
               !!retry() ||
               (step() === 1 && !tray().length) ||
-              (step() === 2 && !title().trim())
+              (step() === 2 && !title().trim()) ||
+              (step() === 3 && quick() && !generationEnabled())
             "
             (click)="step() === 4 ? create() : step() === 3 ? generate() : step.set(step() + 1)"
           >

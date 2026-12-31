@@ -8,5 +8,8 @@
   "invalid": "Check the highlighted fields.",
   "slow": "Please wait before trying again.",
   "loading": "The language files could not be loaded.",
-  "failed": "Something went wrong. Try again."
+  "failed": "Something went wrong. Try again.",
+  "featureDisabled": "This feature is currently disabled by platform settings.",
+  "featureAvailabilityLoading": "Checking feature availability...",
+  "featureAvailabilityError": "Could not check feature availability right now."
 }

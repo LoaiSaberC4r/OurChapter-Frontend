@@ -1,5 +1,5 @@
 import type { Routes } from '@angular/router';
-import type { RouteInfo } from '@core/auth/guards';
+import { adminRouteCanMatch, type RouteInfo } from '@core/auth/guards';
 
 const info = (title: RouteInfo['title']): RouteInfo => ({
   access: { kind: 'public' },
@@ -13,6 +13,7 @@ const unavailable = () =>
 const authLayout = () => import('./layouts/auth-shell/auth-shell').then((m) => m.AuthLayout);
 const workspaceLayout = () =>
   import('./layouts/workspace-shell/workspace-layout').then((m) => m.WorkspaceLayout);
+const adminLayout = () => import('./layouts/admin-shell/admin-layout').then((m) => m.AdminLayout);
 
 export const routes: Routes = [
   {
@@ -86,6 +87,12 @@ export const routes: Routes = [
           import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
       },
     ],
+  },
+  {
+    path: 'admin',
+    canMatch: [adminRouteCanMatch],
+    loadComponent: adminLayout,
+    loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
   },
   {
     path: '',

@@ -13,6 +13,7 @@ import { LiveResource } from '@core/realtime/live-resource';
 import { untracked } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
+import { AdminPermissionsService } from '@core/auth/permissions';
 import { SessionCoordinator } from '@core/auth/session';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { MediaDomain } from '@domains/media/index';
@@ -96,6 +97,7 @@ const UNPAIRED_ITEMS: readonly NavigationItem[] = [
 })
 export class WorkspaceLayout implements OnDestroy {
   private readonly session = inject(SessionCoordinator);
+  private readonly permissions = inject(AdminPermissionsService);
   private readonly media = inject(MediaDomain);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
@@ -160,6 +162,9 @@ export class WorkspaceLayout implements OnDestroy {
     ];
     if (this.access().kind === 'member') {
       items.push({ value: 'space', label: this.i18n.t('workspace.spaceSettings') });
+    }
+    if (this.permissions.isAdmin()) {
+      items.push({ value: 'admin', label: this.i18n.t('workspace.switchToAdmin') });
     }
     items.push({ value: 'signout', label: this.i18n.t('workspace.signOut') });
     return items;
@@ -231,6 +236,9 @@ export class WorkspaceLayout implements OnDestroy {
         break;
       case 'space':
         void this.router.navigate(['/app/settings/space']);
+        break;
+      case 'admin':
+        void this.router.navigate(['/admin']);
         break;
       case 'signout':
         void this.onSignOut();

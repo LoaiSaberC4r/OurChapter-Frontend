@@ -1,6 +1,7 @@
 // The operation inventory defines server grants. Only client journeys and phases are assigned here.
 const groups = {
   account: ['M01', '/app/settings/security', 1],
+  me: ['M01 M20', 'non-UI • session capabilities', 1],
   locale: ['M22', '/', 1],
   space: ['M02 M03', '/onboarding /app/settings/space', 1],
   invitations: ['M02', '/onboarding /invite/:token', 1],

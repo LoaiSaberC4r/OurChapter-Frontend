@@ -31,6 +31,7 @@ import { Lifecycle } from '@core/auth/lifecycle';
 
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { CategoriesDomain, type CategoryModel } from '@domains/categories/index';
+import { CategoryIconComponent } from '@features/categories/index';
 import { MediaDomain } from '@domains/media/index';
 import {
   MemoriesDomain,
@@ -73,6 +74,7 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
     StateView,
     Segments,
     Chip,
+    CategoryIconComponent,
     TagsManagerComponent,
     MemoryRecoveryPanelComponent,
   ],
@@ -286,8 +288,10 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
                     [attr.aria-pressed]="categoryFilter() === c.id"
                     (click)="chooseCategory(c.id)"
                   >
-                    @if (c.image && previewOf(c.image); as image) {
+                    @if (categoryArtworkOf(c); as image) {
                       <img width="40" height="40" [src]="image" alt="" />
+                    } @else {
+                      <oc-category-icon [icon]="c.icon" [size]="18" />
                     }
                     <bdi>{{ c.name }}</bdi> · {{ i18n.number(+(c.memoryCount ?? 0)) }}
                   </button>
@@ -1305,6 +1309,18 @@ export class MemoriesListPage implements OnInit, OnDestroy {
       },
     );
   }
+  protected categoryArtworkOf(cat: CategoryModel): string | null {
+    if (cat.image) {
+      const url = this.previewUrls()[cat.image];
+      if (url) return localPreview(url);
+    }
+    if (cat.representative && cat.representative.startsWith('data:image/png;base64,')) {
+      const resolved = this.categoriesDomain.resolveInlineArtwork(cat.representative);
+      if (resolved) return localPreview(resolved);
+    }
+    return null;
+  }
+
   private categoryImages() {
     for (const c of this.visibleCategories().slice(0, 50)) {
       const id = c.image;

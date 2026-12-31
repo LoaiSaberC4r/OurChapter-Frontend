@@ -12,6 +12,7 @@ import {
 } from '@core/http/api-context';
 import { I18n } from '@core/i18n/i18n';
 import { Lifecycle } from './lifecycle';
+import { AdminPermissionsService } from './permissions';
 import { SessionCoordinator } from './session';
 
 function problemCode(error: HttpErrorResponse): string | undefined {
@@ -28,6 +29,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   if (!urls.trusted(request.urlWithParams)) return next(request.clone({ headers }));
   const session = inject(SessionCoordinator);
   const lifecycle = inject(Lifecycle);
+  const permissions = inject(AdminPermissionsService, { optional: true });
   const epoch = lifecycle.epoch();
   const generation = session.generation();
   const suffix = new URL(request.url).pathname.slice(new URL(inject(API_BASE)).pathname.length);
@@ -55,6 +57,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       }),
       catchError((error: unknown) => {
         if (error instanceof HttpErrorResponse && lifecycle.epoch() === epoch) {
+          if (error.status === 403 && handleDenial && /^\/admin(?:\/|$)/i.test(suffix)) {
+            permissions?.handleAdminDenial();
+          }
           if ((error.status === 403 || error.status === 404) && !handleDenial) session.deny();
           if (error.status === 401) {
             if (problemCode(error) === 'auth.two_factor_required') {

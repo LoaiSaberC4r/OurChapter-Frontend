@@ -42,14 +42,27 @@ export interface CategorySavedEvent {
 
 const ICON_LABELS: Readonly<Record<CategoryIconKey, MessageKey>> = {
   heart: 'categories.iconHeart',
-  sparkles: 'categories.iconSparkles',
+  ring: 'categories.iconRing',
+  wedding: 'categories.iconWedding',
+  island: 'categories.iconIsland',
+  cake: 'categories.iconCake',
+  'calendar-heart': 'categories.iconCalendarHeart',
   plane: 'categories.iconPlane',
-  camera: 'categories.iconCamera',
-  home: 'categories.iconHome',
+  coffee: 'categories.iconCoffee',
+  mountain: 'categories.iconMountain',
+  gift: 'categories.iconGift',
+  party: 'categories.iconParty',
+  family: 'categories.iconFamily',
+  users: 'categories.iconUsers',
   utensils: 'categories.iconUtensils',
+  sparkles: 'categories.iconSparkles',
+  sun: 'categories.iconSun',
+  trophy: 'categories.iconTrophy',
+  home: 'categories.iconHome',
+  smile: 'categories.iconSmile',
+  camera: 'categories.iconCamera',
   calendar: 'categories.iconCalendar',
   star: 'categories.iconStar',
-  gift: 'categories.iconGift',
   music: 'categories.iconMusic',
   'map-pin': 'categories.iconMapPin',
   'book-open': 'categories.iconBookOpen',
@@ -165,6 +178,18 @@ const ICON_LABELS: Readonly<Record<CategoryIconKey, MessageKey>> = {
             >
               <span>{{ 'categories.formIconNone' | t }}</span>
             </button>
+            @if (preservedCustomIcon(); as customIcon) {
+              <button
+                type="button"
+                class="icon-choice"
+                data-testid="category-icon-preserved"
+                [attr.aria-pressed]="selectedIcon() === customIcon"
+                (click)="selectedIcon.set(customIcon)"
+              >
+                <oc-category-icon [icon]="customIcon" [size]="18" />
+                <span>{{ 'categories.formIconPreserved' | t: { icon: customIcon } }}</span>
+              </button>
+            }
             @for (key of iconKeys; track key) {
               <button
                 type="button"
@@ -442,6 +467,11 @@ export class CategoryFormDialogComponent implements OnDestroy {
   protected readonly position = signal(0);
   protected readonly existingCategories = signal<readonly CategoryModel[]>([]);
   protected readonly selectedIcon = signal<string | null>(null);
+  protected readonly preservedCustomIcon = computed(() => {
+    const icon = this.selectedIcon()?.trim() ?? '';
+    if (!icon) return null;
+    return (CATEGORY_ICON_KEYS as readonly string[]).includes(icon) ? null : icon;
+  });
   protected readonly selectedImageId = signal<string | null>(null);
   protected readonly selectedPreviewUrl = signal('');
   protected readonly fallbackImageUrl = signal('');

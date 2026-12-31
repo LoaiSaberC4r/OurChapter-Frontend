@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   LucidePlus,
@@ -8,6 +8,7 @@ import {
   LucideRefreshCw,
 } from '@lucide/angular';
 import { switchMap, timer } from 'rxjs';
+import { FeatureAvailabilityService } from '@core/features/feature-availability';
 import { TranslatePipe } from '@core/i18n/i18n';
 import { LiveResource } from '@core/realtime/live-resource';
 import { MemoriesDomain, type MemoryCardModel } from '@domains/memories/index';
@@ -52,8 +53,17 @@ import type { Schema } from './model';
                 [queryParams]="{ view: 'book', sort: 'oldest' }"
                 ><svg lucideBookOpen></svg>{{ 'books.read' | t }}</a
               >
-              <a routerLink="new" [state]="{ quick: true }">{{ 'books.quick' | t }}</a>
+              @if (generationEnabled()) {
+                <a routerLink="new" [state]="{ quick: true }" data-testid="library-quick-book">{{
+                  'books.quick' | t
+                }}</a>
+              }
             </div>
+            @if (generationDisabled()) {
+              <p role="status" data-testid="library-generation-disabled">
+                {{ 'books.generationDisabled' | t }}
+              </p>
+            }
           </div>
           <oc-cover [title]="'books.automatic' | t" [photo]="first()?.primary" />
         </article>
@@ -268,6 +278,9 @@ import type { Schema } from './model';
 export class Library extends Surface {
   private live = inject(LiveResource);
   private memories = inject(MemoriesDomain);
+  readonly features = inject(FeatureAvailabilityService);
+  readonly generationEnabled = computed(() => this.features.isEnabled('generation'));
+  readonly generationDisabled = computed(() => this.features.isConfirmedDisabled('generation'));
   readonly tabs = ['any', 'draft', 'final'];
   readonly offset = signal(0);
   readonly filter = signal('any');
@@ -280,6 +293,7 @@ export class Library extends Surface {
   readonly last = signal<MemoryCardModel | undefined>(undefined);
   constructor() {
     super();
+    void this.features.load();
     effect(() => {
       this.live.revision();
       untracked(() => {

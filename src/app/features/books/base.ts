@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, shareReplay, throwError, type Observable } from 'rxjs';
 import { Lifecycle } from '@core/auth/lifecycle';
 import { ApiClient, type ApiOutput } from '@core/http/api-client';
+import type { ApiError } from '@core/http/api-error';
 import { I18n } from '@core/i18n/i18n';
 import { PrivateRequests } from '@core/operations/private-requests';
 import { Commands, type CommandTicket } from '@core/operations/commands';
@@ -97,7 +98,7 @@ export abstract class Surface {
       () => this.book.set(null),
     );
   }
-  send<T>(ticket: CommandTicket<T>, accept: (v: T) => void) {
+  send<T>(ticket: CommandTicket<T>, accept: (v: T) => void, onError?: (e: ApiError) => void) {
     if (this.io.busy()) {
       ticket.discard();
       return;
@@ -106,6 +107,7 @@ export abstract class Surface {
       this.retry.set(null);
       this.io.write(ticket.send(), accept, (e) => {
         if (!again && (e.status === 0 || e.status >= 500)) this.retry.set(() => execute(true));
+        onError?.(e);
       });
     };
     this.destroy.onDestroy(() => ticket.discard());

@@ -301,12 +301,15 @@ describe('private context', () => {
       authorize(snapshot.root, { ...snapshot, url } as typeof snapshot),
     );
   }
-  it('returns neutral URL for admin/missing metadata and safe login redirect for anonymous member routes', async () => {
-    for (const data of [undefined, { kind: 'admin', grant: 'audit.read' }]) {
-      const result = await guard(data, '/admin/audit');
-      expect(result).toBeInstanceOf(UrlTree);
-      expect(String(result)).toBe('/unavailable');
-    }
+  it('returns neutral URL for missing metadata and safe login redirect for anonymous protected/admin routes', async () => {
+    const missingMeta = await guard(undefined, '/admin/audit');
+    expect(missingMeta).toBeInstanceOf(UrlTree);
+    expect(String(missingMeta)).toBe('/unavailable');
+
+    const adminRedirect = await guard({ kind: 'admin', grant: 'audit.read' }, '/admin/audit');
+    expect(adminRedirect).toBeInstanceOf(UrlTree);
+    expect(String(adminRedirect)).toBe('/auth/login?returnUrl=%2Fadmin%2Faudit');
+
     const memberRedirect = await guard({ kind: 'member' }, '/app/home');
     expect(memberRedirect).toBeInstanceOf(UrlTree);
     expect(String(memberRedirect)).toBe('/auth/login?returnUrl=%2Fapp%2Fhome');
@@ -340,30 +343,43 @@ describe('private context', () => {
     expect(await guard({ kind: 'auth' }, '/app/settings/profile')).toBe(true);
     expect(defaultAuthenticatedRoute(f.session.membership())).toBe('/onboarding');
   });
-  it('does not use membership as an admin grant and refuses unsupported grants', async () => {
+  it('does not use membership as an admin grant, refuses unsupported grants, and preserves ordinary session on 403', async () => {
     await f.session.login(body);
     expect(await guard({ kind: 'member' })).toBe(true);
     expect(await guard({ kind: 'admin', grant: 'invented' })).toBeInstanceOf(UrlTree);
     const result = guard({ kind: 'admin', grant: 'audit.read' });
     await vi.waitFor(() =>
-      f.server.expectOne(base + '/admin/audit').flush(null, {
-        status: 403,
-        statusText: 'Forbidden',
+      f.server.expectOne(base + '/me/permissions').flush({
+        isAdmin: false,
+        permissions: [],
       }),
     );
-    expect(await result).toBeInstanceOf(UrlTree);
-    expect(f.session.membership().kind).toBe('unavailable');
+    const resolved = await result;
+    expect(resolved).toBeInstanceOf(UrlTree);
+    expect(String(resolved)).toBe('/admin/access-denied');
+    expect(f.session.membership().kind).toBe('active');
   });
-  it('consults the exact grant on every navigation and drops a late grant after logout', async () => {
+  it('evaluates grants from authoritative current-user permissions and drops a late response after logout', async () => {
     await f.session.login(body);
     const access = { kind: 'admin', grant: 'platform.read' };
     const first = guard(access);
-    await vi.waitFor(() => f.server.expectOne(base + '/admin/statistics').flush({}));
+    await vi.waitFor(() =>
+      f.server.expectOne(base + '/me/permissions').flush({
+        isAdmin: true,
+        permissions: ['platform.read'],
+      }),
+    );
     expect(await first).toBe(true);
-    const second = guard(access);
-    const request = await vi.waitFor(() => f.server.expectOne(base + '/admin/statistics'));
+    // Subsequent navigation reuses authoritative in-memory permissions without extra probes.
+    expect(await guard(access)).toBe(true);
+
+    // After logout and a new login, a late permission response from the prior session is discarded.
     await f.session.logout();
-    request.flush({});
+    await f.session.login(body);
+    const second = guard(access);
+    const request = await vi.waitFor(() => f.server.expectOne(base + '/me/permissions'));
+    await f.session.logout();
+    request.flush({ isAdmin: true, permissions: ['platform.read'] });
     expect(await second).toBeInstanceOf(UrlTree);
   });
   it('lost rotation response fails closed and never retries the old credential', async () => {

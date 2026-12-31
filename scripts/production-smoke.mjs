@@ -45,7 +45,7 @@ try {
   await page.getByTestId('language').click();
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
 
-  for (const path of ['/dev/catalog', '/dev/studio', '/dev/transport', '/admin']) {
+  for (const path of ['/dev/catalog', '/dev/studio', '/dev/transport', '/admin/nonexistent']) {
     await page.goto(origin + path);
     await page.locator('oc-unavailable h1').waitFor();
     assert.equal(await page.evaluate(() => 'ocProof' in window), false);
@@ -61,6 +61,11 @@ try {
     '/app/memories/new',
     '/onboarding',
     '/app/settings/profile',
+    '/admin',
+    '/admin/dashboard',
+    '/admin/catalog/categories',
+    '/admin/accounts',
+    '/admin/settings',
   ]) {
     await page.goto(origin + path);
     await page.locator('oc-login-page h1').waitFor();

@@ -30,6 +30,8 @@ export async function mockAccount(page: Page) {
     'auth/login': pair(),
     account: { id: userId, spaceId, ...locale },
     'account/security': { verified: true, currentSession: sessionId, restricted: false },
+    'me/permissions': { isAdmin: false, permissions: [] },
+    'me/features': { generation: true, import: true, bulk: true },
     locale,
     space: {
       id: spaceId,
