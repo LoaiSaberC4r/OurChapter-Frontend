@@ -1,0 +1,127 @@
+# OurChapter Design Index
+
+- **Document Status:** `Draft — Ready for Product Owner Review` (Task `OC-DESIGN-001`)
+- **Design Philosophy:** **OurChapter — Living Memories Experience**
+- **Creative Direction:** **Nostalgic Dreamscape**
+- **Scope:** Authoritative global design constitution, experience systems, workflow, governance, and AI Agent operating framework for `OurChapter-Frontend`.
+
+> **Normative Language:** Throughout `docs/design/`, **MUST** denotes a mandatory requirement, **SHOULD** denotes a strong recommended practice with justified exceptions only, and **MAY** denotes an optional practice.
+
+---
+
+## 1. Entry Point & Mandatory Reading Order
+
+Before starting any frontend experience, UI, styling, motion, or interaction work, read in the following order using **progressive context loading** (do not load every detailed specification unnecessarily):
+
+### Tier 1 — Always Read First (Core Constitutional Baseline)
+
+1. [00-DESIGN-INDEX.md](./00-DESIGN-INDEX.md) — Navigation, context-loading rules, and source-of-truth hierarchy.
+2. [01-DESIGN-MANIFESTO.md](./01-DESIGN-MANIFESTO.md) — Official identity, Arabic manifesto, 12 constitutional principles, and product boundaries.
+3. [14-AGENT-OPERATING-PROTOCOL.md](./14-AGENT-OPERATING-PROTOCOL.md) — Permanent AI Agent responsibilities, delegated authority, approval boundaries, and prohibited behaviors.
+4. [10-MANDATORY-DESIGN-WORKFLOW.md](./10-MANDATORY-DESIGN-WORKFLOW.md) — Execution mode selection (`Mode A`, `Mode B`, `Mode C`), 17-step workflow, self-critique loop, and visual validation protocol.
+
+### Tier 2 — Load by Task & Execution Mode
+
+5. [13-DESIGN-DECISION-LOG.md](./13-DESIGN-DECISION-LOG.md) — Approved, proposed, pending, rejected, and superseded design decisions plus active conflict disclosures.
+6. [11-DESIGN-QUALITY-GATES.md](./11-DESIGN-QUALITY-GATES.md) — Weighted evaluation dimensions, non-negotiable Hard Quality Gates, visual validation checklist, and Permanent Definition of Done.
+7. [12-DESIGN-ANTI-PATTERNS.md](./12-DESIGN-ANTI-PATTERNS.md) — Rejected design practices, rationale, alternatives, and review checks.
+8. Task-relevant **Experience System References** (`02` through `09` below) and any approved page specification under [experiences/README.md](./experiences/README.md).
+
+---
+
+## 2. Document Responsibilities
+
+| Document | Responsibility | When to Load |
+| --- | --- | --- |
+| [00-DESIGN-INDEX.md](./00-DESIGN-INDEX.md) | Entry point, reading order, progressive loading strategy, source-of-truth hierarchy, documentation status | Every frontend experience task |
+| [01-DESIGN-MANIFESTO.md](./01-DESIGN-MANIFESTO.md) | Official identity, creative direction, core Arabic manifesto, product boundaries, 12 constitutional principles | Every frontend experience task |
+| [02-EMOTIONAL-DESIGN.md](./02-EMOTIONAL-DESIGN.md) | Emotional connection, modern nostalgia, visual storytelling, meaningful retention, user autonomy | Mode A; Mode B when changing emotional/storytelling surfaces |
+| [03-CREATIVE-INNOVATION.md](./03-CREATIVE-INNOVATION.md) | 13-dimension creative framework, multi-concept exploration, signature experiences, repeated-use ergonomics | Mode A; Mode B for signature interaction refinements |
+| [04-VISUAL-DESIGN-SYSTEM.md](./04-VISUAL-DESIGN-SYSTEM.md) | Visual composition, emotional color philosophy, lighting & atmosphere, materials, depth & physicality | Mode A; Mode B visual/layout/theme/surface work |
+| [05-MOTION-DESIGN-SYSTEM.md](./05-MOTION-DESIGN-SYSTEM.md) | 14 motion categories, choreography, timing, RTL/LTR motion direction, performance, reduced motion, POC rules | Mode A; Mode B motion/transition work |
+| [06-LIVING-TYPOGRAPHY.md](./06-LIVING-TYPOGRAPHY.md) | 11 typography roles, kinetic text techniques, Arabic shaping protection, readability & accessibility | Mode A; Mode B typography/text-reveal work |
+| [07-PHOTO-AND-MEDIA-EXPERIENCE.md](./07-PHOTO-AND-MEDIA-EXPERIENCE.md) | Photo-first hierarchy, composition, immersive viewing, media states, playback control, private media safety | Mode A/B touching photography, galleries, books, capsules, or media |
+| [08-FEEDBACK-AND-INTERACTIONS.md](./08-FEEDBACK-AND-INTERACTIONS.md) | 14 global feedback states, unified toast/notification philosophy, pattern matrix, 16 micro-interactions, optional sound | Mode A/B touching forms, errors, loading, notifications, or micro-interactions |
+| [09-RESPONSIVE-AND-ACCESSIBILITY.md](./09-RESPONSIVE-AND-ACCESSIBILITY.md) | Arabic First, RTL/LTR bilingual architecture, desktop/tablet/mobile adaptation, WCAG 2.2 AA hard requirements | Mode A/B/C touching layout, localization, keyboard, focus, or responsiveness |
+| [10-MANDATORY-DESIGN-WORKFLOW.md](./10-MANDATORY-DESIGN-WORKFLOW.md) | 17-step workflow, execution modes (A/B/C), self-critique loop, browser visual validation protocol | Every frontend experience task |
+| [11-DESIGN-QUALITY-GATES.md](./11-DESIGN-QUALITY-GATES.md) | Weighted evaluation criteria (100%), 12 Hard Quality Gates, visual checklist, 4-dimension Definition of Done | Mode A/B before delivery; Mode C for applicable gates |
+| [12-DESIGN-ANTI-PATTERNS.md](./12-DESIGN-ANTI-PATTERNS.md) | 30 rejected design patterns with rationale, alternatives, exceptions, and review signals | Mode A design & critique; Mode B/C during design review |
+| [13-DESIGN-DECISION-LOG.md](./13-DESIGN-DECISION-LOG.md) | Traceable decision register (Approved/Proposed/Pending/Rejected/Superseded) & active conflicts ledger | Every task before proposing changes or resolving ambiguity |
+| [14-AGENT-OPERATING-PROTOCOL.md](./14-AGENT-OPERATING-PROTOCOL.md) | Permanent AI Agent duties, delegated scope, approval triggers, prohibitions, Antigravity activation reference | Every AI Agent session |
+
+### Templates & Experience Specs
+
+- [templates/EXPERIENCE-DESIGN-TEMPLATE.md](./templates/EXPERIENCE-DESIGN-TEMPLATE.md) — Mandatory blueprint for Mode A major experience specifications.
+- [templates/DESIGN-REVIEW-TEMPLATE.md](./templates/DESIGN-REVIEW-TEMPLATE.md) — Structured self-critique and Product Owner review record.
+- [templates/IMPLEMENTATION-REPORT-TEMPLATE.md](./templates/IMPLEMENTATION-REPORT-TEMPLATE.md) — Evidence-based delivery report template.
+- [experiences/README.md](./experiences/README.md) — Organization, naming, and lifecycle rules for future page-specific experience specifications (none authored in `OC-DESIGN-001`).
+
+---
+
+## 3. Progressive Context Loading Strategy
+
+AI Agents **MUST** minimize unnecessary token load while guaranteeing constitutional compliance:
+
+| Execution Mode | Mandatory Reads | Conditional Reads (Load Only What Applies) |
+| --- | --- | --- |
+| **Mode A — Major Experience Design** | `AGENTS.md`, `00`, `01`, `02`, `03`, `10`, `11`, `12`, `13`, `14`, relevant screen/API contracts | Experience systems `04`–`09` relevant to the surface; `templates/EXPERIENCE-DESIGN-TEMPLATE.md` |
+| **Mode B — Targeted UI Improvement** | `AGENTS.md`, `00`, `01`, `10`, `13`, `14` | Only the 1–3 relevant docs among `04`–`09`, `11`, `12`, plus any approved `experiences/*.md` for that page |
+| **Mode C — Maintenance & Bug Fix** | `AGENTS.md`, `00`, `10` (Mode C section), `14` | Only the directly affected contract (`interaction-states.md`, `09`, `08`, or existing `experiences/*.md`) |
+
+---
+
+## 4. Source-of-Truth Hierarchy & Conflict Management
+
+When requirements overlap, higher tiers govern lower tiers. **Creative ambition MUST NOT silently override tiers 1–4.**
+
+| Priority | Authority Layer | Authoritative Repository References |
+| --- | --- | --- |
+| 1 | **Approved Business Requirements & Business Rules** | Backend baseline & reviewed contracts ([docs/baseline.md](../baseline.md), [contracts/baseline.json](../../contracts/baseline.json), [docs/api/operation-coverage.csv](../api/operation-coverage.csv), [docs/api/integration-gaps.md](../api/integration-gaps.md)) |
+| 2 | **Privacy, Security & Data Lifecycle Requirements** | [docs/security/session-and-data-lifecycle.md](../security/session-and-data-lifecycle.md) (ADR 003), [docs/api/transport.md](../api/transport.md) |
+| 3 | **Approved Engineering Architecture & ADRs** | [docs/architecture.md](../architecture.md), [docs/adr/001-stack-and-boundaries.md](../adr/001-stack-and-boundaries.md), [docs/adr/004-localization.md](../adr/004-localization.md), [docs/adr/008-realtime.md](../adr/008-realtime.md), [docs/adr/009-studio.md](../adr/009-studio.md), [docs/adr/contract-generation.md](../adr/contract-generation.md), [AGENTS.md](../../AGENTS.md) |
+| 4 | **Approved Screen Behavioral & State Contracts** | [docs/ui-ux/screen-inventory.md](../ui-ux/screen-inventory.md), [docs/ui-ux/interaction-states.md](../ui-ux/interaction-states.md) |
+| 5 | **Global Design Constitution** | `docs/design/00` through `14` (governs all experience design once approved by Product Owner) |
+| 6 | **Approved Design Decisions** | Entries marked `Approved` in [13-DESIGN-DECISION-LOG.md](./13-DESIGN-DECISION-LOG.md) |
+| 7 | **Approved Page-Specific Experience References** | Future approved files under `docs/design/experiences/` (may specialize global principles; MUST NOT silently contradict them) |
+| 8 | **Current Task Instructions** | Scoped prompt/ticket approved for the active task (cannot silently alter constitutional or business rules without explicit authorization) |
+| 9 | **Existing Implementation & Historical Visual Baseline** | Current `src/` code, [docs/ui-ux/design-system.md](../ui-ux/design-system.md), [docs/adr/editorial-ui.md](../adr/editorial-ui.md) — **represents current runtime reality, NOT automatic design quality approval** |
+
+### Mandatory Conflict Resolution Procedure
+
+If an agent discovers a contradiction between any layers (for example, between the new Arabic-first constitution and `ADR 004`, or between a creative concept and `ADR 003` CSP/storage constraints), the agent **MUST**:
+
+1. Identify the exact conflict and quote both sources.
+2. List all affected documents, screens, and technical surfaces.
+3. Explain the concrete product, security, accessibility, or implementation impact.
+4. Preserve all higher-priority approved requirements (business, privacy, security, architecture) without silently overriding them.
+5. Record the conflict in [13-DESIGN-DECISION-LOG.md](./13-DESIGN-DECISION-LOG.md) and request explicit Product Owner clarification.
+6. Update affected documentation and mark superseded records only **after** Product Owner approval.
+
+---
+
+## 5. Relationship to Existing `docs/ui-ux/` & Persistent Agent Customizations
+
+### Coexistence with `docs/ui-ux/`
+
+- [docs/ui-ux/screen-inventory.md](../ui-ux/screen-inventory.md) and [docs/ui-ux/interaction-states.md](../ui-ux/interaction-states.md) remain authoritative functional, permission, API, and state-transition references for screens `S01`–`S32`.
+- [docs/ui-ux/design-system.md](../ui-ux/design-system.md) ("Modern Editorial") and [docs/adr/editorial-ui.md](../adr/editorial-ui.md) document the **existing Phase 0–05 runtime visual tokens and shared component map**. They are preserved intact so current engineering behavior stays accurately documented, and are designated as **Current Implemented Baseline (Pending Superseding)** once future color tokens, typography, and redesign phases are approved under `docs/design/`.
+
+### Persistent Agent Rules & Reusable Workflows
+
+- **Cross-agent entry point:** [AGENTS.md](../../AGENTS.md) (always-active root rules for Antigravity and compatible coding agents).
+- **Antigravity workspace rules:**
+  - `.agents/rules/ourchapter-design-governance.md` (`trigger: always_on`)
+  - `.agents/rules/ourchapter-ui-experience-guardrails.md` (`trigger: model_decision`)
+- **Antigravity reusable workflows (Workspace Skills):** Implemented under `.agents/skills/<name>/SKILL.md` (modern Antigravity standard replacing deprecated `.agents/workflows/*.md`; see [14-AGENT-OPERATING-PROTOCOL.md](./14-AGENT-OPERATING-PROTOCOL.md) for full catalog and activation details).
+
+---
+
+## 6. Current Documentation Status
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Design Constitution & Governance (`docs/design/00`–`14`, templates) | `Draft — Ready for Product Owner Review` | Authored under `OC-DESIGN-001`; awaits explicit PO sign-off (`DD-P06`). |
+| Final Color Tokens & Font Families | `Pending` (`DD-P01`, `DD-P02`) | Explicitly deferred; no tokens or fonts approved in `OC-DESIGN-001`. |
+| Motion Engine / Animation Libraries | `Pending` (`DD-P03`) | No animation library approved or installed. |
+| Individual Page Experience Specs (`docs/design/experiences/`) | `Not Started` | Explicitly out of scope for `OC-DESIGN-001`; blocked until PO approves this foundation. |
+| Active Conflicts Requiring PO Decision | `Open` (`CONFLICT-01`..`CONFLICT-06`) | Tracked transparently in [13-DESIGN-DECISION-LOG.md](./13-DESIGN-DECISION-LOG.md). |

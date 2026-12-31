@@ -1,0 +1,306 @@
+# OurChapter Design Decision Log & Conflicts Ledger
+
+- **Document Status:** `Draft — Ready for Product Owner Review`
+- **Scope:** Authoritative, traceable registry of design decisions (§19) and active cross-document conflicts (§20).
+
+---
+
+## 1. Decision Governance Rules
+
+Every significant design decision **MUST** be recorded here using the standard schema:
+
+- **Decision ID** (`DD-###`, `DD-R##`, `DD-P##`, `DD-PR##`)
+- **Title**
+- **Date** (exact ISO date — **NEVER** fabricated)
+- **Status** (`Proposed` | `Approved` | `Pending` | `Rejected` | `Superseded`)
+- **Context**
+- **Decision**
+- **Rationale**
+- **Alternatives Considered** (when applicable)
+- **Scope**
+- **Impact**
+- **Approval Source** (exact task brief, PO decision record, or `Pending Product Owner Review` — **NEVER** fabricated)
+- **Related References**
+- **Superseded Decision** (when applicable)
+
+### Immutability & Honesty Rules
+
+1. **No Silent Rewrites:** Agents **MUST NOT** silently alter or delete historical decisions. When a decision changes after approval, add a new decision record and update the prior record's status to `Superseded` with a link to the replacement ID.
+2. **Strict Status Discipline:** Unspecified fonts, final color palettes, animation libraries, numerical quality thresholds, and page-specific designs **MUST NOT** be marked `Approved` without explicit Product Owner authorization.
+3. **Living Baseline:** This log starts with the explicit baseline approved in the `OC-DESIGN-001` task brief and cleanly separates `Pending` and `Proposed` items requiring Product Owner sign-off.
+
+---
+
+## 2. Approved Baseline Decisions (Established in `OC-DESIGN-001` Brief)
+
+> *Note: Individual foundational directions below were explicitly mandated in the `OC-DESIGN-001` task specification; final approval of the complete delivered constitution document set remains tracked under `DD-P06` until Product Owner review.*
+
+### DD-001 — Official Design Identity & Creative Direction
+- **Date:** 2026-12-31
+- **Status:** `Approved` *(mandated baseline in `OC-DESIGN-001`; full constitution package pending PO sign-off under `DD-P06`)*
+- **Context:** OurChapter lacked a unified creative identity and emotional design constitution prior to upcoming frontend experience redesigns.
+- **Decision:** Adopt **OurChapter — Living Memories Experience** as the official philosophy name, **Nostalgic Dreamscape** as the creative direction, and *Modern Nostalgia × Emotional Storytelling × Creative Innovation × Cinematic Motion × Living Interfaces* as the experience positioning.
+- **Rationale:** Anchors every future screen in a memorable, intimate, photo-first couples experience rather than generic SaaS templates.
+- **Alternatives Considered:** Retaining the Phase 0–05 "Modern Editorial" direction verbatim; adopting a conventional dashboard template.
+- **Scope:** Global (`OurChapter-Frontend` user-facing experiences, proportionally adapted for utility/admin surfaces).
+- **Impact:** Governs all future Mode A and Mode B design work once `DD-P06` is approved.
+- **Approval Source:** Product Owner `OC-DESIGN-001` Task Specification (§3).
+- **Related References:** [01-DESIGN-MANIFESTO.md](./01-DESIGN-MANIFESTO.md), [02-EMOTIONAL-DESIGN.md](./02-EMOTIONAL-DESIGN.md), `DD-R01`.
+- **Superseded Decision:** None yet *(will supersede `docs/adr/editorial-ui.md` visual direction once future visual tokens `DD-P01` and typography `DD-P02` are approved).*
+
+### DD-002 — Core Manifesto & Fundamental Living Interface Principle
+- **Date:** 2026-12-31
+- **Status:** `Approved` *(mandated baseline in `OC-DESIGN-001`)*
+- **Context:** Needed an unmistakable north star preventing future implementations from treating memories as static database entries.
+- **Decision:** Establish the Arabic manifesto (*«مش مجرد ذكريات محفوظة، دي ذكريات لسه عايشة»*) and Fundamental Design Principle (*«عايزين الصفحة تبقى حية بكل عناصرها: الكلام، الصور، الإضاءة، الورق، الظلال، والحركة. وكل عنصر ليه دور في بناء ارتباط المستخدم بذكرياته»*) as mandatory foundational requirements.
+- **Rationale:** Aligns words, photography, lighting, materials, shadows, depth, and motion toward meaningful emotional attachment.
+- **Alternatives Considered:** Treating emotional polish as optional post-MVP decoration.
+- **Scope:** Global design foundation.
+- **Impact:** Every Mode A major experience must explicitly specify its living elements and signature experience.
+- **Approval Source:** Product Owner `OC-DESIGN-001` Task Specification (§3).
+- **Related References:** [01-DESIGN-MANIFESTO.md](./01-DESIGN-MANIFESTO.md), [03-CREATIVE-INNOVATION.md](./03-CREATIVE-INNOVATION.md).
+- **Superseded Decision:** N/A.
+
+### DD-003 — Product Identity & Experience Scope Boundaries
+- **Date:** 2026-12-31
+- **Status:** `Approved` *(mandated baseline in `OC-DESIGN-001`)*
+- **Context:** Creative redesigns risk drifting into social-network, messaging, or generic cloud-storage idioms incompatible with OurChapter's private two-person architecture.
+- **Decision:** Confirm OurChapter as a private, photo-first, collaborative memory platform for couples; explicitly prohibit transforming it into a social network, messaging platform, relationship advice platform, generic photo storage app, generic admin dashboard, or manipulative engagement platform.
+- **Rationale:** Protects product focus, privacy trust, and existing backend/business scope.
+- **Alternatives Considered:** None.
+- **Scope:** Global product and experience design.
+- **Impact:** Constrains all future Mode A concepts; creative proposals cannot invent unauthorized product features.
+- **Approval Source:** Product Owner `OC-DESIGN-001` Task Specification (§4).
+- **Related References:** [01-DESIGN-MANIFESTO.md](./01-DESIGN-MANIFESTO.md), [02-EMOTIONAL-DESIGN.md](./02-EMOTIONAL-DESIGN.md), [docs/ui-ux/screen-inventory.md](../ui-ux/screen-inventory.md).
+- **Superseded Decision:** N/A.
+
+### DD-004 — Permanent 17-Step Workflow & 3-Mode Proportional Execution
+- **Date:** 2026-12-31
+- **Status:** `Approved` *(mandated baseline in `OC-DESIGN-001`)*
+- **Context:** Future AI Agents and contributors need a repeatable process that guarantees design rigor without slowing down minor maintenance fixes.
+- **Decision:** Mandate the 17-step workflow (`Step 01`–`Step 17`), bounded self-critique loop, browser visual validation protocol, and upfront selection among `Mode A` (Major Experience Design), `Mode B` (Targeted UI Improvement), and `Mode C` (Maintenance & Bug Fix).
+- **Rationale:** Balances creative rigor on major redesigns with speed and proportionality on targeted improvements and bug fixes.
+- **Alternatives Considered:** Single rigid heavyweight workflow for all changes; informal ad-hoc design process.
+- **Scope:** All future frontend UI/UX tasks.
+- **Impact:** Every frontend task starts by declaring its execution mode and applying matching quality gates.
+- **Approval Source:** Product Owner `OC-DESIGN-001` Task Specification (§9–§12).
+- **Related References:** [10-MANDATORY-DESIGN-WORKFLOW.md](./10-MANDATORY-DESIGN-WORKFLOW.md), [14-AGENT-OPERATING-PROTOCOL.md](./14-AGENT-OPERATING-PROTOCOL.md).
+- **Superseded Decision:** N/A.
+
+### DD-005 — Weighted Evaluation Model & Non-Negotiable Hard Quality Gates
+- **Date:** 2026-12-31
+- **Status:** `Approved` *(mandated baseline in `OC-DESIGN-001`)*
+- **Context:** Needed consistent review criteria balancing creative ambition with non-negotiable engineering, privacy, security, and accessibility standards.
+- **Decision:** Adopt the 6-dimension weighted evaluation model (`Creative Innovation 25%`, `Emotional Connection 25%`, `Motion & Interaction 15%`, `Usability 15%`, `Visual Quality 10%`, `Performance 10%`) strictly subordinate to 12 Non-Negotiable Hard Quality Gates (`HQG-01`..`HQG-12`) and the 4-dimension Permanent Definition of Done.
+- **Rationale:** Ensures high visual/creative polish can never mask broken business rules, privacy/security gaps, or accessibility failures.
+- **Alternatives Considered:** Unweighted subjective reviews; automated pass/fail numeric score thresholds (rejected without PO approval — see `DD-P07`).
+- **Scope:** All UI/UX design reviews and delivery acceptance checks.
+- **Impact:** Governs `DESIGN-REVIEW-TEMPLATE.md` and `IMPLEMENTATION-REPORT-TEMPLATE.md`.
+- **Approval Source:** Product Owner `OC-DESIGN-001` Task Specification (§13, §22).
+- **Related References:** [11-DESIGN-QUALITY-GATES.md](./11-DESIGN-QUALITY-GATES.md).
+- **Superseded Decision:** N/A.
+
+### DD-006 — Accessibility Target: WCAG 2.2 AA Hard Quality Gate
+- **Date:** 2026-12-31
+- **Status:** `Approved` *(mandated baseline in `OC-DESIGN-001`, consistent with existing Playwright `@axe` baseline)*
+- **Context:** Expressive living typography, lighting, and motion could easily regress accessibility if not bound by an explicit floor.
+- **Decision:** Confirm **WCAG 2.2 AA** (plus Arabic shaping protection, reduced motion parity, keyboard operability, focus return, 200% zoom, and `>= 44×44 px` touch target guidance) as a non-negotiable Hard Quality Gate.
+- **Rationale:** Ensures every couple can relive memories regardless of ability, input method, or motion sensitivity.
+- **Alternatives Considered:** Treating accessibility as post-redesign polish.
+- **Scope:** All frontend surfaces.
+- **Impact:** Mandatory design, implementation, automated `@axe`, and manual browser validation gate.
+- **Approval Source:** Product Owner `OC-DESIGN-001` Task Specification (§8.11, §13).
+- **Related References:** [09-RESPONSIVE-AND-ACCESSIBILITY.md](./09-RESPONSIVE-AND-ACCESSIBILITY.md), [11-DESIGN-QUALITY-GATES.md](./11-DESIGN-QUALITY-GATES.md).
+- **Superseded Decision:** N/A.
+
+---
+
+## 3. Rejected Decisions
+
+### DD-R01 — Generic Brown-and-Beige / Vintage Sepia Palette Direction
+- **Date:** 2026-12-31
+- **Status:** `Rejected` *(for all future Nostalgic Dreamscape redesigns; existing runtime `src/styles/tokens.scss` remains active pre-redesign baseline until `DD-P01` is approved)*
+- **Context:** Nostalgia is frequently misinterpreted as sepia filters, brown-and-beige palettes, and faux-antique clichés.
+- **Decision:** Explicitly reject the generic brown-and-beige aesthetic and sepia/vintage visual clichés for OurChapter's future visual identity.
+- **Rationale:** OurChapter targets **Modern Nostalgia** — contemporary clarity, refined emotional depth, and clean compatibility with real-world photography.
+- **Alternatives Considered:** Extending the existing Phase 0–05 warm brown/paper palette (`#725448` / `#FAF7F2`) into future redesigns.
+- **Scope:** All future color system proposals and page redesigns.
+- **Impact:** Future visual token work (`DD-P01`) must explore refined contemporary nostalgic palettes. Existing `src/styles/tokens.scss` is **not** modified in `OC-DESIGN-001`.
+- **Approval Source:** Product Owner `OC-DESIGN-001` Task Specification (§6.4, §8.2).
+- **Related References:** [02-EMOTIONAL-DESIGN.md](./02-EMOTIONAL-DESIGN.md), [04-VISUAL-DESIGN-SYSTEM.md](./04-VISUAL-DESIGN-SYSTEM.md), `CONFLICT-02`, `DD-P01`.
+- **Superseded Decision:** N/A.
+
+### DD-R02 — Manipulative Retention Mechanics
+- **Date:** 2026-12-31
+- **Status:** `Rejected`
+- **Context:** Consumer apps commonly employ streaks, urgency nudges, and guilt prompts to drive short-term DAU.
+- **Decision:** Permanently reject streaks, artificial urgency, guilt-based copy, forced engagement animations, dark patterns, and unsolicited notifications.
+- **Rationale:** Contradicts OurChapter's mission as an authentic, calm emotional sanctuary for couples.
+- **Alternatives Considered:** Soft gamification badges (rejected as outside approved scope and misaligned with emotional trust).
+- **Scope:** Global product & UI design.
+- **Impact:** Enforced as anti-pattern `AP-25` in [12-DESIGN-ANTI-PATTERNS.md](./12-DESIGN-ANTI-PATTERNS.md).
+- **Approval Source:** Product Owner `OC-DESIGN-001` Task Specification (§4, §6.10).
+- **Related References:** [02-EMOTIONAL-DESIGN.md](./02-EMOTIONAL-DESIGN.md), [12-DESIGN-ANTI-PATTERNS.md](./12-DESIGN-ANTI-PATTERNS.md).
+- **Superseded Decision:** N/A.
+
+### DD-R03 — Legacy Deprecated Antigravity Workflow Files (`.agents/workflows/*.md`)
+- **Date:** 2026-12-31
+- **Status:** `Rejected` *(technical platform verification during `OC-DESIGN-001`)*
+- **Context:** Task `OC-DESIGN-001` (§16) requires establishing persistent Antigravity reusable workflows using verified currently supported mechanisms without introducing deprecated or unsupported config formats.
+- **Decision:** Reject legacy single-file `.agents/workflows/*.md` workflows in favor of Antigravity's verified modern **Workspace Skills** mechanism (`.agents/skills/<name>/SKILL.md`).
+- **Rationale:** Verified directly against Antigravity's built-in `migrate-workflows` and `agy-customizations` specifications: `.agents/workflows/*.md` is officially deprecated, whereas `.agents/skills/<name>/SKILL.md` provides slash-command invocation (`/<name>`), progressive semantic discovery, and multi-file capabilities.
+- **Alternatives Considered:** Creating deprecated `.agents/workflows/*.md` files (rejected to avoid immediate technical deprecation); omitting reusable workflows (rejected as violating §16).
+- **Scope:** Persistent Antigravity workspace configuration.
+- **Impact:** All 7 reusable design workflows live under `.agents/skills/oc-*/SKILL.md` (see `DD-PR01`).
+- **Approval Source:** Verified platform capability during `OC-DESIGN-001` (subject to PO confirmation under `DD-PR01`).
+- **Related References:** [14-AGENT-OPERATING-PROTOCOL.md](./14-AGENT-OPERATING-PROTOCOL.md), `CONFLICT-06`, `DD-PR01`.
+- **Superseded Decision:** N/A.
+
+---
+
+## 4. Proposed Decisions (Delivered in `OC-DESIGN-001` for Product Owner Review)
+
+### DD-PR01 — Persistent Antigravity Rules & Workspace Skills Architecture
+- **Date:** 2026-12-31
+- **Status:** `Proposed` *(implemented in `OC-DESIGN-001`, awaiting PO review)*
+- **Context:** Documentation alone is insufficient to guarantee future AI Agents load and follow the Design Constitution.
+- **Decision:** Configure a three-layer persistent setup:
+  1. Updated root [AGENTS.md](../../AGENTS.md) preserving all existing engineering rules intact while adding concise design constitution entry pointers (verified live-loaded in Antigravity + cross-agent compatible).
+  2. Two concise workspace rules under `.agents/rules/`: `ourchapter-design-governance.md` (`trigger: always_on`) and `ourchapter-ui-experience-guardrails.md` (`trigger: model_decision`).
+  3. Seven reusable Workspace Skills under `.agents/skills/`: `oc-major-experience-design`, `oc-targeted-ui-improvement`, `oc-maintenance-bug-fix`, `oc-design-review`, `oc-visual-validation`, `oc-experience-implementation`, and `oc-design-decision-log`.
+- **Rationale:** Matches Antigravity's verified customization discovery paths, stays well below per-file (`24 KB`) and aggregate (`20,000` token) rules budgets, and uses progressive disclosure without duplicating `docs/design/` prose.
+- **Alternatives Considered:** Putting the entire design constitution inside `AGENTS.md` (rejected — bloats context and risks hitting the 24 KB cap); using deprecated `.agents/workflows/*.md` (rejected — `DD-R03`).
+- **Scope:** Repository root & `.agents/`.
+- **Impact:** Gives future Antigravity sessions concise automatic rules plus `/oc-*` slash-command and semantically discoverable workflows.
+- **Approval Source:** Pending Product Owner Review.
+- **Related References:** [14-AGENT-OPERATING-PROTOCOL.md](./14-AGENT-OPERATING-PROTOCOL.md), [AGENTS.md](../../AGENTS.md).
+- **Superseded Decision:** N/A.
+
+### DD-PR02 — Coexistence of `docs/design/` Constitution with Existing `docs/ui-ux/` Baseline
+- **Date:** 2026-12-31
+- **Status:** `Proposed` *(implemented in `OC-DESIGN-001`, awaiting PO review)*
+- **Context:** The repository already contains `docs/ui-ux/` (`design-system.md`, `interaction-states.md`, `screen-inventory.md`, screenshots) and `docs/adr/editorial-ui.md` documenting implemented Phase 0–05 behavior.
+- **Decision:** Place the new global Design Constitution under `docs/design/` (matching §17 exactly) without deleting or overwriting `docs/ui-ux/` or `docs/adr/editorial-ui.md`. Keep `screen-inventory.md` and `interaction-states.md` authoritative for functional/API/state contracts (Tier 4), while designating `docs/ui-ux/design-system.md` and `docs/adr/editorial-ui.md` as Current Implemented Baseline (Tier 9, scheduled for superseding after `DD-P01` and `DD-P02`).
+- **Rationale:** Preserves accurate documentation of current runtime code, avoids breaking existing verification links, and eliminates ambiguity via the Source-of-Truth Hierarchy in [00-DESIGN-INDEX.md](./00-DESIGN-INDEX.md).
+- **Alternatives Considered:** Overwriting `docs/ui-ux/design-system.md` (rejected — violates §5 non-deletion rule and would misrepresent current code).
+- **Scope:** Repository documentation organization.
+- **Impact:** Clear separation between governing future design standards and existing implemented contracts.
+- **Approval Source:** Pending Product Owner Review.
+- **Related References:** [00-DESIGN-INDEX.md](./00-DESIGN-INDEX.md), `CONFLICT-02`.
+- **Superseded Decision:** N/A.
+
+---
+
+## 5. Pending Decisions (Explicitly Deferred — NOT Approved in `OC-DESIGN-001`)
+
+### DD-P01 — Final Emotional Color System & Palette Tokens
+- **Date:** 2026-12-31
+- **Status:** `Pending`
+- **Context:** `OC-DESIGN-001` (§8.2, §23) explicitly prohibits establishing final color tokens during this governance task.
+- **Decision:** Deferred to a dedicated future visual identity/token task subject to Product Owner approval.
+- **Rationale:** Requires multi-concept palette exploration, photography compatibility testing, and WCAG 2.2 AA contrast verification in light/dark contexts.
+- **Alternatives Considered:** N/A (out of scope).
+- **Scope:** Future `src/styles/tokens.scss`, `src/styles/themes.scss`, and superseding `docs/ui-ux/design-system.md` color table.
+- **Impact:** Current runtime tokens remain unchanged until `DD-P01` is approved.
+- **Approval Source:** Pending Product Owner Decision.
+- **Related References:** [04-VISUAL-DESIGN-SYSTEM.md](./04-VISUAL-DESIGN-SYSTEM.md), `DD-R01`, `CONFLICT-02`.
+- **Superseded Decision:** Will supersede Phase 0–05 palette in `docs/ui-ux/design-system.md` once approved.
+
+### DD-P02 — Final Typography Pairing & Font Families
+- **Date:** 2026-12-31
+- **Status:** `Pending`
+- **Context:** `OC-DESIGN-001` (§8.3, §23) explicitly prohibits approving final font families or installing font packages during this task.
+- **Decision:** Deferred to a dedicated future typography selection task covering all 11 typography roles in Arabic and English, with self-hosted license verification (`ADR 003` CSP `font-src 'self'`).
+- **Rationale:** Ensures Arabic & Latin font pairing is validated together in browser across shaping, diacritics, weights, and bundle budgets.
+- **Alternatives Considered:** N/A (out of scope).
+- **Scope:** Future `src/styles/typography.scss`, self-hosted font packages, and superseding `docs/ui-ux/design-system.md` type choices.
+- **Impact:** Existing bundled Fontsource fonts remain the active baseline until `DD-P02` is approved.
+- **Approval Source:** Pending Product Owner Decision.
+- **Related References:** [06-LIVING-TYPOGRAPHY.md](./06-LIVING-TYPOGRAPHY.md), `CONFLICT-04`.
+- **Superseded Decision:** Will supersede Phase 0–05 font choices once approved.
+
+### DD-P03 — Motion Engine Approach & Any Animation Library Selection
+- **Date:** 2026-12-31
+- **Status:** `Pending`
+- **Context:** `OC-DESIGN-001` (§8.4, §23) prohibits approving or installing animation libraries or implementing a motion engine.
+- **Decision:** Deferred; future motion work defaults to native CSS + Web Animations API + Angular primitives unless a targeted POC proves a specific external library is warranted within `angular.json` bundle budgets and `ADR 003` CSP rules.
+- **Rationale:** Prevents premature dependencies and bundle bloat.
+- **Alternatives Considered:** N/A (out of scope).
+- **Scope:** Future shared motion primitives and Mode A signature motion.
+- **Impact:** Zero new dependencies added in `OC-DESIGN-001`.
+- **Approval Source:** Pending Product Owner Decision.
+- **Related References:** [05-MOTION-DESIGN-SYSTEM.md](./05-MOTION-DESIGN-SYSTEM.md), `CONFLICT-04`.
+- **Superseded Decision:** N/A.
+
+### DD-P04 — Runtime Anonymous Default Language Resolution (`CONFLICT-01`)
+- **Date:** 2026-12-31
+- **Status:** `Pending`
+- **Context:** `OC-DESIGN-001` (§6.11) states *"Arabic is the default application language. English is the secondary supported language."* However, existing [docs/adr/004-localization.md](../adr/004-localization.md) and [src/app/core/i18n/i18n.ts](../../src/app/core/i18n/i18n.ts) currently default anonymous users without a saved `oc.locale` to browser language with **English (`en`) fallback**.
+- **Decision:** Pending explicit Product Owner decision on whether a future implementation task should supersede `ADR 004` to make anonymous default fallback `'ar'` (and whether browser `Accept-Language` / `navigator.language` should still override or if Arabic should be unconditional when `oc.locale` is unset).
+- **Rationale:** Changing runtime locale fallback alters existing behavioral/E2E contracts and cannot be silently resolved during a documentation-only task.
+- **Alternatives Considered:** (A) Fallback to `'ar'` when `oc.locale` is unset and browser isn't `'en'`; (B) Unconditional `'ar'` default unless user explicitly selects `'en'` or authenticated account profile specifies `'en'`; (C) Keep browser-language detection with `'ar'` fallback instead of `'en'`.
+- **Scope:** `docs/adr/004-localization.md`, `src/app/core/i18n/i18n.ts`, and affected E2E tests in a future code task.
+- **Impact:** Design work treats Arabic as first-class immediately; runtime code remains unchanged during `OC-DESIGN-001`.
+- **Approval Source:** Pending Product Owner Clarification.
+- **Related References:** [09-RESPONSIVE-AND-ACCESSIBILITY.md](./09-RESPONSIVE-AND-ACCESSIBILITY.md), [docs/adr/004-localization.md](../adr/004-localization.md), `CONFLICT-01`.
+- **Superseded Decision:** Would supersede the fallback clause of `docs/adr/004-localization.md` if approved.
+
+### DD-P05 — Browser Persistence Boundary for Optional Future Sound Preferences (`CONFLICT-03`)
+- **Date:** 2026-12-31
+- **Status:** `Pending` *(only triggered if an optional sound feature is later proposed)*
+- **Context:** `ADR 003` ([docs/security/session-and-data-lifecycle.md](../security/session-and-data-lifecycle.md)) mandates that `oc.locale` is the sole persistent client-side user preference.
+- **Decision:** No new audio feature or browser storage key is authorized in `OC-DESIGN-001`. Any future sound preference persistence requires explicit Product Owner + security review (in-memory session only vs. server `Preferences` vs. amending `ADR 003`).
+- **Rationale:** Preserves `ADR 003` storage minimization boundary.
+- **Alternatives Considered:** N/A (deferred).
+- **Scope:** Future sound capability if ever approved.
+- **Impact:** Zero storage changes in `OC-DESIGN-001`.
+- **Approval Source:** Pending Product Owner Decision (if ever proposed).
+- **Related References:** [08-FEEDBACK-AND-INTERACTIONS.md](./08-FEEDBACK-AND-INTERACTIONS.md), `CONFLICT-03`.
+- **Superseded Decision:** N/A.
+
+### DD-P06 — Final Product Owner Sign-Off on `OC-DESIGN-001` Constitution Package
+- **Date:** 2026-12-31
+- **Status:** `Pending`
+- **Context:** Task `OC-DESIGN-001` (§26) requires delivering the complete Design Constitution, workflow, governance, templates, and persistent Agent configuration and waiting for Product Owner review before marking the constitution finally approved or starting Authentication Redesign.
+- **Decision:** Hold all `docs/design/` documents at `Draft — Ready for Product Owner Review` until explicit PO sign-off.
+- **Rationale:** Prevents premature self-approval and honors the P0 blocker gate before page-level redesigns begin.
+- **Alternatives Considered:** None.
+- **Scope:** Complete `OC-DESIGN-001` deliverable set.
+- **Impact:** Blocks Authentication Experience Redesign and all subsequent Mode A page specs until reviewed and approved.
+- **Approval Source:** Pending Product Owner Review.
+- **Related References:** [00-DESIGN-INDEX.md](./00-DESIGN-INDEX.md).
+- **Superseded Decision:** N/A.
+
+### DD-P07 — Optional Numerical Acceptance Thresholds for Weighted Quality Reviews
+- **Date:** 2026-12-31
+- **Status:** `Pending`
+- **Context:** `OC-DESIGN-001` (§13) explicitly forbids inventing an automatic numerical pass/fail score cutoff without Product Owner approval.
+- **Decision:** Do not enforce an automatic numeric threshold; use evidence-backed qualitative review across the 6 weighted dimensions plus mandatory Hard Quality Gates and explicit PO approval.
+- **Rationale:** Prevents gaming subjective scores or bypassing PO judgment.
+- **Alternatives Considered:** Inventing an arbitrary percentage cutoff (prohibited by §13).
+- **Scope:** Design review governance.
+- **Impact:** Product Owner may later add or decline numeric benchmarks if desired.
+- **Approval Source:** Pending Product Owner Decision (optional).
+- **Related References:** [11-DESIGN-QUALITY-GATES.md](./11-DESIGN-QUALITY-GATES.md).
+- **Superseded Decision:** N/A.
+
+---
+
+## 6. Superseded Decisions
+
+*None yet.* Once future Product Owner approvals establish replacement visual tokens (`DD-P01`), typography (`DD-P02`), or updated runtime localization defaults (`DD-P04`), superseded records and cross-links to historical Phase 0–05 decisions (`docs/adr/editorial-ui.md`, `docs/ui-ux/design-system.md`, `docs/adr/004-localization.md`) **MUST** be recorded here without deleting historical context.
+
+---
+
+## 7. Active Conflicts & Tensions Ledger (Identified During `OC-DESIGN-001` Discovery)
+
+Per §5 and §20, no business, security, or architectural contradiction has been silently overridden:
+
+| Conflict ID | Conflicting Sources | Concrete Impact | Safe Current Posture (`OC-DESIGN-001`) | Decision Needed |
+| --- | --- | --- | --- | --- |
+| **CONFLICT-01** | `OC-DESIGN-001` §6.11 (*Arabic is the default application language*) vs. [docs/adr/004-localization.md](../adr/004-localization.md) & [src/app/core/i18n/i18n.ts](../../src/app/core/i18n/i18n.ts) (anonymous fallback to `'en'`) | Anonymous first-time visitors on non-Arabic browsers currently land in English; changing fallback affects runtime behavior and E2E tests | Design constitution sets Arabic First; runtime code & `ADR 004` preserved untouched | PO decision on `DD-P04` |
+| **CONFLICT-02** | `OC-DESIGN-001` §6.4/§8.2 (rejects generic brown-and-beige aesthetic) vs. [docs/ui-ux/design-system.md](../ui-ux/design-system.md), [docs/adr/editorial-ui.md](../adr/editorial-ui.md) & [src/styles/tokens.scss](../../src/styles/tokens.scss) (active brown/paper palette `#725448`/`#FAF7F2`) | Existing implemented screens still use the Phase 0–05 Modern Editorial brown/paper palette while future redesigns reject it | Preserve `docs/ui-ux/design-system.md` & `tokens.scss` untouched as Tier 9 Current Implemented Baseline until replacement tokens are approved | PO approval of future `DD-P01` & `DD-P02` |
+| **CONFLICT-03** | `OC-DESIGN-001` §8.12 (respect user sound preferences if ever added) vs. [docs/security/session-and-data-lifecycle.md](../security/session-and-data-lifecycle.md) (`ADR 003`: `oc.locale` is the sole persistent browser preference) | Storing new UI preferences in `localStorage` would violate `ADR 003` | Subordinate sound philosophy to `ADR 003`; authorize zero new audio features or storage keys | PO + security review (`DD-P05`) only if sound is ever scoped |
+| **CONFLICT-04** | `OC-DESIGN-001` §8.3–§8.6 (cinematic motion, living typography, atmosphere) vs. [docs/adr/001-stack-and-boundaries.md](../adr/001-stack-and-boundaries.md) & [angular.json](../../angular.json) (`750 kB`/`1 MB` initial & `10 kB`/`18 kB` component style budgets; self-hosted CSP `font-src 'self'`) | Heavy motion libraries, extra font weights, or verbose component SCSS could fail CI budgets or CSP | Embed `angular.json` budgets, CSP self-hosting, and POC gate directly into `04`, `05`, `06`, `10`, `11` | Ongoing enforcement in Step 10 & `DD-P02`/`DD-P03` |
+| **CONFLICT-05** | `OC-DESIGN-001` §14/§25 (essential, proportional tests; no app tests for docs-only tasks) vs. root [AGENTS.md](../../AGENTS.md) baseline (`npm ci`, `npm run verify`, audits, live tests before changing behavior) | Risk of ambiguity on when full `npm run verify` applies vs. docs-only or proportional new test authoring | Preserved all existing `AGENTS.md` engineering rules verbatim; clarified that docs-only tasks run doc verification while behavior changes keep `npm run verify` + essential (non-bloated) new tests | PO confirmation during `OC-DESIGN-001` review |
+| **CONFLICT-06** | `OC-DESIGN-001` §16 (reusable Antigravity workflows) vs. Antigravity platform deprecation of legacy `.agents/workflows/*.md` in favor of `.agents/skills/<name>/SKILL.md` | Creating deprecated `.agents/workflows/*.md` would introduce obsolete config | Implemented all 7 reusable workflows as verified modern Workspace Skills under `.agents/skills/oc-*/SKILL.md` (`DD-R03`, `DD-PR01`) | PO confirmation during `OC-DESIGN-001` review |
