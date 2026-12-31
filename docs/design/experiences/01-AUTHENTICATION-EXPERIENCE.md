@@ -6,7 +6,7 @@
 - **Surface Tier:** `Tier 1 — Signature Emotional Surface`
 - **Task ID:** `OC-DESIGN-002`
 - **Execution Mode:** `Mode A — Major Experience Design`
-- **Status:** `Implemented — Ready for Product Owner Visual Review`
+- **Status:** `Approved & Implemented` *(visually approved by Product Owner on 2026-12-31; `DD-007`, `DD-009`, `DD-010`)*
 - **Date:** `2026-12-31`
 
 > *Global constitutional principles are defined in [01-DESIGN-MANIFESTO.md](../01-DESIGN-MANIFESTO.md) and are not duplicated here. This document records Authentication-specific architecture, capability audits, creative decisions, POC validations, and verification boundaries.*

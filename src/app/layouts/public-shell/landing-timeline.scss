@@ -1,0 +1,334 @@
+.tl-inner {
+  inline-size: min(72rem, 100%);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.tl-header {
+  max-inline-size: 42rem;
+  display: grid;
+  gap: 0.75rem;
+  margin-block-end: clamp(1.75rem, 4vw, 2.75rem);
+}
+
+.tl-eyebrow {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #c7d2fe;
+}
+
+.tl-header h2 {
+  margin: 0;
+  font-family: var(--editorial);
+  font-size: clamp(1.65rem, 3.2vw, 2.45rem);
+  color: #ffffff;
+}
+
+.tl-subtitle {
+  margin: 0;
+  font-size: clamp(0.95rem, 1.3vw, 1.0625rem);
+  color: #d5d2ee;
+  line-height: 1.85;
+}
+
+.tl-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(1.5rem, 3vw, 2.5rem);
+  align-items: start;
+}
+
+.tl-rail {
+  position: relative;
+  display: grid;
+  gap: 0.85rem;
+  padding-inline-start: 1.9rem;
+}
+
+.tl-track {
+  position: absolute;
+  inset-block: 1rem;
+  inset-inline-start: 0.625rem;
+  inline-size: 2px;
+  border-radius: 999px;
+  background: rgb(165 180 252 / 18%);
+  overflow: hidden;
+}
+
+.tl-fill {
+  inline-size: 100%;
+  block-size: 100%;
+  transform-origin: top center;
+  background: linear-gradient(180deg, #e0e7ff 0%, #a5b4fc 48%, #7c3aed 100%);
+  box-shadow: 0 0 12px rgb(165 180 252 / 80%);
+  will-change: transform;
+}
+
+.tl-orb {
+  position: absolute;
+  inset-inline-start: 0.18rem;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  background: radial-gradient(circle, #ffffff 0%, #c7d2fe 45%, #7c3aed 100%);
+  box-shadow: 0 0 16px 5px rgb(165 180 252 / 68%);
+  transition: top 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.tl-node {
+  display: grid;
+  gap: 0.3rem;
+  text-align: start;
+  inline-size: 100%;
+  min-block-size: 4.5rem;
+  padding: 1rem 1.15rem;
+  border-radius: 1rem;
+  border: 1px solid rgb(224 231 255 / 16%);
+  background: rgb(255 255 255 / 4%);
+  color: #f8f7ff;
+  cursor: pointer;
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    transform 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.tl-node:hover {
+  background: rgb(255 255 255 / 8%);
+  border-color: rgb(165 180 252 / 42%);
+}
+
+.tl-node.is-active {
+  background: rgb(129 140 248 / 18%);
+  border-color: rgb(165 180 252 / 62%);
+  box-shadow: 0 12px 28px rgb(6 5 18 / 45%);
+}
+
+.tl-node:focus-visible,
+.tl-fav-btn:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 3px;
+}
+
+.tl-node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  color: #d5d2ee;
+}
+
+.tl-node-date {
+  font-weight: 700;
+}
+
+.tl-node-pill {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: rgb(124 58 237 / 28%);
+  border: 1px solid rgb(196 181 253 / 36%);
+  color: #f5f3ff;
+}
+
+.tl-node-title {
+  font-family: var(--editorial);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.tl-node-meta {
+  font-size: 0.8125rem;
+  color: #c7d2fe;
+}
+
+.tl-stage {
+  position: relative;
+  border-radius: 1.5rem;
+  padding: clamp(1.25rem, 2.8vw, 2rem);
+  background: linear-gradient(145deg, rgb(35 30 68 / 96%) 0%, rgb(20 16 42 / 96%) 100%);
+  border: 1px solid rgb(224 231 255 / 20%);
+  box-shadow: 0 24px 54px rgb(5 4 15 / 60%);
+  overflow: hidden;
+  will-change: transform;
+}
+
+.tl-spotlight {
+  position: absolute;
+  inset-block-start: -3rem;
+  inset-inline-end: -3rem;
+  inline-size: 18rem;
+  block-size: 18rem;
+  border-radius: 999px;
+  filter: blur(56px);
+  pointer-events: none;
+  transition: background-color 480ms ease;
+}
+
+.tl-stage-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: clamp(1.25rem, 2.5vw, 1.75rem);
+  align-items: center;
+}
+
+.tl-print {
+  margin: 0;
+  background: #ffffff;
+  color: #111827;
+  padding: 0.6rem 0.6rem 0.85rem;
+  border-radius: 0.625rem;
+  box-shadow: 0 18px 40px rgb(5 4 15 / 55%);
+}
+
+.tl-print img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 0.35rem;
+}
+
+.tl-print-cap {
+  margin-block-start: 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.tl-print-place {
+  font-weight: 700;
+  color: #292449;
+}
+
+.tl-print-iso {
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: #52525b;
+}
+
+.tl-narrative {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.tl-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+}
+
+.tl-badge-primary {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: rgb(124 58 237 / 32%);
+  border: 1px solid rgb(196 181 253 / 40%);
+  color: #f5f3ff;
+  font-weight: 600;
+}
+
+.tl-badge-cat {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  color: #e0e7ff;
+}
+
+.tl-narrative h3 {
+  margin: 0;
+  font-family: var(--editorial);
+  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+  color: #ffffff;
+}
+
+.tl-quote {
+  font-size: clamp(1.15rem, 1.8vw, 1.4rem);
+  color: #e0e7ff;
+}
+
+.tl-story {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.85;
+  color: #d5d2ee;
+}
+
+.tl-fav-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block-start: 0.25rem;
+}
+
+.tl-fav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(224 231 255 / 26%);
+  background: rgb(255 255 255 / 7%);
+  color: #f8f7ff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+
+.tl-fav-btn:hover {
+  background: rgb(165 180 252 / 16%);
+  border-color: rgb(165 180 252 / 55%);
+}
+
+.tl-fav-btn.is-fav {
+  background: rgb(124 58 237 / 32%);
+  border-color: rgb(196 181 253 / 65%);
+  color: #ffffff;
+}
+
+.tl-fav-hint {
+  font-size: 0.8125rem;
+  color: #c7d2fe;
+}
+
+@media (max-width: 1023px) {
+  .tl-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 639px) {
+  .tl-stage-grid {
+    grid-template-columns: 1fr;
+  }
+  .tl-rail {
+    padding-inline-start: 1.55rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-stage,
+  .tl-orb,
+  .tl-fill {
+    transform: none;
+    transition: none;
+  }
+}

@@ -1,0 +1,309 @@
+.cap-inner {
+  inline-size: min(72rem, 100%);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.cap-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(1.75rem, 3.5vw, 3rem);
+  align-items: center;
+}
+
+.cap-copy {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.cap-eyebrow {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #c7d2fe;
+}
+
+.cap-copy h2 {
+  margin: 0;
+  font-family: var(--editorial);
+  font-size: clamp(1.65rem, 3.2vw, 2.45rem);
+  color: #ffffff;
+}
+
+.cap-subtitle {
+  margin: 0;
+  font-size: clamp(0.95rem, 1.3vw, 1.0625rem);
+  color: #d5d2ee;
+  line-height: 1.85;
+}
+
+.cap-picker {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.cap-pick-label {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #e0e7ff;
+}
+
+.cap-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.cap-opt-btn {
+  min-block-size: 2.75rem;
+  padding: 0.55rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(224 231 255 / 22%);
+  background: rgb(255 255 255 / 6%);
+  color: #e0e7ff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.cap-opt-btn:hover {
+  background: rgb(255 255 255 / 12%);
+}
+
+.cap-opt-btn.is-active {
+  background: rgb(67 56 202 / 48%);
+  border-color: rgb(165 180 252 / 76%);
+  color: #ffffff;
+}
+
+.cap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-block-start: 0.35rem;
+}
+
+.cap-seal-btn,
+.cap-reset-btn {
+  min-block-size: 2.85rem;
+  padding: 0.65rem 1.4rem;
+  border-radius: 0.8rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 180ms ease,
+    box-shadow 220ms ease,
+    background-color 180ms ease;
+}
+
+.cap-seal-btn {
+  border: 0;
+  background: linear-gradient(135deg, #4338ca 0%, #7c3aed 100%);
+  color: #ffffff;
+  box-shadow: 0 12px 26px rgb(67 56 202 / 44%);
+}
+
+.cap-seal-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 16px 32px rgb(124 58 237 / 52%);
+}
+
+.cap-reset-btn {
+  border: 1px solid rgb(224 231 255 / 32%);
+  background: rgb(255 255 255 / 8%);
+  color: #f8f7ff;
+}
+
+.cap-reset-btn:hover {
+  background: rgb(165 180 252 / 18%);
+}
+
+.cap-opt-btn:focus-visible,
+.cap-seal-btn:focus-visible,
+.cap-reset-btn:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 3px;
+}
+
+.cap-envelope {
+  position: relative;
+  min-block-size: 20rem;
+  padding: clamp(1.35rem, 3vw, 2.15rem);
+  border-radius: 1.4rem;
+  background: linear-gradient(155deg, rgb(41 36 73 / 94%) 0%, rgb(22 18 46 / 96%) 100%);
+  border: 1px solid rgb(224 231 255 / 22%);
+  box-shadow: 0 26px 56px rgb(5 4 15 / 62%);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  will-change: transform;
+  transition:
+    border-color 400ms ease,
+    box-shadow 400ms ease;
+}
+
+.cap-envelope.is-sealed {
+  border-color: rgb(165 180 252 / 62%);
+  box-shadow:
+    0 28px 60px rgb(5 4 15 / 72%),
+    0 0 42px rgb(124 58 237 / 34%);
+}
+
+.cap-flap {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 7.25rem;
+  background: linear-gradient(180deg, rgb(67 56 202 / 32%) 0%, rgb(41 36 73 / 78%) 100%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: top center;
+  transform: perspective(600px) rotateX(48deg);
+  opacity: 0.55;
+  pointer-events: none;
+  transition:
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 420ms ease;
+}
+
+.cap-envelope.is-sealed .cap-flap {
+  transform: perspective(600px) rotateX(0deg);
+  opacity: 1;
+}
+
+.cap-env-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.cap-status-pill {
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  border: 1px solid rgb(224 231 255 / 22%);
+  color: #f8f7ff;
+  font-weight: 600;
+}
+
+.cap-envelope.is-sealed .cap-status-pill {
+  background: rgb(124 58 237 / 36%);
+  border-color: rgb(196 181 253 / 55%);
+}
+
+.cap-date {
+  font-family: ui-monospace, monospace;
+  color: #c7d2fe;
+}
+
+.cap-env-center {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+}
+
+.cap-seal-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-block-end: 0.25rem;
+}
+
+.cap-halo {
+  position: absolute;
+  inline-size: 9.25rem;
+  block-size: 9.25rem;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgb(165 180 252 / 34%) 0%,
+    rgb(124 58 237 / 14%) 48%,
+    transparent 72%
+  );
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.cap-wax {
+  position: relative;
+  inline-size: 5rem;
+  block-size: 5rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 34% 30%, #a78bfa 0%, #7c3aed 48%, #4c1d95 100%);
+  box-shadow:
+    0 10px 24px rgb(10 8 24 / 65%),
+    inset 0 2px 6px rgb(255 255 255 / 38%),
+    inset 0 -4px 10px rgb(24 12 56 / 65%);
+  transform: scale(0.94);
+  transition:
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 460ms ease;
+}
+
+.cap-envelope.is-sealed .cap-wax {
+  transform: scale(1.08);
+  box-shadow:
+    0 0 0 10px rgb(165 180 252 / 18%),
+    0 0 36px rgb(165 180 252 / 56%),
+    0 12px 26px rgb(10 8 24 / 72%),
+    inset 0 2px 6px rgb(255 255 255 / 44%);
+}
+
+.cap-env-center h3 {
+  margin: 0;
+  font-family: var(--editorial);
+  font-size: 1.35rem;
+  color: #ffffff;
+}
+
+.cap-whisper {
+  margin: 0;
+  font-family: var(--handwritten);
+  font-size: 1.2rem;
+  color: #e0e7ff;
+  line-height: 1.7;
+}
+
+.cap-env-note {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  padding-block-start: 0.85rem;
+  border-block-start: 1px solid rgb(224 231 255 / 16%);
+  text-align: center;
+  font-size: 0.8125rem;
+  color: #d5d2ee;
+}
+
+@media (max-width: 960px) {
+  .cap-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cap-envelope,
+  .cap-flap,
+  .cap-halo,
+  .cap-wax {
+    transform: none;
+    transition: none;
+  }
+}

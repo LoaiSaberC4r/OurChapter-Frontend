@@ -127,19 +127,42 @@
   left: 52%;
   animation: oc-mote-drift 12s ease-in-out 2.8s infinite alternate;
 }
+.oc-mote-6 {
+  inline-size: 8px;
+  block-size: 8px;
+  top: 44%;
+  left: 9%;
+  background: radial-gradient(circle, rgb(253 230 138 / 88%), rgb(253 230 138 / 0%));
+  animation: oc-mote-drift 14s ease-in-out 0.9s infinite alternate;
+}
+.oc-mote-7 {
+  inline-size: 6px;
+  block-size: 6px;
+  top: 58%;
+  left: 91%;
+  background: radial-gradient(circle, rgb(253 230 138 / 84%), rgb(253 230 138 / 0%));
+  animation: oc-mote-drift 11.5s ease-in-out 1.7s infinite alternate;
+}
+.oc-mote-8 {
+  inline-size: 5px;
+  block-size: 5px;
+  top: 86%;
+  left: 46%;
+  animation: oc-mote-drift 13.5s ease-in-out 2.2s infinite alternate;
+}
 
 @keyframes oc-mote-drift {
   0% {
     transform: translate3d(0, 0, 0) scale(0.85);
-    opacity: 0.14;
+    opacity: 0.22;
   }
   50% {
-    transform: translate3d(14px, -22px, 0) scale(1.22);
-    opacity: 0.56;
+    transform: translate3d(16px, -24px, 0) scale(1.28);
+    opacity: 0.78;
   }
   100% {
-    transform: translate3d(-8px, -42px, 0) scale(0.82);
-    opacity: 0.12;
+    transform: translate3d(-10px, -46px, 0) scale(0.86);
+    opacity: 0.18;
   }
 }
 
@@ -210,6 +233,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  perspective: 1600px;
   padding: clamp(0.45rem, 1.5vw, 0.9rem) clamp(0.75rem, 3vw, 2rem) clamp(2.6rem, 4.2svh, 3.6rem);
 }
 
@@ -217,12 +241,12 @@
   position: relative;
   inline-size: min(64rem, 100%);
   transition:
-    transform 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
     filter 450ms ease;
 }
 
 .oc-book-assembly.is-open {
-  transform: translateY(0) scale(1);
+  transform: rotateX(calc(var(--oc-py, 0) * -1.4deg)) rotateY(calc(var(--oc-px, 0) * 1.4deg));
 }
 .oc-book-assembly.is-entering-world {
   transform: scale(1.035) translateY(-6px);
@@ -445,6 +469,21 @@
     0 16px 26px rgb(10 8 28 / 46%);
 }
 
+/* Pointer-Responsive Candlelight Sheen across Open Book Paper */
+.oc-paper-ambient-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 14;
+  background: radial-gradient(
+    circle 26rem at var(--oc-lx, 65%) var(--oc-ly, 25%),
+    rgb(255 251 235 / 32%) 0%,
+    rgb(165 180 252 / 10%) 38%,
+    transparent 68%
+  );
+  mix-blend-mode: soft-light;
+}
+
 /* Warm Directional Paper Light Sweep */
 .oc-paper-sweep {
   position: absolute;
@@ -632,6 +671,15 @@
     0 14px 28px rgb(27 22 56 / 19%),
     0 3px 8px rgb(27 22 56 / 11%),
     inset 0 0 0 1px rgb(41 36 73 / 9%);
+  transition:
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 360ms ease;
+}
+.oc-photo-print:hover {
+  box-shadow:
+    0 22px 40px rgb(27 22 56 / 26%),
+    0 0 24px rgb(124 58 237 / 18%),
+    inset 0 0 0 1px rgb(67 56 202 / 22%);
 }
 .oc-photo-print img {
   display: block;
@@ -650,7 +698,8 @@
 .oc-photo-primary {
   position: relative;
   inline-size: min(14.5rem, 68%);
-  transform: rotate(-2.4deg);
+  transform: translate3d(calc(var(--oc-px, 0) * -6px), calc(var(--oc-py, 0) * -4px), 0)
+    rotate(-2.4deg);
   z-index: 2;
 }
 .oc-photo-secondary {
@@ -658,22 +707,42 @@
   inline-size: min(12rem, 56%);
   inset-block-end: 0;
   inset-inline-end: 0.5rem;
-  transform: rotate(3.8deg);
+  transform: translate3d(calc(var(--oc-px, 0) * 7px), calc(var(--oc-py, 0) * 5px), 0) rotate(3.8deg);
   z-index: 3;
 }
 [dir='rtl'] .oc-photo-primary {
-  transform: rotate(2.4deg);
+  transform: translate3d(calc(var(--oc-px, 0) * -6px), calc(var(--oc-py, 0) * -4px), 0)
+    rotate(2.4deg);
 }
 [dir='rtl'] .oc-photo-secondary {
-  transform: rotate(-3.8deg);
+  transform: translate3d(calc(var(--oc-px, 0) * 7px), calc(var(--oc-py, 0) * 5px), 0)
+    rotate(-3.8deg);
+}
+.oc-photo-primary:hover,
+.oc-photo-secondary:hover {
+  transform: translate3d(0, -6px, 0) scale(1.035) rotate(0deg);
+  z-index: 5;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .oc-photo-primary {
-    animation: oc-photo-settle-primary 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation:
+      oc-photo-settle-primary 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
+      oc-photo-float 7.2s ease-in-out 580ms infinite alternate;
   }
   .oc-photo-secondary {
-    animation: oc-photo-settle-secondary 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation:
+      oc-photo-settle-secondary 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
+      oc-photo-float 8.4s ease-in-out 900ms infinite alternate;
+  }
+}
+
+@keyframes oc-photo-float {
+  0% {
+    translate: 0 0;
+  }
+  100% {
+    translate: 0 -6px;
   }
 }
 
@@ -777,7 +846,15 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .oc-hero-object {
-    animation: oc-object-enter 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation:
+      oc-object-enter 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
+      oc-photo-float 6.4s ease-in-out 600ms infinite alternate;
+  }
+  .oc-frame-one {
+    animation: oc-photo-float 7.4s ease-in-out infinite alternate;
+  }
+  .oc-frame-two {
+    animation: oc-photo-float 8.6s ease-in-out 0.6s infinite alternate;
   }
 }
 @keyframes oc-object-enter {
@@ -866,14 +943,33 @@
 }
 
 .oc-book-stage .oc-btn:not(.secondary):not(.ghost):not(.danger) {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(135deg, #292449 0%, #4338ca 68%, #5b21b6 100%);
   color: #ffffff;
   border-radius: 0.6875rem;
   box-shadow: 0 8px 18px rgb(41 36 73 / 26%);
+  transition:
+    transform 180ms ease,
+    filter 180ms ease,
+    box-shadow 220ms ease;
+}
+.oc-book-stage .oc-btn:not(.secondary):not(.ghost):not(.danger)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 24%, rgb(255 255 255 / 26%) 50%, transparent 76%);
+  transform: translateX(-130%);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.oc-book-stage .oc-btn:not(.secondary):not(.ghost):not(.danger):hover:not(:disabled)::after {
+  transform: translateX(130%);
 }
 .oc-book-stage .oc-btn:not(.secondary):not(.ghost):not(.danger):hover:not(:disabled) {
+  transform: translateY(-1px);
   filter: brightness(1.06);
-  box-shadow: 0 10px 22px rgb(67 56 202 / 32%);
+  box-shadow: 0 12px 24px rgb(67 56 202 / 34%);
 }
 .oc-book-stage .oc-btn.secondary {
   background: #f5f3fc;
@@ -1005,8 +1101,26 @@
 }
 .oc-page-corner:hover .oc-corner-fold,
 .oc-page-corner:focus-visible .oc-corner-fold {
+  animation: none;
   inline-size: 2.55rem;
   block-size: 2.55rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-corner-fold {
+    animation: oc-corner-breathe 3.6s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes oc-corner-breathe {
+  0% {
+    inline-size: 1.6rem;
+    block-size: 1.6rem;
+  }
+  100% {
+    inline-size: 2.02rem;
+    block-size: 2.02rem;
+  }
 }
 
 /* Enter Your World Transition Veil */
@@ -1134,14 +1248,19 @@
 
 @media (prefers-reduced-motion: reduce) {
   .oc-book-motes,
+  .oc-paper-ambient-sheen,
   .oc-paper-sweep,
   .oc-book-cover-flap {
     display: none;
   }
   .oc-book-assembly,
   .oc-book-assembly.is-open,
-  .oc-book-assembly.is-entering-world {
+  .oc-book-assembly.is-entering-world,
+  .oc-photo-primary,
+  .oc-photo-secondary,
+  .oc-corner-fold {
     transform: none;
+    animation: none;
     transition: none;
   }
 }
