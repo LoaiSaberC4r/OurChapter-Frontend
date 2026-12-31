@@ -25,6 +25,7 @@ import {
 import { filter } from 'rxjs';
 import { AdminPermissionsService, type AdminPermission } from '@core/auth/permissions';
 import { SessionCoordinator } from '@core/auth/session';
+import { FeatureAvailabilityService } from '@core/features/feature-availability';
 import { I18n, TranslatePipe, type MessageKey } from '@core/i18n/i18n';
 import type { Option } from '@shared/forms/fields';
 import { Menu } from '@shared/ui/menu';
@@ -315,6 +316,7 @@ const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
 export class AdminLayout {
   private readonly session = inject(SessionCoordinator);
   private readonly permissions = inject(AdminPermissionsService);
+  private readonly features = inject(FeatureAvailabilityService);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly activatedRoute = inject(ActivatedRoute);
@@ -372,6 +374,9 @@ export class AdminLayout {
 
   constructor() {
     this.syncRouteMetadata();
+    if (this.session.accessToken() && this.permissions.state() === 'unknown') {
+      void this.permissions.discover();
+    }
     const sub = this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe((event) => {
@@ -413,6 +418,7 @@ export class AdminLayout {
 
   protected async signOut(): Promise<void> {
     this.permissions.clear();
+    this.features.clear();
     await this.session.logout();
     this.session.setBanner('signed-out');
     await this.router.navigate(['/auth/login']);

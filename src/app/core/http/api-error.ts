@@ -7,6 +7,7 @@ export type ErrorKind =
   | 'unavailable'
   | 'conflict'
   | 'operation-conflict'
+  | 'feature-disabled'
   | 'too-large'
   | 'range'
   | 'throttled'
@@ -41,6 +42,7 @@ function kind(status: number, code: string): ErrorKind {
     case 404:
       return 'unavailable';
     case 409:
+      if (code === 'feature.disabled') return 'feature-disabled';
       return code === 'operation.conflict' ? 'operation-conflict' : 'conflict';
     case 413:
       return 'too-large';
@@ -132,6 +134,7 @@ export function fallbackErrorKey(
   | 'errors.session'
   | 'errors.unavailable'
   | 'errors.conflict'
+  | 'errors.featureDisabled'
   | 'errors.limit'
   | 'errors.slow'
   | 'errors.invalid'
@@ -143,6 +146,8 @@ export function fallbackErrorKey(
       return 'errors.session';
     case 'unavailable':
       return 'errors.unavailable';
+    case 'feature-disabled':
+      return 'errors.featureDisabled';
     case 'conflict':
     case 'operation-conflict':
       return 'errors.conflict';

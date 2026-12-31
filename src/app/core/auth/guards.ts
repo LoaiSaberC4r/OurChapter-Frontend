@@ -87,8 +87,7 @@ export const authorize: CanActivateFn = async (route, state) => {
     const member = session.membership();
     if ('user' in member) {
       if (permissions.isAdmin()) {
-        const adminHome = permissions.firstAuthorizedRoute();
-        if (adminHome) return router.parseUrl(adminHome);
+        return router.parseUrl(resolver.adminLandingRoute() ?? '/admin');
       }
       if (member.kind === 'unpaired' && permissions.state() === 'unknown') {
         const target = await resolver.resolvePostAuthDestination({
@@ -111,9 +110,11 @@ export const authorize: CanActivateFn = async (route, state) => {
   if (access.kind === 'member') {
     if (membership.kind === 'pending' || membership.kind === 'active') return true;
     if (membership.kind === 'unpaired') {
+      if (permissions.state() === 'error') {
+        return router.parseUrl('/admin/access-denied?reason=unavailable');
+      }
       if (permissions.isAdmin()) {
-        const adminHome = permissions.firstAuthorizedRoute();
-        if (adminHome) return router.parseUrl(adminHome);
+        return router.parseUrl(resolver.adminLandingRoute() ?? '/admin');
       }
       return router.parseUrl('/onboarding');
     }
@@ -133,7 +134,7 @@ export const authorize: CanActivateFn = async (route, state) => {
 
   if (!isAdminPermission(access.grant)) return unavailable;
 
-  // Authoritative server verification per navigation; handles 403 locally without logging out.
+  // Evaluate required grant against authoritative current-user permissions (GET /api/v1/me/permissions).
   const outcome = await permissions.verifyGrant(access.grant);
   if (outcome === 'allowed') return true;
   if (outcome === 'error') return router.parseUrl('/admin/access-denied?reason=unavailable');

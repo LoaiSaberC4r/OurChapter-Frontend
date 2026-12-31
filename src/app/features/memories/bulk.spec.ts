@@ -1,24 +1,38 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, vi } from 'vitest';
 import { of, Subject, throwError } from 'rxjs';
+import { FeatureAvailabilityService } from '@core/features/feature-availability';
 import { I18n } from '@core/i18n/i18n';
 import { Lifecycle } from '@core/auth/lifecycle';
 import { MemoriesDomain, MemoryComposerHandoff } from '@domains/memories/index';
 import { BulkPanel } from './bulk';
 
-function fixture() {
+function fixture(bulkEnabled = true) {
   const pendingBulk = new Map([[false, 'job']]);
   const api = { recentBulk: vi.fn(), bulk: vi.fn(), bulkStatus: vi.fn(), bulkItems: vi.fn() };
+  const featureState = signal<'ready' | 'error'>('ready');
+  const bulkFlag = signal(bulkEnabled);
+  const features = {
+    state: featureState.asReadonly(),
+    load: vi.fn(async () => featureState()),
+    refresh: vi.fn(async () => featureState()),
+    isEnabled: vi.fn((k: string) => featureState() === 'ready' && (k !== 'bulk' || bulkFlag())),
+    isConfirmedDisabled: vi.fn(
+      (k: string) => featureState() === 'ready' && k === 'bulk' && !bulkFlag(),
+    ),
+  };
   TestBed.configureTestingModule({
     providers: [
       { provide: MemoriesDomain, useValue: api },
       { provide: MemoryComposerHandoff, useValue: { pendingBulk } },
+      { provide: FeatureAvailabilityService, useValue: features },
       { provide: I18n, useValue: { t: (key: string) => key, number: String } },
     ],
   });
   const make = () => TestBed.runInInjectionContext(() => new BulkPanel());
-  return { api, pendingBulk, make };
+  return { api, pendingBulk, features, bulkFlag, make };
 }
 
 describe('resuming memory operations', () => {
@@ -66,5 +80,36 @@ describe('resuming memory operations', () => {
     reply.next({ id: 'job', state: 'completed' });
     expect(panel.status()).toBeNull();
     expect(api.bulkItems).not.toHaveBeenCalled();
+  });
+  it('blocks new bulk submissions when bulk is disabled', () => {
+    const { api, make } = fixture(false);
+    const panel = make();
+    panel.submit();
+    expect(api.bulk).not.toHaveBeenCalled();
+    expect(panel.io.error()).toBe('memories.bulkDisabled');
+  });
+  it('refreshes feature state on 409 feature.disabled without marking uncertain replay', () => {
+    const { api, features } = fixture(true);
+    api.bulk.mockReturnValue({
+      id: 'op-1',
+      discard: vi.fn(),
+      send: () =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'feature.disabled', title: 'Disabled' },
+            }),
+        ),
+    });
+    const confirmSpy = vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
+    const comp = TestBed.createComponent(BulkPanel);
+    comp.componentRef.setInput('selection', [{ id: 'm1', version: 1, title: 'Sunset' }]);
+    comp.componentInstance.action = 'softDelete';
+    comp.componentInstance.submit();
+    expect(comp.componentInstance.uncertain()).toBe(false);
+    expect(comp.componentInstance.io.error()).toBe('memories.bulkDisabled');
+    expect(features.refresh).toHaveBeenCalledTimes(1);
+    confirmSpy.mockRestore();
   });
 });

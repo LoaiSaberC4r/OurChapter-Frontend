@@ -17,6 +17,7 @@ import {
   LucideMail,
   LucideBookOpen,
 } from '@lucide/angular';
+import { FeatureAvailabilityService } from '@core/features/feature-availability';
 import { TranslatePipe } from '@core/i18n/i18n';
 import { LiveResource } from '@core/realtime/live-resource';
 import { SessionCoordinator } from '@core/auth/session';
@@ -473,6 +474,13 @@ export class Studio extends Draft {
   }
 
   // Workstream B1: Existing-book Regeneration
+  readonly features = inject(FeatureAvailabilityService);
+  readonly generationEnabled = computed(() => this.features.isEnabled('generation'));
+  readonly generationDisabled = computed(() => this.features.isConfirmedDisabled('generation'));
+  readonly generationUnavailable = computed(() => this.features.state() === 'error');
+  readonly generationChecking = computed(
+    () => this.features.state() === 'unknown' || this.features.state() === 'loading',
+  );
   readonly pendingRegenJobs = signal<string[]>([]);
   readonly regen = signal<RegenSession | null>(null);
   readonly regenThemeId = signal('');
@@ -504,6 +512,7 @@ export class Studio extends Draft {
 
   openRegenerate() {
     this.panel.set('regenerate');
+    void this.features.refresh();
     this.io.read(
       this.api.request('GET /api/v1/books/generation/jobs', {}),
       (ids) => this.pendingRegenJobs.set(ids),
@@ -511,10 +520,22 @@ export class Studio extends Draft {
     );
   }
 
+  retryGenerationAvailability() {
+    void this.features.refresh();
+  }
+
   startRegenerate(
     scope: 'page' | 'photos' | 'chapter' | 'layout' | 'cover' | 'theme',
     themeId?: string,
   ) {
+    if (!this.generationEnabled()) {
+      this.io.error.set(
+        this.generationUnavailable()
+          ? 'errors.featureAvailabilityError'
+          : 'books.generationDisabled',
+      );
+      return;
+    }
     const d = this.work(),
       p = this.page();
     if (!d || !p || this.book()?.final || this.conflict()) return;
@@ -558,6 +579,12 @@ export class Studio extends Draft {
         (receipt) => {
           this.regen.update((r) => (r ? { ...r, jobId: receipt.id, state: 'pending' } : null));
           this.watchRegeneration(receipt.id, baseVersion, scope);
+        },
+        (error) => {
+          this.regen.set(null);
+          if (error.code === 'feature.disabled') {
+            this.io.error.set('books.generationDisabled');
+          }
         },
       );
     });

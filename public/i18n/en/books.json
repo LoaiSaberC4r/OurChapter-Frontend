@@ -371,5 +371,6 @@
   "audioIcon": "Player icon",
   "navBooks": "Books",
   "spacing": "Letter spacing",
-  "bookOrientation": "Orientation"
+  "bookOrientation": "Orientation",
+  "generationDisabled": "Automatic book generation is currently disabled by platform settings. Existing books and manual Studio editing remain available."
 }

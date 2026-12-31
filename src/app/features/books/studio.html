@@ -1046,6 +1046,24 @@
                     }
                     @case ('regenerate') {
                       <p>{{ 'books.regenerateHint' | t }}</p>
+                      @if (generationDisabled()) {
+                        <p role="status" data-testid="studio-generation-disabled">
+                          {{ 'books.generationDisabled' | t }}
+                        </p>
+                      } @else if (generationUnavailable()) {
+                        <p role="alert" data-testid="studio-generation-error">
+                          {{ 'errors.featureAvailabilityError' | t }}
+                          <button
+                            type="button"
+                            data-testid="studio-generation-retry"
+                            (click)="retryGenerationAvailability()"
+                          >
+                            {{ 'common.retry' | t }}
+                          </button>
+                        </p>
+                      } @else if (generationChecking()) {
+                        <p role="status">{{ 'errors.featureAvailabilityLoading' | t }}</p>
+                      }
                       @if (pendingRegenJobs().length && !regen()) {
                         @for (jid of pendingRegenJobs(); track jid) {
                           <button (click)="resumeRegeneration(jid)">
@@ -1054,22 +1072,43 @@
                         }
                       }
                       <div class="row">
-                        <button [disabled]="io.busy()" (click)="startRegenerate('page')">
+                        <button
+                          data-testid="studio-regen-page"
+                          [disabled]="io.busy() || !generationEnabled()"
+                          (click)="startRegenerate('page')"
+                        >
                           {{ 'books.regeneratePage' | t }}
                         </button>
-                        <button [disabled]="io.busy()" (click)="startRegenerate('photos')">
+                        <button
+                          data-testid="studio-regen-photos"
+                          [disabled]="io.busy() || !generationEnabled()"
+                          (click)="startRegenerate('photos')"
+                        >
                           {{ 'books.regeneratePhotos' | t }}
                         </button>
                         <button
-                          [disabled]="io.busy() || (!p.details?.chapterId && !p.chapter)"
+                          data-testid="studio-regen-chapter"
+                          [disabled]="
+                            io.busy() ||
+                            !generationEnabled() ||
+                            (!p.details?.chapterId && !p.chapter)
+                          "
                           (click)="startRegenerate('chapter')"
                         >
                           {{ 'books.regenerateChapter' | t }}
                         </button>
-                        <button [disabled]="io.busy()" (click)="startRegenerate('layout')">
+                        <button
+                          data-testid="studio-regen-book"
+                          [disabled]="io.busy() || !generationEnabled()"
+                          (click)="startRegenerate('layout')"
+                        >
                           {{ 'books.regenerateBook' | t }}
                         </button>
-                        <button [disabled]="io.busy()" (click)="startRegenerate('cover')">
+                        <button
+                          data-testid="studio-regen-cover"
+                          [disabled]="io.busy() || !generationEnabled()"
+                          (click)="startRegenerate('cover')"
+                        >
                           {{ 'books.regenerateCover' | t }}
                         </button>
                       </div>
@@ -1087,7 +1126,11 @@
                             }
                           </select>
                         </label>
-                        <button [disabled]="io.busy()" (click)="startRegenerate('theme')">
+                        <button
+                          data-testid="studio-regen-theme"
+                          [disabled]="io.busy() || !generationEnabled()"
+                          (click)="startRegenerate('theme')"
+                        >
                           {{ 'books.regenerateTheme' | t }}
                         </button>
                       }

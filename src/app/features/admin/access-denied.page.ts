@@ -48,7 +48,7 @@ import { NoticeView } from '@shared/ui/feedback';
           <a class="oc-btn secondary" routerLink="/app/home" data-testid="admin-denied-workspace">
             {{ 'admin.goToWorkspace' | t }}
           </a>
-        } @else if (isUnpaired()) {
+        } @else if (showOnboardingFallback()) {
           <a
             class="oc-btn secondary"
             routerLink="/onboarding"
@@ -84,21 +84,40 @@ export class AdminAccessDeniedPage {
       this.route.snapshot.queryParamMap.get('reason') === 'unavailable' ||
       this.permissions.state() === 'error',
   );
-  protected readonly adminHome = computed(() => this.permissions.firstAuthorizedRoute());
+  protected readonly adminHome = computed(() =>
+    this.permissions.isAdmin() ? (this.permissions.firstAuthorizedRoute() ?? '/admin') : null,
+  );
   protected readonly hasCoupleSpace = computed(() => {
     const kind = this.session.membership().kind;
     return kind === 'active' || kind === 'pending';
   });
-  protected readonly isUnpaired = computed(() => this.session.membership().kind === 'unpaired');
+  // Never push administrators or unverified error states into Couple Space onboarding.
+  protected readonly showOnboardingFallback = computed(
+    () =>
+      this.session.membership().kind === 'unpaired' &&
+      !this.isUnavailable() &&
+      !this.permissions.isAdmin() &&
+      this.permissions.state() === 'ready',
+  );
 
   protected async retryDiscovery(): Promise<void> {
     if (this.retrying()) return;
     this.retrying.set(true);
     try {
-      const state = await this.permissions.discover({ probeReadable: true, force: true });
-      const landing = this.permissions.firstAuthorizedRoute();
-      if (state === 'ready' && landing) {
-        await this.router.navigateByUrl(landing);
+      const state = await this.permissions.discover({ force: true });
+      if (state !== 'ready') return;
+      if (this.permissions.isAdmin()) {
+        await this.router.navigateByUrl(this.permissions.firstAuthorizedRoute() ?? '/admin', {
+          replaceUrl: true,
+        });
+        return;
+      }
+      if (this.hasCoupleSpace()) {
+        await this.router.navigateByUrl('/app/home', { replaceUrl: true });
+        return;
+      }
+      if (this.session.membership().kind === 'unpaired') {
+        await this.router.navigateByUrl('/onboarding', { replaceUrl: true });
       }
     } finally {
       this.retrying.set(false);

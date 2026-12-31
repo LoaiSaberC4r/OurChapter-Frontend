@@ -94,11 +94,15 @@ export class NavigationResolver {
   private readonly permissions = inject(AdminPermissionsService);
   private readonly scan = inject(ScanReturn);
 
+  adminLandingRoute(): string | null {
+    if (!this.permissions.isAdmin()) return null;
+    return this.permissions.firstAuthorizedRoute() ?? '/admin';
+  }
+
   syncLandingRoute(): string {
     const membership = this.session.membership();
     if (!('user' in membership)) return '/unavailable';
-    const adminRoute = this.permissions.isAdmin() ? this.permissions.firstAuthorizedRoute() : null;
-    return defaultAuthenticatedRoute(membership, adminRoute);
+    return defaultAuthenticatedRoute(membership, this.adminLandingRoute());
   }
 
   async resolvePostAuthDestination(options: PostAuthNavigationOptions = {}): Promise<string> {
@@ -120,17 +124,24 @@ export class NavigationResolver {
     const wantsAdmin =
       !!options.preferAdmin || safeTarget === '/admin' || safeTarget.startsWith('/admin/');
 
-    const permState = await this.permissions.discover({ probeReadable: wantsAdmin });
+    const permState = await this.permissions.discover();
 
-    if (wantsAdmin) {
-      if (permState === 'error') {
+    // Never redirect unpaired accounts into onboarding on a temporary permission
+    // discovery failure — the account may be a dedicated administrator.
+    if (permState === 'error') {
+      if (wantsAdmin || membership.kind === 'unpaired') {
         return '/admin/access-denied?reason=unavailable';
       }
+      if (safeTarget.startsWith('/app/')) return safeTarget;
+      return '/app/home';
+    }
+
+    if (wantsAdmin) {
       if (this.permissions.isAdmin()) {
         if (safeTarget.startsWith('/admin/') && safeTarget !== '/admin/access-denied') {
           return safeTarget;
         }
-        return this.permissions.firstAuthorizedRoute() ?? '/admin/access-denied';
+        return this.permissions.firstAuthorizedRoute() ?? '/admin';
       }
       return '/admin/access-denied';
     }
@@ -154,7 +165,6 @@ export class NavigationResolver {
       }
     }
 
-    const adminRoute = this.permissions.isAdmin() ? this.permissions.firstAuthorizedRoute() : null;
-    return defaultAuthenticatedRoute(membership, adminRoute);
+    return defaultAuthenticatedRoute(membership, this.adminLandingRoute());
   }
 }

@@ -8,9 +8,11 @@ import {
   type Route,
   type UrlSegment,
 } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_BASE } from '@core/config/config';
-import { HANDLE_DENIAL, NO_RETRY } from '@core/http/api-context';
+import { ApiClient } from '@core/http/api-client';
+import { HANDLE_DENIAL } from '@core/http/api-context';
 import { I18n } from '@core/i18n/i18n';
 import { AuthApi } from './auth-api';
 import { adminRouteCanMatch, authorize } from './guards';
@@ -91,6 +93,7 @@ function createFixture(space: string | null = null) {
 
   return {
     auth,
+    api: TestBed.inject(ApiClient),
     session: TestBed.inject(SessionCoordinator),
     permissions: TestBed.inject(AdminPermissionsService),
     resolver: TestBed.inject(NavigationResolver),
@@ -99,7 +102,7 @@ function createFixture(space: string | null = null) {
   };
 }
 
-describe('AdminPermissionsService & NavigationResolver (ET-01 / ET-02)', () => {
+describe('AdminPermissionsService & NavigationResolver (FE-ET-01 / FE-ET-04)', () => {
   let f: ReturnType<typeof createFixture>;
 
   beforeEach(() => {
@@ -112,28 +115,27 @@ describe('AdminPermissionsService & NavigationResolver (ET-01 / ET-02)', () => {
     vi.restoreAllMocks();
   });
 
-  it('discovers all 14 SuperAdmin permissions once, routes unpaired SuperAdmin to /admin/dashboard, and clears on logout', async () => {
+  it('discovers all 14 SuperAdmin permissions once via GET /api/v1/me/permissions, deduplicates parallel callers, and clears on logout', async () => {
     expect(ALL_ADMIN_PERMISSIONS).toHaveLength(14);
     await f.session.login(body);
     expect(f.session.membership()).toEqual({ kind: 'unpaired', user: adminId });
 
-    // Parallel calls deduplicate to a single self-permissions request.
+    // Parallel calls from resolver, discover, and verifyGrant share a single /me/permissions request.
     const first = f.resolver.resolvePostAuthDestination();
     const second = f.permissions.discover();
-    const req = f.server.expectOne(`${base}/admin/accounts/${adminId}/permissions`);
+    const third = f.permissions.verifyGrant('search.manage');
+
+    const req = f.server.expectOne(`${base}/me/permissions`);
     expect(req.request.method).toBe('GET');
     expect(req.request.context.get(HANDLE_DENIAL)).toBe(true);
-    expect(req.request.context.get(NO_RETRY)).toBe(true);
-    req.flush({ permissions: [...ALL_ADMIN_PERMISSIONS], version: 'v1' });
+    req.flush({ isAdmin: true, permissions: [...ALL_ADMIN_PERMISSIONS] });
 
     expect(await first).toBe('/admin/dashboard');
     expect(await second).toBe('ready');
+    expect(await third).toBe('allowed');
     expect(f.permissions.isAdmin()).toBe(true);
     expect(f.permissions.hasAllPermissions(ALL_ADMIN_PERMISSIONS)).toBe(true);
-    expect(f.permissions.discoverySource()).toBe('self-permissions');
-
-    // Write-only grants resolve from cached authoritative permission set without issuing POSTs.
-    expect(await f.permissions.verifyGrant('search.manage')).toBe('allowed');
+    expect(f.permissions.discoverySource()).toBe('me-permissions');
     expect(await f.permissions.verifyGrant('jobs.retry')).toBe('allowed');
 
     await f.session.logout();
@@ -142,61 +144,66 @@ describe('AdminPermissionsService & NavigationResolver (ET-01 / ET-02)', () => {
     expect(f.permissions.permissions()).toEqual([]);
   });
 
-  it('routes partial admins via read-only probes without probing write-only grants and lands on first authorized module', async () => {
-    await f.session.login(body);
-    const destPromise = f.resolver.resolvePostAuthDestination({ preferAdmin: true });
+  it.each([
+    { perms: ['catalog.manage'], expected: '/admin/catalog/categories' },
+    { perms: ['search.manage'], expected: '/admin/search' },
+    { perms: ['jobs.retry'], expected: '/admin' },
+    { perms: ['platform.read', 'audit.read'], expected: '/admin/dashboard' },
+  ])(
+    'automatically routes partial and write-only admins (%o) on ordinary login with zero admin probes',
+    async ({ perms, expected }) => {
+      await f.session.login(body);
+      const destPromise = f.resolver.resolvePostAuthDestination();
 
-    const selfReq = f.server.expectOne(`${base}/admin/accounts/${adminId}/permissions`);
-    selfReq.flush(null, { status: 403, statusText: 'Forbidden' });
+      const req = f.server.expectOne(`${base}/me/permissions`);
+      req.flush({ isAdmin: true, permissions: perms });
 
-    const probeEndpoints = [
-      '/admin/statistics',
-      '/admin/accounts',
-      '/admin/couples',
-      '/admin/catalog',
-      '/admin/settings',
-      '/admin/jobs',
-      '/admin/storage/health',
-      '/admin/backups',
-      '/admin/security',
-      '/admin/support',
-      '/admin/audit',
-    ];
-    await vi.waitFor(() => {
-      for (const path of probeEndpoints) {
-        const req = f.server.expectOne(`${base}${path}`);
-        expect(req.request.method).toBe('GET');
-        if (path === '/admin/catalog') req.flush([]);
-        else req.flush(null, { status: 403, statusText: 'Forbidden' });
-      }
-    });
+      expect(await destPromise).toBe(expected);
+      expect(f.permissions.isAdmin()).toBe(true);
+      expect(f.permissions.state()).toBe('ready');
+      // HttpTestingController.verify() in afterEach guarantees zero /api/v1/admin/* probe requests.
+    },
+  );
 
-    // No POSTs to /admin/search/rebuild or /admin/jobs/.../retry were made.
-    expect(await destPromise).toBe('/admin/catalog/categories');
-    expect(f.permissions.hasPermission('catalog.manage')).toBe(true);
-    expect(f.permissions.hasPermission('platform.read')).toBe(false);
-    expect(f.permissions.hasPermission('jobs.retry')).toBe(false);
-    expect(f.permissions.hasPermission('search.manage')).toBe(false);
-    expect(f.session.membership().kind).toBe('unpaired');
-
-    // Write-only grant verification denies safely without executing any state-changing request.
-    expect(await f.permissions.verifyGrant('search.manage')).toBe('denied');
-  });
-
-  it('routes ordinary unpaired users to /onboarding and preserves session when admin access is denied', async () => {
+  it('routes ordinary unpaired users to /onboarding and keeps session alive on admin route denial', async () => {
     await f.session.login(body);
     const destPromise = f.resolver.resolvePostAuthDestination();
-    f.server
-      .expectOne(`${base}/admin/accounts/${adminId}/permissions`)
-      .flush(null, { status: 403, statusText: 'Forbidden' });
+    f.server.expectOne(`${base}/me/permissions`).flush({ isAdmin: false, permissions: [] });
 
     expect(await destPromise).toBe('/onboarding');
+    expect(f.permissions.state()).toBe('ready');
     expect(f.permissions.isAdmin()).toBe(false);
     expect(f.session.membership().kind).toBe('unpaired');
     expect(f.session.accessToken()).toBe('access-1');
+
+    // Direct navigation to an admin route denies locally without issuing admin data requests or logging out.
+    const snapshot = f.router.routerState.snapshot;
+    snapshot.root.data = { access: { kind: 'admin', grant: 'accounts.manage' } };
+    const guardResult = await TestBed.runInInjectionContext(() =>
+      authorize(snapshot.root, { ...snapshot, url: '/admin/accounts' } as typeof snapshot),
+    );
+    expect(String(guardResult)).toBe('/admin/access-denied');
+    expect(f.session.accessToken()).toBe('access-1');
   });
 
-  it('supports dual-context admins with a Couple Space and rejects unsafe/unknown admin return URLs', async () => {
+  it('does not redirect administrators to onboarding on temporary permission discovery failure', async () => {
+    await f.session.login(body);
+    const destPromise = f.resolver.resolvePostAuthDestination();
+
+    f.server
+      .expectOne(`${base}/me/permissions`)
+      .flush(
+        { status: 503, code: 'http.503', title: 'Unavailable' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+
+    expect(await destPromise).toBe('/admin/access-denied?reason=unavailable');
+    expect(f.permissions.state()).toBe('error');
+    expect(f.permissions.isAdmin()).toBe(false);
+    expect(f.session.accessToken()).toBe('access-1');
+  });
+
+  it('supports dual-context admins, authorized admin deep links, and rejects unsafe/unknown admin return URLs', async () => {
     f.auth.profile.mockResolvedValue({
       id: adminId,
       email: 'dual@example.test',
@@ -212,12 +219,17 @@ describe('AdminPermissionsService & NavigationResolver (ET-01 / ET-02)', () => {
 
     const dest = f.resolver.resolvePostAuthDestination({ returnUrl: '/app/memories' });
     f.server
-      .expectOne(`${base}/admin/accounts/${adminId}/permissions`)
-      .flush({ permissions: ['platform.read', 'catalog.manage'], version: 'v2' });
+      .expectOne(`${base}/me/permissions`)
+      .flush({ isAdmin: true, permissions: ['platform.read', 'catalog.manage'] });
 
     expect(await dest).toBe('/app/memories');
     expect(f.permissions.isAdmin()).toBe(true);
     expect(f.permissions.firstAuthorizedRoute()).toBe('/admin/dashboard');
+
+    const adminDeepLink = await f.resolver.resolvePostAuthDestination({
+      returnUrl: '/admin/catalog/categories',
+    });
+    expect(adminDeepLink).toBe('/admin/catalog/categories');
 
     expect(safeReturn('/admin/catalog/categories')).toBe('/admin/catalog/categories');
     expect(safeReturn('/admin/unknown-page')).toBe('/');
@@ -226,7 +238,7 @@ describe('AdminPermissionsService & NavigationResolver (ET-01 / ET-02)', () => {
     expect(isKnownAdminPath('unknown-page')).toBe(false);
   });
 
-  it('discards stale permission responses after an account change and blocks unauthenticated admin bundle loading', async () => {
+  it('discards stale cross-account responses, invalidates cached grants on local admin 403, and protects unauthenticated admin routes', async () => {
     const seg = (path: string) => ({ path }) as UrlSegment;
     const partialSnapshot = {} as PartialMatchRouteSnapshot;
     const anonMatch = TestBed.runInInjectionContext(() =>
@@ -242,7 +254,7 @@ describe('AdminPermissionsService & NavigationResolver (ET-01 / ET-02)', () => {
 
     await f.session.login(body);
     const pendingDiscovery = f.permissions.discover();
-    const pendingReq = f.server.expectOne(`${base}/admin/accounts/${adminId}/permissions`);
+    const pendingReq = f.server.expectOne(`${base}/me/permissions`);
 
     f.auth.profile.mockResolvedValue({
       id: secondId,
@@ -256,21 +268,31 @@ describe('AdminPermissionsService & NavigationResolver (ET-01 / ET-02)', () => {
     });
     await f.session.login(body);
 
-    pendingReq.flush({ permissions: ['platform.read'], version: 'stale' });
+    // Late response for previous account must be ignored.
+    pendingReq.flush({ isAdmin: true, permissions: ['platform.read'] });
     expect(await pendingDiscovery).toBe('unknown');
     expect(f.permissions.isAdmin()).toBe(false);
 
-    const snapshot = f.router.routerState.snapshot;
-    snapshot.root.data = { access: { kind: 'admin', grant: 'platform.read' } };
-    const guardPromise = TestBed.runInInjectionContext(() =>
-      authorize(snapshot.root, { ...snapshot, url: '/admin/dashboard' } as typeof snapshot),
+    // Populate grants for new account, then receive genuine 403 on an admin API call -> invalidates stale permissions while keeping session alive.
+    const secondDiscovery = f.permissions.discover();
+    f.server
+      .expectOne(`${base}/me/permissions`)
+      .flush({ isAdmin: true, permissions: ['audit.read'] });
+    expect(await secondDiscovery).toBe('ready');
+    expect(f.permissions.hasPermission('audit.read')).toBe(true);
+
+    const adminCall = firstValueFrom(
+      f.api.request('GET /api/v1/admin/audit', {
+        context: new (await import('@angular/common/http')).HttpContext().set(HANDLE_DENIAL, true),
+      }),
     );
-    await vi.waitFor(() =>
-      f.server
-        .expectOne(`${base}/admin/statistics`)
-        .flush(null, { status: 403, statusText: 'Forbidden' }),
-    );
-    expect(String(await guardPromise)).toBe('/admin/access-denied');
-    expect(f.session.membership()).toEqual({ kind: 'unpaired', user: secondId });
+    f.server
+      .expectOne(`${base}/admin/audit`)
+      .flush({ status: 403, code: 'denied' }, { status: 403, statusText: 'Forbidden' });
+    await expect(adminCall).rejects.toBeDefined();
+
+    expect(f.permissions.state()).toBe('unknown');
+    expect(f.permissions.permissions()).toEqual([]);
+    expect(f.session.accessToken()).toBe('access-1');
   });
 });

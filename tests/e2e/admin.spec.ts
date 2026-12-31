@@ -52,6 +52,7 @@ interface AdminMockOptions {
   readonly requireTwoFactor?: boolean;
   readonly catalog?: CatalogItemMock[];
   readonly failNextCatalogPutWith409?: boolean;
+  readonly features?: { generation?: boolean; import?: boolean; bulk?: boolean };
 }
 
 function defaultSeededCatalog(): CatalogItemMock[] {
@@ -201,7 +202,39 @@ async function installAdminBackend(page: Page, options: AdminMockOptions = {}) {
     settingPuts: [] as Record<string, unknown>[],
     jobRetries: 0,
     writeProbes: [] as string[],
+    adminRequests: [] as string[],
+    mePermissionCalls: 0,
   };
+
+  function computeEffectiveFeatures() {
+    let generation = options.features?.generation ?? true;
+    let imp = options.features?.import ?? true;
+    let bulk = options.features?.bulk ?? true;
+    for (const s of settingsItems) {
+      if (!s.published || !s.definition) continue;
+      try {
+        const parsed = JSON.parse(s.definition) as { key?: string; enabled?: boolean };
+        if (parsed.enabled === false) {
+          if (parsed.key === 'generation') generation = false;
+          if (parsed.key === 'import') imp = false;
+          if (parsed.key === 'bulk') bulk = false;
+        }
+      } catch {
+        /* ignore invalid legacy json */
+      }
+    }
+    return { generation, import: imp, bulk };
+  }
+
+  await page.route('**/api/v1/me/permissions', (route) => {
+    tracked.mePermissionCalls += 1;
+    return route.fulfill({
+      json: { isAdmin: granted.size > 0, permissions: [...granted] },
+    });
+  });
+  await page.route('**/api/v1/me/features', (route) =>
+    route.fulfill({ json: computeEffectiveFeatures() }),
+  );
 
   await page.route('**/api/v1/auth/login', async (route) => {
     const body = route.request().postDataJSON() as { secondFactor?: string };
@@ -349,6 +382,7 @@ async function installAdminBackend(page: Page, options: AdminMockOptions = {}) {
 
   // Admin endpoints
   await page.route('**/api/v1/admin/statistics', (route) => {
+    tracked.adminRequests.push(route.request().url());
     if (!granted.has('platform.read')) {
       return route.fulfill({ status: 403, json: { status: 403, code: 'forbidden' } });
     }
@@ -405,6 +439,7 @@ async function installAdminBackend(page: Page, options: AdminMockOptions = {}) {
   });
 
   await page.route(/\/api\/v1\/admin\/accounts\/([^/]+)\/permissions$/, async (route) => {
+    tracked.adminRequests.push(route.request().url());
     const id = /\/accounts\/([^/]+)\/permissions$/.exec(
       new URL(route.request().url()).pathname,
     )?.[1];
@@ -629,7 +664,7 @@ test.describe('OC-FE-MASTER-013 Essential Tests (ET-01..ET-07)', () => {
     await page.getByTestId('admin-sidebar-signout').click();
     await expect(page).toHaveURL(/\/auth\/login/);
 
-    // 2. Partial admin with ONLY catalog.manage enters via explicit Admin Portal entry.
+    // 2. Partial admin with ONLY catalog.manage is recognized automatically on ordinary login (no checkbox, zero admin probes).
     await page.unrouteAll();
     const partial = await installAdminBackend(page, {
       spaceId: null,
@@ -639,7 +674,6 @@ test.describe('OC-FE-MASTER-013 Essential Tests (ET-01..ET-07)', () => {
     await page.goto('/auth/login');
     await page.getByTestId('login-email').fill('catalog@example.test');
     await page.getByTestId('login-password').fill('ValidPassphrase123!');
-    await page.getByTestId('login-admin-portal').check();
     await page.getByTestId('login-submit').click();
 
     await expect(page).toHaveURL(/\/admin\/catalog\/categories$/);
@@ -648,7 +682,9 @@ test.describe('OC-FE-MASTER-013 Essential Tests (ET-01..ET-07)', () => {
     await expect(page.getByTestId('admin-nav-group-users')).toHaveCount(0);
     await expect(page.getByTestId('admin-nav-group-operations')).toHaveCount(0);
     await expect(page.getByTestId('admin-nav-group-governance')).toHaveCount(0);
-    // Write-only grants were never probed via POST.
+    // Zero admin permission probing requests occurred; only GET /api/v1/me/permissions was used.
+    expect(partial.tracked.mePermissionCalls).toBe(1);
+    expect(partial.tracked.adminRequests).toEqual([]);
     expect(partial.tracked.writeProbes).toEqual([]);
 
     // Unauthorized direct admin route denies locally without logging out.
@@ -659,9 +695,9 @@ test.describe('OC-FE-MASTER-013 Essential Tests (ET-01..ET-07)', () => {
     await page.getByTestId('admin-denied-home').click();
     await expect(page).toHaveURL(/\/admin\/catalog\/categories$/);
 
-    // 3. Ordinary Couple Space member denied admin route keeps their active workspace session.
+    // 3. Ordinary Couple Space member denied admin route keeps their active workspace session with zero admin probes.
     await page.unrouteAll();
-    await installAdminBackend(page, {
+    const ordinary = await installAdminBackend(page, {
       accountId: userId,
       email: 'member@example.test',
       displayName: 'Layla',
@@ -674,6 +710,7 @@ test.describe('OC-FE-MASTER-013 Essential Tests (ET-01..ET-07)', () => {
     await page.getByTestId('login-password').fill('ValidPassphrase123!');
     await page.getByTestId('login-submit').click();
     await expect(page).toHaveURL(/\/app\/home$/);
+    expect(ordinary.tracked.adminRequests).toEqual([]);
 
     await page.waitForFunction(() => !!window.ocProof);
     await page.evaluate(() => window.ocProof.navigate('/admin/accounts'));
@@ -824,9 +861,10 @@ test.describe('OC-FE-MASTER-013 Essential Tests (ET-01..ET-07)', () => {
     expect(mock.tracked.permissionPuts[0]?.['permissions']).toContain('permissions.manage');
     expect(mock.tracked.permissionPuts[0]?.['permissions']).toContain('catalog.manage');
 
-    // Platform settings toggle requires confirmation and preserves published state.
+    // Platform settings toggle displays effective availability and warns when unpublishing a disabled setting.
     await page.getByTestId('admin-nav-settings').click();
     await expect(page.getByTestId('setting-card-generation')).toBeVisible();
+    await expect(page.getByTestId('setting-effective-generation')).toContainText(/enabled/i);
     await page.getByTestId('setting-toggle-generation').click();
     await expect(page.getByTestId('setting-confirm-body')).toBeVisible();
     await page.locator('dialog[open] button.oc-btn:not(.secondary):not(.ghost)').click();
@@ -836,6 +874,15 @@ test.describe('OC-FE-MASTER-013 Essential Tests (ET-01..ET-07)', () => {
       key: 'generation',
       enabled: false,
     });
+    await expect(page.getByTestId('setting-effective-generation')).toContainText(/disabled/i);
+
+    // Unpublishing a disabled setting displays the required warning and refreshes effective availability to enabled by default.
+    await page.getByTestId('setting-publish-generation').click();
+    await expect(page.getByTestId('setting-unpublish-warning')).toContainText(
+      /Unpublishing this setting may enable the feature again/i,
+    );
+    await page.locator('dialog[open] button.oc-btn:not(.secondary):not(.ghost)').click();
+    await expect(page.getByTestId('setting-effective-generation')).toContainText(/default/i);
 
     // Jobs: retry allowed when jobs.retry is granted and prevents duplicate submissions.
     await page.getByTestId('admin-nav-jobs').click();
@@ -846,7 +893,7 @@ test.describe('OC-FE-MASTER-013 Essential Tests (ET-01..ET-07)', () => {
     await expect(page.getByTestId('jobs-feedback')).toBeVisible();
     expect(mock.tracked.jobRetries).toBe(1);
 
-    // Partial admin with jobs.manage ONLY (no jobs.retry) cannot invoke retry.
+    // Partial admin with jobs.manage ONLY (no jobs.retry) logs in automatically without checkbox and cannot invoke retry.
     await page.unrouteAll();
     await installAdminBackend(page, {
       spaceId: null,
@@ -856,7 +903,6 @@ test.describe('OC-FE-MASTER-013 Essential Tests (ET-01..ET-07)', () => {
     await page.goto('/auth/login');
     await page.getByTestId('login-email').fill('ops@example.test');
     await page.getByTestId('login-password').fill('ValidPassphrase123!');
-    await page.getByTestId('login-admin-portal').check();
     await page.getByTestId('login-submit').click();
     await expect(page).toHaveURL(/\/admin\/jobs$/);
     await expect(page.getByTestId('jobs-retry-notice')).toBeVisible();
@@ -901,8 +947,11 @@ test.describe('OC-FE-MASTER-013 Essential Tests (ET-01..ET-07)', () => {
     await page.route('**/api/v1/locale', (route) =>
       route.fulfill({ json: { language: 'en', zone: 'UTC' } }),
     );
-    await page.route(`**/api/v1/admin/accounts/${userId}/permissions`, (route) =>
-      route.fulfill({ status: 403, json: { status: 403, code: 'forbidden' } }),
+    await page.route('**/api/v1/me/permissions', (route) =>
+      route.fulfill({ json: { isAdmin: false, permissions: [] } }),
+    );
+    await page.route('**/api/v1/me/features', (route) =>
+      route.fulfill({ json: { generation: true, import: true, bulk: true } }),
     );
     await page.route('**/api/v1/catalog', (route) =>
       route.fulfill({
@@ -1076,5 +1125,38 @@ test.describe('OC-FE-MASTER-013 Essential Tests (ET-01..ET-07)', () => {
     await page.reload();
     await expect(page).toHaveURL(/\/auth\/login\?returnUrl=%2Fadmin%2Fdashboard$/);
     expect(errors).toEqual([]);
+  });
+
+  test('ET-08: Disabled generation and bulk switches block affected actions while preserving manual Studio and ordinary memories', async ({
+    page,
+  }) => {
+    await installAdminBackend(page, {
+      accountId: userId,
+      email: 'member@example.test',
+      displayName: 'Layla',
+      spaceId,
+      permissions: [],
+      features: { generation: false, import: true, bulk: false },
+    });
+
+    await page.goto('/auth/login');
+    await page.getByTestId('login-email').fill('member@example.test');
+    await page.getByTestId('login-password').fill('ValidPassphrase123!');
+    await page.getByTestId('login-submit').click();
+    await expect(page).toHaveURL(/\/app\/home$/);
+
+    // Book Wizard disables Quick Book generation while keeping manual Creative Studio enabled.
+    await page.waitForFunction(() => !!window.ocProof);
+    await page.evaluate(() => window.ocProof.navigate('/app/books/new'));
+    await expect(page).toHaveURL(/\/app\/books\/new$/);
+    await expect(page.getByTestId('wizard-generation-disabled')).toBeVisible();
+    await expect(page.getByTestId('wizard-choice-quick')).toBeDisabled();
+    await expect(page.getByTestId('wizard-choice-studio')).toBeEnabled();
+
+    // Memories disables bulk actions while preserving ordinary memory cards and browsing.
+    await page.evaluate(() => window.ocProof.navigate('/app/memories'));
+    await expect(page).toHaveURL(/\/app\/memories$/);
+    await expect(page.getByTestId('bulk-feature-disabled')).toBeVisible();
+    await expect(page.getByTestId('memories-grid')).toContainText('Sunset by the Nile');
   });
 });

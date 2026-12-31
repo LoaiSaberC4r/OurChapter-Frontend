@@ -36,6 +36,15 @@ interface PermissionGroupDef {
   readonly permissions: readonly AdminPermission[];
 }
 
+interface PendingPermissionSave {
+  readonly targetId: string;
+  readonly version: string;
+  readonly permissions: readonly string[];
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+  readonly sequence: number;
+}
+
 const PERMISSION_GROUPS: readonly PermissionGroupDef[] = [
   {
     id: 'overview',
@@ -81,6 +90,7 @@ const PERMISSION_GROUPS: readonly PermissionGroupDef[] = [
             variant="secondary"
             data-testid="permissions-refresh"
             [loading]="loadingTarget()"
+            [blocked]="saving()"
             (click)="loadTargetPermissions(loadedTargetId())"
           >
             <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
@@ -112,6 +122,7 @@ const PERMISSION_GROUPS: readonly PermissionGroupDef[] = [
               id="perm-account-select"
               class="oc-input"
               data-testid="permissions-account-select"
+              [disabled]="saving()"
               [value]="targetInput()"
               (change)="onAccountPicked($event)"
             >
@@ -136,8 +147,9 @@ const PERMISSION_GROUPS: readonly PermissionGroupDef[] = [
               dir="ltr"
               class="oc-input"
               data-testid="permissions-target-input"
+              [disabled]="saving()"
               [value]="targetInput()"
-              (input)="targetInput.set(inputValue($event))"
+              (input)="onTargetInput($event)"
             />
             <small class="oc-metadata">{{ 'admin.permissionsTargetIdHint' | t }}</small>
           </div>
@@ -145,15 +157,26 @@ const PERMISSION_GROUPS: readonly PermissionGroupDef[] = [
             ocButton
             data-testid="permissions-load-btn"
             [loading]="loadingTarget()"
+            [blocked]="saving()"
             (click)="loadFromInput()"
           >
             {{ 'admin.permissionsLoadTarget' | t }}
           </button>
         </div>
+
+        @if (hasTargetInputMismatch()) {
+          <oc-notice tone="warning" data-testid="permissions-target-mismatch">
+            {{ 'admin.permissionsTargetMismatch' | t }}
+          </oc-notice>
+        }
       </section>
 
       @if (loadingCatalog() || loadingTarget()) {
-        <oc-state state="loading" [label]="'common.loading' | t" />
+        <oc-state
+          state="loading"
+          [label]="(loadingTarget() ? 'admin.permissionsLoadingTarget' : 'common.loading') | t"
+          data-testid="permissions-loading"
+        />
       } @else if (loadError()) {
         <oc-state
           state="error"
@@ -161,15 +184,17 @@ const PERMISSION_GROUPS: readonly PermissionGroupDef[] = [
           [actionLabel]="'common.retry' | t"
           (action)="loadTargetPermissions(loadedTargetId())"
         />
-      } @else if (serverSet(); as current) {
+      } @else if (hasMatchedLoadedData() && serverSet(); as current) {
         <section class="oc-panel oc-stack" data-testid="permissions-editor">
           <div class="oc-row oc-between target-summary">
             <div class="oc-stack">
               <strong class="oc-row">
                 <svg lucideShield [size]="18" aria-hidden="true"></svg>
-                <bdi dir="ltr">{{ targetEmail() || loadedTargetId() }}</bdi>
+                <bdi dir="ltr">{{ targetEmail() || loadedDataOwnerId() }}</bdi>
               </strong>
-              <code dir="ltr" class="oc-metadata">{{ loadedTargetId() }}</code>
+              <code dir="ltr" class="oc-metadata" data-testid="permissions-loaded-target-id">{{
+                loadedDataOwnerId()
+              }}</code>
             </div>
             <div class="oc-row">
               <span class="pill" data-testid="permissions-assigned-count">
@@ -262,7 +287,7 @@ const PERMISSION_GROUPS: readonly PermissionGroupDef[] = [
               ocButton
               data-testid="permissions-save-btn"
               [loading]="saving()"
-              [blocked]="isSelfTarget() || !hasPendingChanges() || saving()"
+              [blocked]="!canSubmitSave()"
               (click)="openSaveConfirm()"
             >
               {{ 'admin.permissionsSaveAction' | t }}
@@ -271,7 +296,7 @@ const PERMISSION_GROUPS: readonly PermissionGroupDef[] = [
               ocButton
               variant="secondary"
               data-testid="permissions-reset-btn"
-              [blocked]="!hasPendingChanges() || saving()"
+              [blocked]="!hasPendingChanges() || saving() || loadingTarget()"
               (click)="resetDraft()"
             >
               {{ 'admin.permissionsResetAction' | t }}
@@ -288,28 +313,36 @@ const PERMISSION_GROUPS: readonly PermissionGroupDef[] = [
       [cancelLabel]="'common.cancel' | t"
       [confirmLabel]="'admin.permissionsSaveAction' | t"
       (confirmed)="confirmSave()"
+      (closed)="pendingSave.set(null)"
     >
-      <div class="oc-stack">
-        <p>{{ 'admin.permissionsConfirmBody' | t }}</p>
-        @if (pendingAdded().length) {
-          <p>
-            <strong
-              >{{ 'admin.permissionsPendingAdded' | t: { count: pendingAdded().length } }}:</strong
-            >
-            <code dir="ltr">{{ pendingAdded().join(', ') }}</code>
+      @if (pendingSave(); as snapshot) {
+        <div class="oc-stack">
+          <p>{{ 'admin.permissionsConfirmBody' | t }}</p>
+          <p class="oc-metadata">
+            <code dir="ltr">{{ snapshot.targetId }}</code>
           </p>
-        }
-        @if (pendingRemoved().length) {
-          <p>
-            <strong
-              >{{
-                'admin.permissionsPendingRemoved' | t: { count: pendingRemoved().length }
-              }}:</strong
-            >
-            <code dir="ltr">{{ pendingRemoved().join(', ') }}</code>
-          </p>
-        }
-      </div>
+          @if (snapshot.added.length) {
+            <p>
+              <strong
+                >{{
+                  'admin.permissionsPendingAdded' | t: { count: snapshot.added.length }
+                }}:</strong
+              >
+              <code dir="ltr">{{ snapshot.added.join(', ') }}</code>
+            </p>
+          }
+          @if (snapshot.removed.length) {
+            <p>
+              <strong
+                >{{
+                  'admin.permissionsPendingRemoved' | t: { count: snapshot.removed.length }
+                }}:</strong
+              >
+              <code dir="ltr">{{ snapshot.removed.join(', ') }}</code>
+            </p>
+          }
+        </div>
+      }
     </oc-modal>
   `,
   styles: `
@@ -423,8 +456,10 @@ export class AdminPermissionsPage implements OnInit, OnDestroy {
   protected readonly loadedAccounts = signal<readonly AccountInfoModel[]>([]);
   protected readonly targetInput = signal('');
   protected readonly loadedTargetId = signal('');
+  protected readonly loadedDataOwnerId = signal('');
   protected readonly serverSet = signal<PermissionSetModel | null>(null);
   protected readonly draftPermissions = signal<readonly string[]>([]);
+  protected readonly pendingSave = signal<PendingPermissionSave | null>(null);
 
   protected readonly loadingCatalog = signal(true);
   protected readonly loadingTarget = signal(false);
@@ -433,12 +468,26 @@ export class AdminPermissionsPage implements OnInit, OnDestroy {
   protected readonly feedbackMessage = signal('');
   protected readonly feedbackTone = signal<'success' | 'danger' | 'warning' | 'info'>('info');
 
+  protected readonly hasMatchedLoadedData = computed(
+    () =>
+      !!this.loadedTargetId() &&
+      this.loadedDataOwnerId() === this.loadedTargetId() &&
+      this.serverSet() !== null &&
+      !this.loadingTarget(),
+  );
+
+  protected readonly hasTargetInputMismatch = computed(() => {
+    const owner = this.loadedDataOwnerId();
+    const typed = this.targetInput().trim();
+    return !!owner && !!typed && typed !== owner;
+  });
+
   protected readonly isSelfTarget = computed(
-    () => !!this.loadedTargetId() && this.session.account()?.id === this.loadedTargetId(),
+    () => !!this.loadedDataOwnerId() && this.session.account()?.id === this.loadedDataOwnerId(),
   );
 
   protected readonly targetEmail = computed(() => {
-    const id = this.loadedTargetId();
+    const id = this.loadedDataOwnerId();
     if (!id) return '';
     return this.loadedAccounts().find((a) => a.id === id)?.email ?? '';
   });
@@ -469,14 +518,28 @@ export class AdminPermissionsPage implements OnInit, OnDestroy {
     () => this.pendingAdded().length > 0 || this.pendingRemoved().length > 0,
   );
 
+  protected readonly canSubmitSave = computed(
+    () =>
+      this.hasMatchedLoadedData() &&
+      !this.hasTargetInputMismatch() &&
+      !this.isSelfTarget() &&
+      this.hasPendingChanges() &&
+      !this.saving() &&
+      !this.loadingTarget(),
+  );
+
+  private loadSequence = 0;
+  private targetLoadSub?: Subscription;
+  private saveSub?: Subscription;
   private readonly subs = new Set<Subscription>();
   private readonly unregister: () => void;
 
   constructor() {
     this.unregister = this.lifecycle.register(() => {
-      this.cancelSubs();
-      this.serverSet.set(null);
-      this.draftPermissions.set([]);
+      this.loadSequence++;
+      this.cancelAllSubs();
+      this.clearLoadedState();
+      this.loadedTargetId.set('');
       this.loadedAccounts.set([]);
     });
   }
@@ -490,19 +553,35 @@ export class AdminPermissionsPage implements OnInit, OnDestroy {
     }
   }
 
-  protected inputValue(event: Event): string {
-    return (event.target as HTMLInputElement).value;
+  protected onTargetInput(event: Event): void {
+    if (this.saving()) return;
+    const value = (event.target as HTMLInputElement).value;
+    this.targetInput.set(value);
+    if (value.trim() !== this.loadedDataOwnerId()) {
+      this.pendingSave.set(null);
+    }
   }
 
   protected onAccountPicked(event: Event): void {
+    if (this.saving()) return;
     const id = (event.target as HTMLSelectElement).value.trim();
     this.targetInput.set(id);
-    if (id && UUID_RE.test(id)) {
+    if (!id) {
+      this.loadSequence++;
+      this.targetLoadSub?.unsubscribe();
+      this.targetLoadSub = undefined;
+      this.loadedTargetId.set('');
+      this.loadingTarget.set(false);
+      this.clearLoadedState();
+      return;
+    }
+    if (UUID_RE.test(id)) {
       this.loadTargetPermissions(id);
     }
   }
 
   protected loadFromInput(): void {
+    if (this.saving()) return;
     const id = this.targetInput().trim();
     if (!UUID_RE.test(id)) {
       this.feedbackTone.set('warning');
@@ -514,6 +593,7 @@ export class AdminPermissionsPage implements OnInit, OnDestroy {
   }
 
   protected canTogglePermission(perm: AdminPermission): boolean {
+    if (!this.hasMatchedLoadedData() || this.saving() || this.loadingTarget()) return false;
     if (this.isSelfTarget()) return false;
     if (perm === 'permissions.manage') return false;
     return this.permissions.hasPermission(perm);
@@ -531,6 +611,7 @@ export class AdminPermissionsPage implements OnInit, OnDestroy {
   }
 
   protected resetDraft(): void {
+    if (!this.hasMatchedLoadedData() || this.saving() || this.loadingTarget()) return;
     const current = this.serverSet();
     if (!current) return;
     this.draftPermissions.set([...current.permissions]);
@@ -545,14 +626,10 @@ export class AdminPermissionsPage implements OnInit, OnDestroy {
   }
 
   protected openSaveConfirm(): void {
-    if (this.isSelfTarget() || !this.hasPendingChanges() || this.saving()) return;
-    this.confirmModal().open();
-  }
-
-  protected confirmSave(): void {
-    const targetId = this.loadedTargetId();
+    if (!this.canSubmitSave()) return;
+    const targetId = this.loadedDataOwnerId();
     const server = this.serverSet();
-    if (!targetId || !server || this.isSelfTarget() || this.saving()) return;
+    if (!targetId || !server || targetId !== this.loadedTargetId()) return;
 
     // Preserve immutable permissions unconditionally even if disabled checkboxes cannot be toggled.
     const immutableExisting = server.permissions.filter(
@@ -563,51 +640,123 @@ export class AdminPermissionsPage implements OnInit, OnDestroy {
     );
     const payloadPermissions = [...new Set([...immutableExisting, ...mutableSelected])].sort();
 
+    this.pendingSave.set({
+      targetId,
+      version: server.version,
+      permissions: payloadPermissions,
+      added: [...this.pendingAdded()],
+      removed: [...this.pendingRemoved()],
+      sequence: this.loadSequence,
+    });
+    this.confirmModal().open();
+  }
+
+  protected confirmSave(): void {
+    const snapshot = this.pendingSave();
+    this.pendingSave.set(null);
+    if (!snapshot || this.saving() || this.loadingTarget()) return;
+
+    // Guard against stale confirmation dialogs or target drift.
+    if (
+      snapshot.sequence !== this.loadSequence ||
+      snapshot.targetId !== this.loadedTargetId() ||
+      snapshot.targetId !== this.loadedDataOwnerId() ||
+      snapshot.version !== this.serverSet()?.version ||
+      this.hasTargetInputMismatch() ||
+      this.session.account()?.id === snapshot.targetId
+    ) {
+      return;
+    }
+
+    const requestSequence = snapshot.sequence;
     this.saving.set(true);
     this.feedbackMessage.set('');
-    const sub = this.admin
-      .assignAccountPermissions(targetId, {
-        permissions: payloadPermissions,
-        version: server.version,
+    this.saveSub?.unsubscribe();
+    this.saveSub = this.admin
+      .assignAccountPermissions(snapshot.targetId, {
+        permissions: [...snapshot.permissions],
+        version: snapshot.version,
       })
       .subscribe({
         next: (updated) => {
           this.saving.set(false);
+          if (
+            requestSequence !== this.loadSequence ||
+            this.loadedTargetId() !== snapshot.targetId
+          ) {
+            return;
+          }
           this.serverSet.set(updated);
+          this.loadedDataOwnerId.set(snapshot.targetId);
           this.draftPermissions.set([...updated.permissions]);
           this.feedbackTone.set('success');
           this.feedbackMessage.set(this.i18n.t('admin.permissionsSavedBanner'));
         },
         error: (err: unknown) => {
           this.saving.set(false);
+          if (
+            requestSequence !== this.loadSequence ||
+            this.loadedTargetId() !== snapshot.targetId
+          ) {
+            return;
+          }
           const mapped = mapApiError(err);
           if (mapped.status === 409) {
-            this.feedbackTone.set('warning');
-            this.feedbackMessage.set(this.i18n.t('admin.permissionsConflictBanner'));
-            this.loadTargetPermissions(targetId);
+            // Discard obsolete version and reload the authoritative server state.
+            this.loadTargetPermissions(snapshot.targetId, {
+              preserveBanner: {
+                tone: 'warning',
+                message: this.i18n.t('admin.permissionsConflictBanner'),
+              },
+            });
             return;
           }
           this.feedbackTone.set('danger');
           this.feedbackMessage.set(mapped.title || this.i18n.t(fallbackErrorKey(mapped)));
         },
       });
-    this.track(sub);
   }
 
-  protected loadTargetPermissions(targetId: string): void {
-    if (!targetId) return;
-    this.loadedTargetId.set(targetId);
+  protected loadTargetPermissions(
+    targetId: string,
+    options: {
+      preserveBanner?: { tone: 'success' | 'danger' | 'warning' | 'info'; message: string };
+    } = {},
+  ): void {
+    const normalizedId = targetId.trim();
+    if (!normalizedId || this.saving()) return;
+
+    // Supersede and cancel any previous account permission load immediately.
+    const seq = ++this.loadSequence;
+    this.targetLoadSub?.unsubscribe();
+    this.targetLoadSub = undefined;
+    this.pendingSave.set(null);
+
+    this.clearLoadedState();
+    this.loadedTargetId.set(normalizedId);
     this.loadingTarget.set(true);
-    this.loadError.set(false);
-    const sub = this.admin.getAccountPermissions(targetId).subscribe({
+    if (options.preserveBanner) {
+      this.feedbackTone.set(options.preserveBanner.tone);
+      this.feedbackMessage.set(options.preserveBanner.message);
+    } else {
+      this.feedbackMessage.set('');
+    }
+
+    this.targetLoadSub = this.admin.getAccountPermissions(normalizedId).subscribe({
       next: (set) => {
+        if (seq !== this.loadSequence || this.loadedTargetId() !== normalizedId) {
+          return;
+        }
         this.serverSet.set(set);
+        this.loadedDataOwnerId.set(normalizedId);
         this.draftPermissions.set([...set.permissions]);
         this.loadingTarget.set(false);
       },
       error: (err: unknown) => {
-        this.serverSet.set(null);
-        this.draftPermissions.set([]);
+        if (seq !== this.loadSequence || this.loadedTargetId() !== normalizedId) {
+          return;
+        }
+        this.clearLoadedState();
         this.loadingTarget.set(false);
         this.loadError.set(true);
         const mapped = mapApiError(err);
@@ -615,7 +764,14 @@ export class AdminPermissionsPage implements OnInit, OnDestroy {
         this.feedbackMessage.set(mapped.title || this.i18n.t(fallbackErrorKey(mapped)));
       },
     });
-    this.track(sub);
+  }
+
+  private clearLoadedState(): void {
+    this.serverSet.set(null);
+    this.loadedDataOwnerId.set('');
+    this.draftPermissions.set([]);
+    this.pendingSave.set(null);
+    this.loadError.set(false);
   }
 
   private loadCatalogAndAccounts(): void {
@@ -648,13 +804,18 @@ export class AdminPermissionsPage implements OnInit, OnDestroy {
     sub.add(() => this.subs.delete(sub));
   }
 
-  private cancelSubs(): void {
+  private cancelAllSubs(): void {
+    this.targetLoadSub?.unsubscribe();
+    this.targetLoadSub = undefined;
+    this.saveSub?.unsubscribe();
+    this.saveSub = undefined;
     for (const sub of this.subs) sub.unsubscribe();
     this.subs.clear();
   }
 
   ngOnDestroy(): void {
+    this.loadSequence++;
     this.unregister();
-    this.cancelSubs();
+    this.cancelAllSubs();
   }
 }

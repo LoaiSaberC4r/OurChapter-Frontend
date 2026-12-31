@@ -119,6 +119,12 @@ async function setupMediaMock(page: Page, ctx: MediaMockContext) {
   await page.route('**/api/v1/auth/login', (route) => route.fulfill({ json: pair(1) }));
   await page.route('**/api/v1/auth/refresh', (route) => route.fulfill({ json: pair(2) }));
   await page.route('**/api/v1/auth/logout', (route) => route.fulfill({ status: 200, body: '' }));
+  await page.route('**/api/v1/me/permissions', (route) =>
+    route.fulfill({ json: { isAdmin: false, permissions: [] } }),
+  );
+  await page.route('**/api/v1/me/features', (route) =>
+    route.fulfill({ json: { generation: true, import: true, bulk: true } }),
+  );
   await page.route('**/api/v1/account', (route) =>
     route.fulfill({
       json: {

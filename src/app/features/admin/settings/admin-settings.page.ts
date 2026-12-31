@@ -11,6 +11,7 @@ import {
 import { LucideRefreshCw, LucideSettings } from '@lucide/angular';
 import { Subscription } from 'rxjs';
 import { Lifecycle } from '@core/auth/lifecycle';
+import { FeatureAvailabilityService } from '@core/features/feature-availability';
 import { fallbackErrorKey, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe, type MessageKey } from '@core/i18n/i18n';
 import {
@@ -29,6 +30,7 @@ import { Modal } from '@shared/ui/modal';
 interface SettingCardRow {
   readonly key: SupportedSettingKey;
   readonly record: CatalogViewModel | null;
+  readonly duplicateCount: number;
   readonly enabled: boolean;
   readonly published: boolean;
   readonly version: number;
@@ -72,6 +74,22 @@ const DEFAULT_NAMES: Readonly<Record<SupportedSettingKey, { en: string; ar: stri
 
       <oc-notice tone="info">{{ 'admin-operations.settingsInfraNotice' | t }}</oc-notice>
 
+      @if (effectiveState() === 'error') {
+        <oc-notice tone="warning" data-testid="settings-effective-error">
+          <div class="oc-row oc-between effective-error-row">
+            <span>{{ 'admin-operations.settingsEffectiveError' | t }}</span>
+            <button
+              ocButton
+              variant="secondary"
+              data-testid="settings-effective-retry"
+              (click)="retryEffective()"
+            >
+              {{ 'common.retry' | t }}
+            </button>
+          </div>
+        </oc-notice>
+      }
+
       @if (feedbackMessage()) {
         <oc-notice
           [tone]="feedbackTone()"
@@ -108,7 +126,7 @@ const DEFAULT_NAMES: Readonly<Record<SupportedSettingKey, { en: string; ar: stri
                   <code dir="ltr" class="oc-metadata">{{ row.key }}</code>
                 </div>
                 @if (row.record) {
-                  <span class="pill">
+                  <span class="pill" [attr.data-testid]="'setting-version-' + row.key">
                     {{ 'admin.versionBadge' | t: { version: row.version } }}
                   </span>
                 }
@@ -116,31 +134,103 @@ const DEFAULT_NAMES: Readonly<Record<SupportedSettingKey, { en: string; ar: stri
 
               <p class="oc-metadata">{{ settingDescKey(row.key) | t }}</p>
 
-              <div class="oc-row badges">
-                <span
-                  class="pill"
-                  [class.ok]="row.enabled"
-                  [class.danger]="!row.enabled"
-                  [attr.data-testid]="'setting-enabled-' + row.key"
+              <dl class="state-matrix oc-stack">
+                <div class="state-row">
+                  <dt>{{ 'admin-operations.settingsConfiguredLabel' | t }}</dt>
+                  <dd>
+                    @if (row.record) {
+                      <span
+                        class="pill"
+                        [class.ok]="row.enabled"
+                        [class.danger]="!row.enabled"
+                        [attr.data-testid]="'setting-enabled-' + row.key"
+                      >
+                        {{
+                          (row.enabled
+                            ? 'admin-operations.settingsEnabled'
+                            : 'admin-operations.settingsDisabled'
+                          ) | t
+                        }}
+                      </span>
+                    } @else {
+                      <span class="pill" [attr.data-testid]="'setting-enabled-' + row.key">
+                        {{ 'admin-operations.settingsMissing' | t }}
+                      </span>
+                    }
+                  </dd>
+                </div>
+
+                <div class="state-row">
+                  <dt>{{ 'admin-operations.settingsPublicationLabel' | t }}</dt>
+                  <dd>
+                    @if (row.record) {
+                      <span
+                        class="pill"
+                        [class.ok]="row.published"
+                        [attr.data-testid]="'setting-published-' + row.key"
+                      >
+                        {{
+                          (row.published
+                            ? 'admin-operations.settingsPublished'
+                            : 'admin-operations.settingsUnpublished'
+                          ) | t
+                        }}
+                      </span>
+                    } @else {
+                      <span class="pill" [attr.data-testid]="'setting-published-' + row.key">
+                        {{ 'admin-operations.settingsNotPublished' | t }}
+                      </span>
+                    }
+                  </dd>
+                </div>
+
+                <div class="state-row">
+                  <dt>{{ 'admin-operations.settingsEffectiveLabel' | t }}</dt>
+                  <dd>
+                    @if (effectiveState() === 'loading' || effectiveState() === 'unknown') {
+                      <span class="pill" [attr.data-testid]="'setting-effective-' + row.key">
+                        {{ 'admin-operations.settingsEffectiveLoading' | t }}
+                      </span>
+                    } @else if (effectiveState() === 'error') {
+                      <span
+                        class="pill warning"
+                        [attr.data-testid]="'setting-effective-' + row.key"
+                      >
+                        {{ 'admin-operations.settingsEffectiveUnavailable' | t }}
+                      </span>
+                    } @else {
+                      <span
+                        class="pill"
+                        [class.ok]="effectiveEnabled(row.key)"
+                        [class.danger]="!effectiveEnabled(row.key)"
+                        [attr.data-testid]="'setting-effective-' + row.key"
+                      >
+                        {{ effectiveLabelKey(row) | t }}
+                      </span>
+                    }
+                  </dd>
+                </div>
+              </dl>
+
+              @if (row.record && !row.enabled && !row.published) {
+                <oc-notice
+                  tone="warning"
+                  [attr.data-testid]="'setting-unpublished-disabled-' + row.key"
+                >
+                  {{ 'admin-operations.settingsUnpublishedDisabledNote' | t }}
+                </oc-notice>
+              }
+
+              @if (row.duplicateCount > 1) {
+                <oc-notice
+                  tone="warning"
+                  [attr.data-testid]="'setting-duplicate-warning-' + row.key"
                 >
                   {{
-                    (row.enabled
-                      ? 'admin-operations.settingsEnabled'
-                      : 'admin-operations.settingsDisabled'
-                    ) | t
+                    'admin-operations.settingsDuplicateWarning' | t: { count: row.duplicateCount }
                   }}
-                </span>
-                @if (row.record) {
-                  <span class="pill" [class.ok]="row.published">
-                    {{
-                      (row.published
-                        ? 'admin-operations.settingsPublished'
-                        : 'admin-operations.settingsUnpublished'
-                      ) | t
-                    }}
-                  </span>
-                }
-              </div>
+                </oc-notice>
+              }
 
               <div class="oc-row actions">
                 @if (row.record) {
@@ -202,16 +292,23 @@ const DEFAULT_NAMES: Readonly<Record<SupportedSettingKey, { en: string; ar: stri
       (closed)="pendingChange.set(null)"
     >
       @if (pendingChange(); as change) {
-        <p data-testid="setting-confirm-body">
-          {{
-            'admin-operations.settingsConfirmBody'
-              | t
-                : {
-                    name: settingName(change.row.key),
-                    state: stateSummary(change.nextEnabled, change.nextPublished),
-                  }
-          }}
-        </p>
+        <div class="oc-stack">
+          <p data-testid="setting-confirm-body">
+            {{
+              'admin-operations.settingsConfirmBody'
+                | t
+                  : {
+                      name: settingName(change.row.key),
+                      state: stateSummary(change.nextEnabled, change.nextPublished),
+                    }
+            }}
+          </p>
+          @if (!change.nextEnabled && !change.nextPublished) {
+            <oc-notice tone="warning" data-testid="setting-unpublish-warning">
+              {{ 'admin-operations.settingsUnpublishDisabledWarning' | t }}
+            </oc-notice>
+          }
+        </div>
       }
     </oc-modal>
   `,
@@ -226,15 +323,40 @@ const DEFAULT_NAMES: Readonly<Record<SupportedSettingKey, { en: string; ar: stri
       color: var(--muted);
       margin: 0;
     }
+    .effective-error-row {
+      gap: var(--s3);
+      flex-wrap: wrap;
+      align-items: center;
+    }
     .settings-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
       gap: var(--s4);
     }
     .setting-card {
       gap: var(--s3);
     }
-    .badges,
+    .state-matrix {
+      margin: 0;
+      padding: var(--s3);
+      border-radius: var(--r12);
+      background: var(--surface-alt);
+      gap: var(--s2);
+    }
+    .state-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--s2);
+    }
+    .state-row dt {
+      font-size: 0.8125rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .state-row dd {
+      margin: 0;
+    }
     .actions {
       gap: var(--s2);
       flex-wrap: wrap;
@@ -254,10 +376,15 @@ const DEFAULT_NAMES: Readonly<Record<SupportedSettingKey, { en: string; ar: stri
       color: var(--danger);
       border-color: var(--danger);
     }
+    .pill.warning {
+      color: var(--warning, #9a6700);
+      border-color: var(--warning, #9a6700);
+    }
   `,
 })
 export class AdminSettingsPage implements OnInit, OnDestroy {
   private readonly admin = inject(AdminDomain);
+  private readonly features = inject(FeatureAvailabilityService);
   private readonly lifecycle = inject(Lifecycle);
   private readonly i18n = inject(I18n);
 
@@ -271,22 +398,28 @@ export class AdminSettingsPage implements OnInit, OnDestroy {
   protected readonly feedbackTone = signal<'success' | 'danger' | 'warning' | 'info'>('info');
   protected readonly pendingChange = signal<PendingSettingChange | null>(null);
 
+  protected readonly effectiveState = this.features.state;
+
   protected readonly rows = computed<readonly SettingCardRow[]>(() => {
-    const byKey = new Map<SupportedSettingKey, CatalogViewModel>();
+    const grouped = new Map<SupportedSettingKey, CatalogViewModel[]>();
     for (const item of this.rawSettings()) {
       const parsed = parseFeatureSetting(item.definition);
-      if (parsed && !byKey.has(parsed.key)) {
-        byKey.set(parsed.key, item);
+      if (parsed) {
+        const list = grouped.get(parsed.key) ?? [];
+        list.push(item);
+        grouped.set(parsed.key, list);
       }
     }
     return SUPPORTED_SETTING_KEYS.map((key) => {
-      const record = byKey.get(key) ?? null;
+      const records = grouped.get(key) ?? [];
+      const record = records[0] ?? null;
       const parsed = record ? parseFeatureSetting(record.definition) : null;
       return {
         key,
         record,
+        duplicateCount: records.length,
         enabled: parsed?.enabled ?? true,
-        published: record?.published ?? true,
+        published: record?.published ?? false,
         version: record ? adminNumeric(record.version) : 0,
         extra: parsed?.extra ?? {},
       };
@@ -312,6 +445,7 @@ export class AdminSettingsPage implements OnInit, OnDestroy {
     this.activeSub?.unsubscribe();
     this.loading.set(true);
     this.loadError.set(false);
+    void this.features.refresh();
     this.activeSub = this.admin.listSettings().subscribe({
       next: (items) => {
         this.rawSettings.set(items);
@@ -323,6 +457,24 @@ export class AdminSettingsPage implements OnInit, OnDestroy {
         this.loading.set(false);
       },
     });
+  }
+
+  protected retryEffective(): void {
+    void this.features.refresh();
+  }
+
+  protected effectiveEnabled(key: SupportedSettingKey): boolean {
+    return this.features.features()?.[key] === true;
+  }
+
+  protected effectiveLabelKey(row: SettingCardRow): MessageKey {
+    if (!this.effectiveEnabled(row.key)) {
+      return 'admin-operations.settingsEffectiveDisabled';
+    }
+    if (!row.record || !row.published) {
+      return 'admin-operations.settingsEffectiveEnabledDefault';
+    }
+    return 'admin-operations.settingsEffectiveEnabled';
   }
 
   protected settingNameKey(key: SupportedSettingKey): MessageKey {

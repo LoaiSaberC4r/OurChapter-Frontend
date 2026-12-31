@@ -9,6 +9,7 @@ import {
   OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { FeatureAvailabilityService } from '@core/features/feature-availability';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { PrivateRequests } from '@core/operations/private-requests';
 import { MemoriesDomain, MemoryComposerHandoff } from '@domains/memories/index';
@@ -35,7 +36,24 @@ export interface BulkRow {
         </button>
       }
     </div>
-    @if (uncertain()) {
+    @if (bulkDisabled()) {
+      <div class="sheet" data-testid="bulk-feature-disabled">
+        <p role="status">{{ 'memories.bulkDisabled' | t }}</p>
+      </div>
+    } @else if (bulkUnavailable()) {
+      <div class="sheet" data-testid="bulk-feature-error">
+        <p role="alert">
+          {{ 'errors.featureAvailabilityError' | t }}
+          <button
+            type="button"
+            data-testid="bulk-feature-retry"
+            (click)="retryFeatureAvailability()"
+          >
+            {{ 'common.retry' | t }}
+          </button>
+        </p>
+      </div>
+    } @else if (uncertain()) {
       <div class="sheet">
         <p role="status">{{ 'memories.uncertainBulk' | t }}</p>
         @for (name of names.values(); track $index) {
@@ -78,7 +96,12 @@ export interface BulkRow {
             /></label>
           }
         }
-        <button class="accent" (click)="submit()" [disabled]="io.busy() || !valid()">
+        <button
+          class="accent"
+          data-testid="bulk-apply-btn"
+          (click)="submit()"
+          [disabled]="io.busy() || !valid() || !bulkEnabled()"
+        >
           {{ 'memories.apply' | t }}
         </button>
       </div>
@@ -150,10 +173,18 @@ export interface BulkRow {
 })
 export class BulkPanel implements OnInit {
   private readonly handoff = inject(MemoryComposerHandoff);
+  readonly features = inject(FeatureAvailabilityService);
+  readonly bulkEnabled = computed(() => this.features.isEnabled('bulk'));
+  readonly bulkDisabled = computed(() => this.features.isConfirmedDisabled('bulk'));
+  readonly bulkUnavailable = computed(() => this.features.state() === 'error');
   ngOnInit() {
+    void this.features.load();
     const pending = this.handoff.pendingBulk.get(this.restore());
     if (pending) this.resume(pending);
     else this.lookup();
+  }
+  retryFeatureAvailability() {
+    void this.features.refresh();
   }
   readonly history = signal<string[]>([]);
   historyOffset = 0;
@@ -277,6 +308,12 @@ export class BulkPanel implements OnInit {
     return tags.length > 0 && tags.length <= 100 && tags.every((t) => t.length <= 100);
   }
   submit() {
+    if (!this.bulkEnabled()) {
+      this.io.error.set(
+        this.bulkUnavailable() ? 'errors.featureAvailabilityError' : 'memories.bulkDisabled',
+      );
+      return;
+    }
     const rows = this.selection();
     const action = this.restore() ? 'restore' : this.action;
     if (
@@ -328,6 +365,13 @@ export class BulkPanel implements OnInit {
         this.poll();
       },
       (error) => {
+        if (error.code === 'feature.disabled') {
+          ticket.discard();
+          this.uncertain.set(false);
+          this.io.error.set('memories.bulkDisabled');
+          void this.features.refresh();
+          return;
+        }
         if (error.status === 0 || error.status >= 500) {
           this.uncertain.set(true);
           if (!replay) this.ticket = ticket;

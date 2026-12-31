@@ -1,9 +1,10 @@
 import { present } from './model';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { LucideCheck } from '@lucide/angular';
 import { switchMap, timer } from 'rxjs';
+import { FeatureAvailabilityService } from '@core/features/feature-availability';
 import { TranslatePipe } from '@core/i18n/i18n';
 import { Jobs } from '@core/operations/jobs';
 import { MemoriesDomain, type MemoryCardModel } from '@domains/memories/index';
@@ -222,7 +223,15 @@ export class Wizard extends Surface {
   private memories = inject(MemoriesDomain);
   private categories = inject(CategoriesDomain);
   private jobs = inject(Jobs);
-  readonly step = signal(this.router.currentNavigation()?.extras.state?.['quick'] ? 1 : 0);
+  readonly features = inject(FeatureAvailabilityService);
+  readonly generationEnabled = computed(() => this.features.isEnabled('generation'));
+  readonly generationDisabled = computed(() => this.features.isConfirmedDisabled('generation'));
+  readonly generationUnavailable = computed(() => this.features.state() === 'error');
+  readonly generationChecking = computed(
+    () => this.features.state() === 'unknown' || this.features.state() === 'loading',
+  );
+  readonly step = signal(0);
+  private readonly requestedQuick = !!this.router.currentNavigation()?.extras.state?.['quick'];
   readonly quick = signal(true);
   readonly choices = [
     { title: 'books.quick', hint: 'books.quickHint', action: 'books.quickAction' },
@@ -288,6 +297,21 @@ export class Wizard extends Surface {
   private categoriesLoaded = false;
   constructor() {
     super();
+    void this.features.load().then((state) => {
+      if (
+        this.requestedQuick &&
+        state === 'ready' &&
+        this.generationEnabled() &&
+        this.step() === 0
+      ) {
+        this.start(1);
+      }
+    });
+    effect(() => {
+      if (this.generationDisabled() && this.quick() && this.step() > 0 && !this.job()) {
+        untracked(() => this.step.set(0));
+      }
+    });
     this.io.read(
       this.api.request('GET /api/v1/books/generation/jobs', {}),
       (p) => this.pending.set(p),
@@ -435,7 +459,11 @@ export class Wizard extends Surface {
         ]);
     }
   }
+  retryFeatureAvailability() {
+    void this.features.refresh();
+  }
   start(n: number) {
+    if (n === 1 && !this.generationEnabled()) return;
     this.step.set(n);
     this.quick.set(n === 1);
     if (n === 1) {
@@ -465,6 +493,14 @@ export class Wizard extends Surface {
       this.step.set(4);
       return;
     }
+    if (!this.generationEnabled()) {
+      this.io.error.set(
+        this.generationUnavailable()
+          ? 'errors.featureAvailabilityError'
+          : 'books.generationDisabled',
+      );
+      return;
+    }
     const data = {
       title: this.title(),
       description: this.description(),
@@ -487,6 +523,11 @@ export class Wizard extends Surface {
           this.send(
             this.commands.prepare('POST /api/v1/books/generation/jobs', { body: data }),
             (r) => this.watch(r.id),
+            (error) => {
+              if (error.code === 'feature.disabled') {
+                this.io.error.set('books.generationDisabled');
+              }
+            },
           );
       }),
     );

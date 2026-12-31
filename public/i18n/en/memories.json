@@ -414,5 +414,6 @@
   "expiredFilters": "Your previous filters expired. Choose them again to narrow the results.",
   "linkedBook": "Linked book preview",
   "pageOf": "Page {page} of {total}",
-  "noExtract": "This page has no text or photo preview."
+  "noExtract": "This page has no text or photo preview.",
+  "bulkDisabled": "Bulk memory operations are currently disabled by platform settings. Individual memory actions remain available."
 }
