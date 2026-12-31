@@ -2,7 +2,14 @@ import { Component, inject } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
-@Component({ selector: 'oc-root', imports: [RouterOutlet], template: '<router-outlet />' })
+import { TranslatePipe } from '@core/i18n/i18n';
+import { ToastHost } from '@shared/ui/toast-host';
+
+@Component({
+  selector: 'oc-root',
+  imports: [RouterOutlet, TranslatePipe, ToastHost],
+  template: `<router-outlet /><oc-toast-host [dismissLabel]="'common.close' | t" />`,
+})
 export class App {
   constructor() {
     inject(Router)

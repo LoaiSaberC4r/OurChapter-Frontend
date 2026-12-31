@@ -18,40 +18,46 @@ const publicInfo = (title: RouteInfo['title']): RouteInfo => ({
 export const AUTH_ROUTES: Routes = [
   {
     path: '',
-    pathMatch: 'full',
-    redirectTo: 'login',
-  },
-  {
-    path: 'register',
-    canActivate: [authorize],
-    loadComponent: () => import('./register.page').then((m) => m.RegisterPage),
-    title: 'auth.registerTitle',
-    data: guestInfo('auth.registerTitle'),
-  },
-  {
-    path: 'verify',
-    loadComponent: () => import('./verify.page').then((m) => m.VerifyPage),
-    title: 'auth.verifyTitle',
-    data: publicInfo('auth.verifyTitle'),
-  },
-  {
-    path: 'login',
-    canActivate: [authorize],
-    loadComponent: () => import('./login.page').then((m) => m.LoginPage),
-    title: 'auth.loginTitle',
-    data: guestInfo('auth.loginTitle'),
-  },
-  {
-    path: '2fa',
-    canActivate: [authorize],
-    loadComponent: () => import('./two-factor.page').then((m) => m.TwoFactorPage),
-    title: 'auth.twoFactorTitle',
-    data: guestInfo('auth.twoFactorTitle'),
-  },
-  {
-    path: 'reset',
-    loadComponent: () => import('./reset.page').then((m) => m.ResetPage),
-    title: 'auth.resetTitle',
-    data: publicInfo('auth.resetTitle'),
+    loadComponent: () => import('./living-book-shell').then((m) => m.LivingBookShell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        redirectTo: 'login',
+      },
+      {
+        path: 'register',
+        canActivate: [authorize],
+        loadComponent: () => import('./register.page').then((m) => m.RegisterPage),
+        title: 'auth.registerTitle',
+        data: guestInfo('auth.registerTitle'),
+      },
+      {
+        path: 'verify',
+        loadComponent: () => import('./verify.page').then((m) => m.VerifyPage),
+        title: 'auth.verifyTitle',
+        data: publicInfo('auth.verifyTitle'),
+      },
+      {
+        path: 'login',
+        canActivate: [authorize],
+        loadComponent: () => import('./login.page').then((m) => m.LoginPage),
+        title: 'auth.loginTitle',
+        data: guestInfo('auth.loginTitle'),
+      },
+      {
+        path: '2fa',
+        canActivate: [authorize],
+        loadComponent: () => import('./two-factor.page').then((m) => m.TwoFactorPage),
+        title: 'auth.twoFactorTitle',
+        data: guestInfo('auth.twoFactorTitle'),
+      },
+      {
+        path: 'reset',
+        loadComponent: () => import('./reset.page').then((m) => m.ResetPage),
+        title: 'auth.resetTitle',
+        data: publicInfo('auth.resetTitle'),
+      },
+    ],
   },
 ];

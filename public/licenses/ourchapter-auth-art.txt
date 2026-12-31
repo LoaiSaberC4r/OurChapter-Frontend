@@ -1,0 +1,11 @@
+OurChapter Authentication Experience Demonstration Artwork
+==========================================================
+
+The photographs under public/assets/auth/ (memory-sunset.webp, memory-morning.webp,
+and memory-lanterns.webp) and the bespoke inline SVG book/emblem/object illustrations
+in src/app/features/auth/book-artwork.ts are original synthetic demonstration assets
+created exclusively for OurChapter (OC-DESIGN-002 — The Opening Chapter).
+
+They contain no private user memories, no identifiable human faces, no third-party
+trademarks, and no copyrighted stock photography. They are served strictly from the
+application's own origin ('self') in compliance with ADR 003.

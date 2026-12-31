@@ -4,6 +4,7 @@ import {
   ElementRef,
   inject,
   OnDestroy,
+  OnInit,
   signal,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -13,9 +14,11 @@ import { applyFieldErrors, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { AccountDomain } from '@domains/account/index';
 import { Field } from '@shared/forms/fields';
+import { MotionPreferencesService } from '@shared/motion/motion';
 import { Button } from '@shared/ui/buttons';
-import { NoticeView } from '@shared/ui/feedback';
+import { NoticeView, ToastService } from '@shared/ui/feedback';
 import { emailValidator, normalizeCode } from '@shared/utils/validators';
+import { AuthBookStateService } from './auth-book.state';
 import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-helpers';
 
 @Component({
@@ -23,10 +26,11 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
   imports: [ReactiveFormsModule, RouterLink, TranslatePipe, Field, Button, NoticeView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="auth-card oc-stack oc-panel" aria-labelledby="verify-heading">
-      <div class="oc-stack heading-group">
+    <section class="oc-book-form-page" aria-labelledby="verify-heading">
+      <div class="oc-book-page-header">
+        <span class="oc-book-chapter-kicker">{{ 'auth.chapterVerifyBadge' | t }}</span>
         <h1 id="verify-heading">{{ 'auth.verifyTitle' | t }}</h1>
-        <p class="lead">{{ 'auth.verifySubtitle' | t }}</p>
+        <p class="oc-book-lead">{{ 'auth.verifySubtitle' | t }}</p>
       </div>
 
       @if (infoMessage()) {
@@ -82,37 +86,26 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
         </div>
       </form>
 
-      <footer class="auth-links oc-row oc-between">
-        <a routerLink="/auth/login">{{ 'auth.verifyBackToLogin' | t }}</a>
-        <a routerLink="/auth/register">{{ 'auth.createAccount' | t }}</a>
+      <footer class="oc-book-links">
+        <div class="oc-row oc-between">
+          <a routerLink="/auth/login">{{ 'auth.verifyBackToLogin' | t }}</a>
+          <a routerLink="/auth/register">{{ 'auth.createAccount' | t }}</a>
+        </div>
       </footer>
     </section>
   `,
   styles: `
-    .auth-card {
-      max-inline-size: 30rem;
-      margin-inline: auto;
-      padding: clamp(1.25rem, 4vw, 2.5rem);
-    }
-    .heading-group {
-      gap: var(--s2);
-    }
-    .lead {
-      color: var(--muted);
-    }
     .actions {
       gap: var(--s3);
     }
-    .auth-links {
-      padding-block-start: var(--s3);
-      border-block-start: 1px solid var(--border);
-      font-size: 0.9375rem;
-    }
   `,
 })
-export class VerifyPage implements OnDestroy {
+export class VerifyPage implements OnInit, OnDestroy {
   private readonly account = inject(AccountDomain);
   private readonly session = inject(SessionCoordinator);
+  private readonly book = inject(AuthBookStateService);
+  private readonly motion = inject(MotionPreferencesService);
+  private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -126,6 +119,7 @@ export class VerifyPage implements OnDestroy {
       ? this.i18n.t('auth.verifySentNotice')
       : '',
   );
+  private destroyed = false;
 
   protected readonly form = new FormGroup({
     email: new FormControl(this.session.pendingEmail(), {
@@ -137,6 +131,10 @@ export class VerifyPage implements OnDestroy {
       validators: [Validators.required],
     }),
   });
+
+  ngOnInit() {
+    this.book.enterChapter('verify');
+  }
 
   protected emailError() {
     return requiredFieldError(this.form.controls.email, 'auth.validationEmailRequired', this.i18n);
@@ -166,15 +164,24 @@ export class VerifyPage implements OnDestroy {
       this.form.controls.code.setValue('');
       this.session.setPendingEmail(email);
       this.session.setBanner('verified');
+      if (this.destroyed) return;
+      this.book.triggerAction('email-sealed', true);
+      this.toasts.success(this.i18n.t('auth.toastEmailSealed'), { key: 'auth-verify-ok' });
+      if (!this.motion.reduced()) {
+        await new Promise((resolve) => setTimeout(resolve, 360));
+      }
+      if (this.destroyed) return;
       await this.router.navigate(['/auth/login']);
     } catch (error) {
+      if (this.destroyed) return;
       const mapped = mapApiError(error);
       const summary = applyFieldErrors(this.form, mapped);
-      this.errorMessage.set(
+      const message =
         mapped.kind === 'unauthenticated' || mapped.kind === 'throttled'
           ? authApiMessage(mapped, 'auth.verifyDenied', this.i18n)
-          : (summary[0] ?? authApiMessage(mapped, 'auth.verifyDenied', this.i18n)),
-      );
+          : (summary[0] ?? authApiMessage(mapped, 'auth.verifyDenied', this.i18n));
+      this.errorMessage.set(message);
+      this.toasts.error(message, { key: 'auth-verify-error' });
       focusFirstInvalid(this.host.nativeElement);
     } finally {
       this.submitting.set(false);
@@ -194,17 +201,24 @@ export class VerifyPage implements OnDestroy {
     try {
       const email = this.form.controls.email.value.trim();
       await this.account.requestVerification(email);
+      if (this.destroyed) return;
       this.session.setPendingEmail(email);
-      this.infoMessage.set(this.i18n.t('auth.verifyResentNotice'));
+      const notice = this.i18n.t('auth.verifyResentNotice');
+      this.infoMessage.set(notice);
+      this.toasts.info(notice, { key: 'auth-verify-resent' });
     } catch (error) {
+      if (this.destroyed) return;
       const mapped = mapApiError(error);
-      this.errorMessage.set(authApiMessage(mapped, 'errors.failed', this.i18n));
+      const message = authApiMessage(mapped, 'errors.failed', this.i18n);
+      this.errorMessage.set(message);
+      this.toasts.error(message, { key: 'auth-verify-error' });
     } finally {
       this.resending.set(false);
     }
   }
 
   ngOnDestroy() {
+    this.destroyed = true;
     this.form.controls.code.setValue('');
   }
 }

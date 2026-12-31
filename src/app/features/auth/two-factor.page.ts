@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   OnDestroy,
+  OnInit,
   signal,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -14,10 +15,12 @@ import { SessionCoordinator } from '@core/auth/session';
 import { applyFieldErrors, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { Field, type Option } from '@shared/forms/fields';
+import { MotionPreferencesService } from '@shared/motion/motion';
 import { Button } from '@shared/ui/buttons';
-import { NoticeView } from '@shared/ui/feedback';
+import { NoticeView, ToastService } from '@shared/ui/feedback';
 import { Segments } from '@shared/ui/selection';
 import { defaultDeviceLabel, emailValidator, normalizeCode } from '@shared/utils/validators';
+import { AuthBookStateService } from './auth-book.state';
 import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-helpers';
 
 @Component({
@@ -25,10 +28,11 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
   imports: [ReactiveFormsModule, TranslatePipe, Field, Button, NoticeView, Segments],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="auth-card oc-stack oc-panel" aria-labelledby="twofa-heading">
-      <div class="oc-stack heading-group">
+    <section class="oc-book-form-page" aria-labelledby="twofa-heading">
+      <div class="oc-book-page-header">
+        <span class="oc-book-chapter-kicker">{{ 'auth.chapterTwoFactorBadge' | t }}</span>
         <h1 id="twofa-heading">{{ 'auth.twoFactorTitle' | t }}</h1>
-        <p class="lead">{{ 'auth.twoFactorSubtitle' | t }}</p>
+        <p class="oc-book-lead">{{ 'auth.twoFactorSubtitle' | t }}</p>
       </div>
 
       @if (hasInvite()) {
@@ -41,7 +45,7 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
 
       @if (handoffEmail()) {
         <div class="account-pill oc-row">
-          <small class="oc-metadata">{{ 'auth.emailLabel' | t }}:</small>
+          <small class="oc-meta">{{ 'auth.emailLabel' | t }}:</small>
           <bdi dir="ltr">{{ handoffEmail() }}</bdi>
         </div>
       } @else {
@@ -125,20 +129,10 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
     </section>
   `,
   styles: `
-    .auth-card {
-      max-inline-size: 30rem;
-      margin-inline: auto;
-      padding: clamp(1.25rem, 4vw, 2.5rem);
-    }
-    .heading-group {
-      gap: var(--s2);
-    }
-    .lead {
-      color: var(--muted);
-    }
     .account-pill {
       padding: var(--s2) var(--s3);
       background: var(--surface-alt);
+      border: 1px solid var(--border);
       border-radius: var(--r8);
     }
     .mode-form {
@@ -149,9 +143,12 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
     }
   `,
 })
-export class TwoFactorPage implements OnDestroy {
+export class TwoFactorPage implements OnInit, OnDestroy {
   private readonly session = inject(SessionCoordinator);
   private readonly resolver = inject(NavigationResolver);
+  private readonly book = inject(AuthBookStateService);
+  private readonly motion = inject(MotionPreferencesService);
+  private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly host = inject(ElementRef<HTMLElement>);
@@ -183,6 +180,10 @@ export class TwoFactorPage implements OnDestroy {
       validators: [Validators.required],
     }),
   });
+
+  ngOnInit() {
+    this.book.enterChapter('twofa');
+  }
 
   protected emailError() {
     return requiredFieldError(this.form.controls.email, 'auth.validationEmailRequired', this.i18n);
@@ -243,7 +244,9 @@ export class TwoFactorPage implements OnDestroy {
       if (!ok) {
         const member = this.session.membership();
         if (member.kind === 'offline') {
-          this.errorMessage.set(this.i18n.t('errors.offline'));
+          const msg = this.i18n.t('errors.offline');
+          this.errorMessage.set(msg);
+          this.toasts.error(msg, { key: 'auth-twofa-error' });
         } else {
           await this.router.navigate(['/unavailable']);
         }
@@ -253,6 +256,19 @@ export class TwoFactorPage implements OnDestroy {
         returnUrl,
         preferAdmin,
       });
+      if (this.destroyed) return;
+      const isAdminRoute = destination.startsWith('/admin');
+      this.book.triggerAction('guardian-unlocked', !isAdminRoute);
+      if (isAdminRoute) {
+        this.book.beginWorldTransition('admin');
+        this.toasts.success(this.i18n.t('auth.toastAdminSignedIn'), { key: 'auth-twofa-ok' });
+      } else {
+        this.book.beginWorldTransition('member');
+        this.toasts.success(this.i18n.t('auth.toastTwoFactorUnlocked'), { key: 'auth-twofa-ok' });
+        if (!this.motion.reduced()) {
+          await new Promise((resolve) => setTimeout(resolve, 280));
+        }
+      }
       if (this.destroyed) return;
       await this.router.navigateByUrl(destination, {
         replaceUrl: destination.startsWith('/qr/'),
@@ -271,11 +287,12 @@ export class TwoFactorPage implements OnDestroy {
         mapped.code === 'auth.two_factor_required'
           ? 'auth.twoFactorRequired'
           : 'auth.twoFactorDenied';
-      this.errorMessage.set(
+      const message =
         mapped.kind === 'unauthenticated' || mapped.kind === 'throttled'
           ? authApiMessage(mapped, deniedKey, this.i18n)
-          : (summary[0] ?? authApiMessage(mapped, deniedKey, this.i18n)),
-      );
+          : (summary[0] ?? authApiMessage(mapped, deniedKey, this.i18n));
+      this.errorMessage.set(message);
+      this.toasts.error(message, { key: 'auth-twofa-error' });
       this.form.controls.code.setValue('');
       focusFirstInvalid(this.host.nativeElement);
     } finally {
@@ -291,6 +308,7 @@ export class TwoFactorPage implements OnDestroy {
 
   ngOnDestroy() {
     this.destroyed = true;
+    this.book.resetWorldTransition();
     this.clearSensitive();
   }
 }

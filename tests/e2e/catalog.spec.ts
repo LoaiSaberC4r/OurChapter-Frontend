@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 test('catalog confirmation traps focus, handles cancellation and restores focus', async ({
   page,
 }) => {
+  await page.addInitScript(() => localStorage.setItem('oc.locale', 'en'));
   await page.goto('/dev/catalog');
   const open = page.getByRole('button', { name: 'Open dialog', exact: true });
   await open.click();
@@ -27,6 +28,7 @@ test('catalog confirmation traps focus, handles cancellation and restores focus'
 test('local form preserves input, reports validation and requires explicit reset', async ({
   page,
 }) => {
+  await page.addInitScript(() => localStorage.setItem('oc.locale', 'en'));
   await page.goto('/dev/catalog/auth');
   const field = page.getByRole('textbox', { name: 'Email' });
   await field.fill('example');
@@ -47,6 +49,7 @@ test('local form preserves input, reports validation and requires explicit reset
 });
 
 test('keyboard selection, safe lightbox and context invalidation', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('oc.locale', 'en'));
   await page.goto('/dev/catalog/workspace');
   const grid = page.getByRole('tab', { name: 'Grid' });
   await grid.press('ArrowRight');
@@ -71,6 +74,7 @@ test('keyboard selection, safe lightbox and context invalidation', async ({ page
 test('menu keyboard, reversible filters, sorting and file selection stay local', async ({
   page,
 }) => {
+  await page.addInitScript(() => localStorage.setItem('oc.locale', 'en'));
   await page.goto('/dev/catalog');
   const menu = page.locator('oc-menu').getByRole('button');
   await menu.press('Enter');
@@ -98,9 +102,9 @@ test('menu keyboard, reversible filters, sorting and file selection stay local',
 
 test('catalog @axe in English and Arabic', async ({ page }) => {
   await page.goto('/dev/catalog');
-  await expect(page.getByRole('heading', { name: 'Component catalog' })).toBeVisible();
-  for (const language of ['en', 'ar']) {
-    if (language === 'ar') await page.getByTestId('language').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  for (const language of ['ar', 'en']) {
+    if (language === 'en') await page.getByTestId('language').click();
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await page.evaluate(() => document.fonts.ready);
     const result = await new AxeBuilder({ page })

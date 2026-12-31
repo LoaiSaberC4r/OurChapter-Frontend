@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { it, expect } from 'vitest';
 import { I18n, MESSAGES, interpolate, preferred } from './i18n';
-it('prefers saved choices, then browser language and finally English', () => {
+it('preserves explicit saved locale and defaults anonymous visitors to Arabic', () => {
   expect(preferred('en', 'ar')).toBe('en');
+  expect(preferred('ar', 'en-US')).toBe('ar');
   expect(preferred('fr', 'ar-EG')).toBe('ar');
-  expect(preferred(null, 'es')).toBe('en');
+  expect(preferred(null, 'es')).toBe('ar');
 });
 it('Arabic uses all six plural categories and plain interpolation preserves mixed text', () => {
   const forms = { zero: 'z', one: 'o', two: 't', few: 'f', many: 'm', other: 'x' };

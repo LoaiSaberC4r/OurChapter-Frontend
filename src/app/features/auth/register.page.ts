@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   OnDestroy,
+  OnInit,
   signal,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -14,13 +15,15 @@ import { applyFieldErrors, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { AccountDomain } from '@domains/account/index';
 import { Field, type Option } from '@shared/forms/fields';
+import { MotionPreferencesService } from '@shared/motion/motion';
 import { Button } from '@shared/ui/buttons';
-import { NoticeView } from '@shared/ui/feedback';
+import { NoticeView, ToastService } from '@shared/ui/feedback';
 import {
   emailValidator,
   matchControlValidator,
   passwordLengthValidator,
 } from '@shared/utils/validators';
+import { AuthBookStateService } from './auth-book.state';
 import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-helpers';
 
 @Component({
@@ -28,10 +31,11 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
   imports: [ReactiveFormsModule, RouterLink, TranslatePipe, Field, Button, NoticeView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="auth-card oc-stack oc-panel" aria-labelledby="register-heading">
-      <div class="oc-stack heading-group">
+    <section class="oc-book-form-page" aria-labelledby="register-heading">
+      <div class="oc-book-page-header">
+        <span class="oc-book-chapter-kicker">{{ 'auth.chapterRegisterBadge' | t }}</span>
         <h1 id="register-heading">{{ 'auth.registerTitle' | t }}</h1>
-        <p class="lead">{{ 'auth.registerSubtitle' | t }}</p>
+        <p class="oc-book-lead">{{ 'auth.registerSubtitle' | t }}</p>
       </div>
 
       @if (hasInvite()) {
@@ -97,34 +101,21 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
         </button>
       </form>
 
-      <footer class="auth-links oc-row oc-between">
-        <span>{{ 'auth.registerHaveAccount' | t }}</span>
-        <a routerLink="/auth/login">{{ 'auth.signIn' | t }}</a>
+      <footer class="oc-book-links">
+        <div class="oc-row oc-between">
+          <span>{{ 'auth.registerHaveAccount' | t }}</span>
+          <a routerLink="/auth/login">{{ 'auth.signIn' | t }}</a>
+        </div>
       </footer>
     </section>
   `,
-  styles: `
-    .auth-card {
-      max-inline-size: 30rem;
-      margin-inline: auto;
-      padding: clamp(1.25rem, 4vw, 2.5rem);
-    }
-    .heading-group {
-      gap: var(--s2);
-    }
-    .lead {
-      color: var(--muted);
-    }
-    .auth-links {
-      padding-block-start: var(--s3);
-      border-block-start: 1px solid var(--border);
-      font-size: 0.9375rem;
-    }
-  `,
 })
-export class RegisterPage implements OnDestroy {
+export class RegisterPage implements OnInit, OnDestroy {
   private readonly account = inject(AccountDomain);
   private readonly session = inject(SessionCoordinator);
+  private readonly book = inject(AuthBookStateService);
+  private readonly motion = inject(MotionPreferencesService);
+  private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly host = inject(ElementRef<HTMLElement>);
@@ -132,6 +123,7 @@ export class RegisterPage implements OnDestroy {
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal('');
   protected readonly hasInvite = computed(() => !!this.session.pendingInvite());
+  private destroyed = false;
 
   protected readonly form = new FormGroup({
     email: new FormControl('', {
@@ -150,8 +142,8 @@ export class RegisterPage implements OnDestroy {
   });
 
   protected readonly languageOptions = computed<readonly Option[]>(() => [
-    { value: 'en', label: this.i18n.t('auth.languageEn') },
     { value: 'ar', label: this.i18n.t('auth.languageAr') },
+    { value: 'en', label: this.i18n.t('auth.languageEn') },
   ]);
 
   constructor() {
@@ -160,6 +152,10 @@ export class RegisterPage implements OnDestroy {
         this.form.controls.confirmPassword.updateValueAndValidity({ emitEvent: false });
       }
     });
+  }
+
+  ngOnInit() {
+    this.book.enterChapter('register');
   }
 
   protected emailError() {
@@ -199,15 +195,24 @@ export class RegisterPage implements OnDestroy {
       await this.account.register({ email, password, language });
       this.clearSecrets();
       this.session.setPendingEmail(email);
+      if (this.destroyed) return;
+      this.book.triggerAction('register-sealed', true);
+      this.toasts.success(this.i18n.t('auth.toastRegisterSuccess'), { key: 'auth-register-ok' });
+      if (!this.motion.reduced()) {
+        await new Promise((resolve) => setTimeout(resolve, 260));
+      }
+      if (this.destroyed) return;
       await this.router.navigate(['/auth/verify'], { queryParams: { sent: '1' } });
     } catch (error) {
+      if (this.destroyed) return;
       const mapped = mapApiError(error);
       const summary = applyFieldErrors(this.form, mapped);
-      this.errorMessage.set(
+      const message =
         mapped.kind === 'throttled'
           ? authApiMessage(mapped, 'errors.failed', this.i18n)
-          : (summary[0] ?? authApiMessage(mapped, 'errors.failed', this.i18n)),
-      );
+          : (summary[0] ?? authApiMessage(mapped, 'errors.failed', this.i18n));
+      this.errorMessage.set(message);
+      this.toasts.error(message, { key: 'auth-register-error' });
       focusFirstInvalid(this.host.nativeElement);
     } finally {
       this.submitting.set(false);
@@ -220,6 +225,7 @@ export class RegisterPage implements OnDestroy {
   }
 
   ngOnDestroy() {
+    this.destroyed = true;
     this.clearSecrets();
   }
 }

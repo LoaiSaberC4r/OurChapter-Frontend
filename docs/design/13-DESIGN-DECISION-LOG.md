@@ -113,6 +113,32 @@ Every significant design decision **MUST** be recorded here using the standard s
 - **Related References:** [09-RESPONSIVE-AND-ACCESSIBILITY.md](./09-RESPONSIVE-AND-ACCESSIBILITY.md), [11-DESIGN-QUALITY-GATES.md](./11-DESIGN-QUALITY-GATES.md).
 - **Superseded Decision:** N/A.
 
+### DD-007 — Authentication Experience Concept: The Opening Chapter (The Living Book)
+- **Date:** 2026-12-31
+- **Status:** `Approved` *(conceptual direction approved in `OC-DESIGN-002`; visual implementation pending final PO visual review)*
+- **Context:** Authentication is the first practical Mode A expression of the Living Memories Experience constitution.
+- **Decision:** Adopt *The Opening Chapter* (*The Living Book*) across `/auth/*` (`LivingBookShell`, curved Canvas 2D `PageCurlCanvas`, bespoke silver-foil SVG objects, original synthetic photography under `public/assets/auth/`, Mobile Pocket Journal adaptation, and destination-aware *Enter Your World* / Admin transitions) plus shared `MotionPreferencesService`, `LivingText`, and centralized `ToastService` / `ToastHost`.
+- **Rationale:** Establishes a tangible, emotionally resonant benchmark while keeping forms 100% semantic HTML, preserving all existing auth contracts/security (`ADR 003`), and avoiding heavy third-party animation dependencies.
+- **Alternatives Considered:** Polaroid desk layout; full WebGL/Three.js form rendering (rejected for accessibility and bundle constraints).
+- **Scope:** `/auth/*` routes, `src/app/shared/motion/`, `src/app/shared/typography/`, `src/app/shared/ui/feedback.ts` & `toast-host.ts`.
+- **Impact:** Leaves `/onboarding`, `/invite`, `/app/*`, and `/admin/*` visually untouched.
+- **Approval Source:** Product Owner `OC-DESIGN-002` Task Specification & explicit execution authorization (`2026-12-31`).
+- **Related References:** [01-AUTHENTICATION-EXPERIENCE.md](./experiences/01-AUTHENTICATION-EXPERIENCE.md).
+- **Superseded Decision:** Supersedes the Phase 01 plain single-column `AuthLayout` card presentation for `/auth/*` only.
+
+### DD-008 — Arabic First Anonymous Default Language (`CONFLICT-01` Resolution)
+- **Date:** 2026-12-31
+- **Status:** `Approved`
+- **Context:** `OC-DESIGN-001` (§6.11) and `OC-DESIGN-002` (§27) mandate Arabic (`ar`, RTL) as the default application language when no user preference is saved, whereas historical `ADR 004` fell back to English (`en`).
+- **Decision:** Update `preferred()` in `src/app/core/i18n/i18n.ts` and [docs/adr/004-localization.md](../adr/004-localization.md) so anonymous users without a saved `oc.locale` default to `'ar'` (`dir="rtl"`), while preserving explicit `oc.locale` selections and authenticated server account locale.
+- **Rationale:** Makes Arabic genuinely first-class from the very first page load without breaking explicit English users or server-configured profiles.
+- **Alternatives Considered:** Retaining English fallback (rejected as contradicting `OC-DESIGN-002` §27).
+- **Scope:** `src/app/core/i18n/i18n.ts`, `docs/adr/004-localization.md`, and affected default-locale unit/E2E assertions.
+- **Impact:** First visit without `oc.locale` starts in Arabic RTL; language toggle and account profile preferences work identically.
+- **Approval Source:** Product Owner `OC-DESIGN-002` Task Specification (§27) & execution authorization (`2026-12-31`).
+- **Related References:** [docs/adr/004-localization.md](../adr/004-localization.md), `CONFLICT-01`, `DD-P04`.
+- **Superseded Decision:** Supersedes `DD-P04` and the English fallback clause of `ADR 004`.
+
 ---
 
 ## 3. Rejected Decisions
@@ -189,6 +215,19 @@ Every significant design decision **MUST** be recorded here using the standard s
 - **Related References:** [00-DESIGN-INDEX.md](./00-DESIGN-INDEX.md), `CONFLICT-02`.
 - **Superseded Decision:** N/A.
 
+### DD-PR03 — Authentication Candidate Visual Tokens & Self-Hosted Handwritten Fonts
+- **Date:** 2026-12-31
+- **Status:** `Proposed` *(implemented scoped to `/auth/*` in `OC-DESIGN-002`, pending PO visual review before any global promotion)*
+- **Context:** `OC-DESIGN-002` (§20–§21) proposes Midnight Indigo (`#292449`), Deep Indigo (`#4338CA`), Royal Violet (`#7C3AED`), and soft white paper (`#FFFFFF`) alongside handwritten fonts (`Aref Ruqaa` for Arabic, `Caveat` for English, plus existing `Amiri`) for The Opening Chapter.
+- **Decision:** Scope the candidate color tokens strictly to `.oc-book-stage` (`src/styles/_auth-book.scss`) and install self-hosted `@fontsource/aref-ruqaa@6.0.0` + `@fontsource/caveat@6.0.2` (SIL OFL licenses archived in `public/licenses/`) for selective handwritten emotional copy without altering global `tokens.scss` or unrelated pages.
+- **Rationale:** Achieves museum-grade Living Book craftsmanship and WCAG 2.2 AA contrast while respecting `DD-P01`/`DD-P02` boundaries until PO reviews the rendered browser experience.
+- **Alternatives Considered:** Global restyling of `tokens.scss` (rejected as out of scope for `OC-DESIGN-002`); external Google Fonts CDN (prohibited by `ADR 003` CSP).
+- **Scope:** Authentication experience (`.oc-book-stage`) and shared `--handwritten` / `--editorial` font stacks.
+- **Impact:** Adds `~86 KB` lazy `.woff2` font assets; zero global regressions.
+- **Approval Source:** Pending Product Owner Visual Review (`OC-DESIGN-002`).
+- **Related References:** [01-AUTHENTICATION-EXPERIENCE.md](./experiences/01-AUTHENTICATION-EXPERIENCE.md), `DD-P01`, `DD-P02`.
+- **Superseded Decision:** N/A.
+
 ---
 
 ## 5. Pending Decisions (Explicitly Deferred — NOT Approved in `OC-DESIGN-001`)
@@ -234,7 +273,7 @@ Every significant design decision **MUST** be recorded here using the standard s
 
 ### DD-P04 — Runtime Anonymous Default Language Resolution (`CONFLICT-01`)
 - **Date:** 2026-12-31
-- **Status:** `Pending`
+- **Status:** `Superseded` *(resolved and superseded by `DD-008` in `OC-DESIGN-002`)*
 - **Context:** `OC-DESIGN-001` (§6.11) states *"Arabic is the default application language. English is the secondary supported language."* However, existing [docs/adr/004-localization.md](../adr/004-localization.md) and [src/app/core/i18n/i18n.ts](../../src/app/core/i18n/i18n.ts) currently default anonymous users without a saved `oc.locale` to browser language with **English (`en`) fallback**.
 - **Decision:** Pending explicit Product Owner decision on whether a future implementation task should supersede `ADR 004` to make anonymous default fallback `'ar'` (and whether browser `Accept-Language` / `navigator.language` should still override or if Arabic should be unconditional when `oc.locale` is unset).
 - **Rationale:** Changing runtime locale fallback alters existing behavioral/E2E contracts and cannot be silently resolved during a documentation-only task.
@@ -260,7 +299,7 @@ Every significant design decision **MUST** be recorded here using the standard s
 
 ### DD-P06 — Final Product Owner Sign-Off on `OC-DESIGN-001` Constitution Package
 - **Date:** 2026-12-31
-- **Status:** `Pending`
+- **Status:** `Approved` *(PR #11 merged into `main` at `1baa25d` and PO authorized proceeding to `OC-DESIGN-002`)*
 - **Context:** Task `OC-DESIGN-001` (§26) requires delivering the complete Design Constitution, workflow, governance, templates, and persistent Agent configuration and waiting for Product Owner review before marking the constitution finally approved or starting Authentication Redesign.
 - **Decision:** Hold all `docs/design/` documents at `Draft — Ready for Product Owner Review` until explicit PO sign-off.
 - **Rationale:** Prevents premature self-approval and honors the P0 blocker gate before page-level redesigns begin.

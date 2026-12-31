@@ -13,9 +13,33 @@
 @include local-font('Noto Sans Arabic Variable', 'noto-sans-arabic', 'arabic');
 @include local-font('Noto Naskh Arabic Variable', 'noto-naskh-arabic', 'arabic');
 
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/amiri/files/amiri-arabic-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Aref Ruqaa';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/aref-ruqaa/files/aref-ruqaa-arabic-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/caveat/files/caveat-latin-400-normal.woff2') format('woff2');
+}
+
 :root {
   --body: 'Inter Variable', 'Noto Sans Arabic Variable', system-ui, sans-serif;
   --display: 'Lora Variable', 'Noto Naskh Arabic Variable', Georgia, serif;
+  --editorial: 'Lora Variable', 'Amiri', 'Noto Naskh Arabic Variable', Georgia, serif;
+  --handwritten: 'Aref Ruqaa', 'Caveat', 'Amiri', 'Lora Variable', Georgia, serif;
 }
 body {
   font: 1rem/1.6 var(--body);

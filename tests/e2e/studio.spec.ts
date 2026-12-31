@@ -30,11 +30,14 @@ test('Studio preserves positions through keyboard, locale, paper changes and loc
   await page.locator('[data-test=redo]').click();
   await expect(x).toHaveValue(String(start + 10));
   const left = await art.evaluate((e) => e.getAttribute('style'));
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await capture(page, 'studio-ar');
+  await page.locator('[data-test=language]').click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  expect(await art.evaluate((e) => e.getAttribute('style'))).toBe(left);
   await capture(page, 'studio-en');
   await page.locator('[data-test=language]').click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  expect(await art.evaluate((e) => e.getAttribute('style'))).toBe(left);
-  await capture(page, 'studio-ar');
   await page.locator('[data-size=A5]').click();
   await expect(x).toHaveValue(String(start + 10));
   await page.locator('[data-field=rotation]').fill('18');
@@ -79,7 +82,7 @@ test('Studio pinch and drag preserve the model and expose numeric alternatives',
     .poll(async () => Number((await paper.boundingBox())?.width))
     .toBeGreaterThan(original?.width ?? 0);
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
-  await page.getByRole('button', { name: 'Reset view' }).click();
+  await page.getByRole('button', { name: /إعادة ضبط العرض|Reset view/ }).click();
   // Wait for Angular to apply the reset before hit-testing the next pointer target.
   await expect.poll(async () => (await paper.boundingBox())?.width).toBe(original?.width);
   const item = page.locator('[data-kind=text]').first();
@@ -94,7 +97,7 @@ test('Studio pinch and drag preserve the model and expose numeric alternatives',
   await page.mouse.move(x + 20, y + 5, { steps: 5 });
   await page.mouse.up();
   await expect.poll(() => item.evaluate((el) => (el as HTMLElement).style.left)).not.toBe(left);
-  await page.getByRole('button', { name: 'Properties' }).click();
+  await page.getByRole('button', { name: /الخصائص|Properties/ }).click();
   await expect(page.locator('[data-field=width]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,

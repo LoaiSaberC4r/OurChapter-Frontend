@@ -1,6 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  inject,
   Injectable,
   input,
   output,
@@ -13,6 +15,177 @@ export interface Notice {
   readonly key: string;
   readonly tone: Severity;
   readonly text: string;
+}
+
+export type ToastKind = 'success' | 'error' | 'warning' | 'info' | 'loading' | 'progress';
+
+export interface ToastOptions {
+  readonly key?: string;
+  readonly kind: ToastKind;
+  readonly text: string;
+  readonly title?: string;
+  readonly progress?: number;
+  readonly durationMs?: number;
+  readonly dismissible?: boolean;
+  readonly actionLabel?: string;
+  readonly onAction?: () => void;
+}
+
+export interface ToastMessage {
+  readonly id: string;
+  readonly key: string;
+  readonly kind: ToastKind;
+  readonly text: string;
+  readonly title: string;
+  readonly progress: number | null;
+  readonly durationMs: number;
+  readonly dismissible: boolean;
+  readonly actionLabel: string;
+  readonly onAction: (() => void) | null;
+}
+
+const MAX_VISIBLE_TOASTS = 4;
+
+function defaultDurationFor(kind: ToastKind): number {
+  switch (kind) {
+    case 'success':
+      return 4200;
+    case 'info':
+      return 4800;
+    case 'warning':
+      return 6200;
+    case 'error':
+    case 'loading':
+    case 'progress':
+      return 0;
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class ToastService {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly list = signal<readonly ToastMessage[]>([]);
+  private seq = 0;
+
+  readonly items = this.list.asReadonly();
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.clear());
+  }
+
+  show(options: ToastOptions): string {
+    const key = options.key ?? `toast-${++this.seq}`;
+    const durationMs =
+      options.durationMs !== undefined ? options.durationMs : defaultDurationFor(options.kind);
+    const normalizedProgress =
+      typeof options.progress === 'number'
+        ? Math.max(0, Math.min(100, Math.round(options.progress)))
+        : null;
+
+    const existing = this.list().find((item) => item.key === key);
+    const id = existing ? existing.id : `oc-toast-${++this.seq}`;
+    const next: ToastMessage = {
+      id,
+      key,
+      kind: options.kind,
+      text: options.text,
+      title: options.title ?? '',
+      progress: normalizedProgress,
+      durationMs,
+      dismissible: options.dismissible ?? options.kind !== 'loading',
+      actionLabel: options.actionLabel ?? '',
+      onAction: options.onAction ?? null,
+    };
+
+    if (existing) {
+      this.clearTimer(id);
+      this.list.update((items) => items.map((item) => (item.id === id ? next : item)));
+    } else {
+      this.list.update((items) => {
+        const updated = [...items, next];
+        if (updated.length <= MAX_VISIBLE_TOASTS) return updated;
+        const dropIndex = updated.findIndex((item) => item.kind !== 'error');
+        const removed = updated.splice(dropIndex >= 0 ? dropIndex : 0, 1);
+        for (const item of removed) this.clearTimer(item.id);
+        return updated;
+      });
+    }
+
+    this.scheduleDismiss(next);
+    return id;
+  }
+
+  success(text: string, options: Omit<ToastOptions, 'kind' | 'text'> = {}): string {
+    return this.show({ ...options, kind: 'success', text });
+  }
+
+  error(text: string, options: Omit<ToastOptions, 'kind' | 'text'> = {}): string {
+    return this.show({ ...options, kind: 'error', text });
+  }
+
+  warning(text: string, options: Omit<ToastOptions, 'kind' | 'text'> = {}): string {
+    return this.show({ ...options, kind: 'warning', text });
+  }
+
+  info(text: string, options: Omit<ToastOptions, 'kind' | 'text'> = {}): string {
+    return this.show({ ...options, kind: 'info', text });
+  }
+
+  loading(text: string, options: Omit<ToastOptions, 'kind' | 'text'> = {}): string {
+    return this.show({ ...options, kind: 'loading', text });
+  }
+
+  progress(
+    text: string,
+    percent: number,
+    options: Omit<ToastOptions, 'kind' | 'text' | 'progress'> = {},
+  ): string {
+    return this.show({ ...options, kind: 'progress', text, progress: percent });
+  }
+
+  pause(id: string) {
+    this.clearTimer(id);
+  }
+
+  resume(id: string) {
+    const item = this.list().find((entry) => entry.id === id);
+    if (item) this.scheduleDismiss(item);
+  }
+
+  dismiss(id: string) {
+    this.clearTimer(id);
+    this.list.update((items) => items.filter((item) => item.id !== id));
+  }
+
+  dismissByKey(key: string) {
+    const found = this.list().find((item) => item.key === key);
+    if (found) this.dismiss(found.id);
+  }
+
+  clear() {
+    for (const timer of this.timers.values()) clearTimeout(timer);
+    this.timers.clear();
+    this.list.set([]);
+  }
+
+  private scheduleDismiss(item: ToastMessage) {
+    this.clearTimer(item.id);
+    if (item.durationMs > 0) {
+      this.timers.set(
+        item.id,
+        setTimeout(() => this.dismiss(item.id), item.durationMs),
+      );
+    }
+  }
+
+  private clearTimer(id: string) {
+    const timer = this.timers.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      this.timers.delete(id);
+    }
+  }
 }
 
 @Injectable()

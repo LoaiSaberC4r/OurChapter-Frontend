@@ -1,0 +1,1147 @@
+/* ==========================================================================
+   OurChapter — The Opening Chapter (Living Book Authentication Scoped Styles)
+   Strictly scoped under .oc-book-stage so unrelated pages remain untouched.
+   ========================================================================== */
+
+.oc-book-stage {
+  /* Candidate Nostalgic Dreamscape tokens scoped to Authentication (DD-P01) */
+  --book-indigo: #292449;
+  --book-deep: #4338ca;
+  --book-violet: #7c3aed;
+  --book-lavender: #a5b4fc;
+  --book-silver: #e0e7ff;
+  --primary: #4338ca;
+  --hover: #3730a3;
+  --pressed: #292449;
+  --on-primary: #ffffff;
+  --bg: #141129;
+  --surface: #ffffff;
+  --surface-alt: #f4f2fc;
+  --text: #111827;
+  --muted: #52525b;
+  --border: #e2e0f0;
+  --control-outline: #7c7a99;
+  --disabled: #6b6880;
+  --link: #4338ca;
+  --focus: #4338ca;
+  --success: #19704b;
+  --danger: #b42318;
+  --warning: #925b08;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100svh;
+  inline-size: 100%;
+  overflow-x: clip;
+  color: #f4f3fc;
+  background:
+    radial-gradient(
+      ellipse 70% 60% at var(--oc-lx, 72%) var(--oc-ly, 24%),
+      rgb(124 58 237 / 24%),
+      transparent 62%
+    ),
+    radial-gradient(ellipse 56% 48% at 20% 82%, rgb(67 56 202 / 24%), transparent 60%),
+    radial-gradient(circle at 50% 48%, #241f46 0%, #141129 62%, #0c0a1b 100%);
+  transition: background 700ms ease;
+}
+
+.oc-book-stage[data-mood='morning'] {
+  background:
+    radial-gradient(
+      ellipse 76% 62% at var(--oc-lx, 65%) var(--oc-ly, 22%),
+      rgb(165 180 252 / 28%),
+      transparent 62%
+    ),
+    radial-gradient(ellipse 54% 46% at 26% 80%, rgb(124 58 237 / 20%), transparent 60%),
+    radial-gradient(circle at 50% 48%, #2c2658 0%, #191536 64%, #0f0d22 100%);
+}
+
+.oc-book-stage[data-mood='reassure'] {
+  background:
+    radial-gradient(
+      ellipse 70% 56% at var(--oc-lx, 50%) var(--oc-ly, 28%),
+      rgb(139 92 246 / 26%),
+      transparent 62%
+    ),
+    radial-gradient(circle at 50% 50%, #261f4c 0%, #15112c 68%, #0c0a1b 100%);
+}
+
+.oc-book-stage[data-mood='guardian'] {
+  background:
+    radial-gradient(ellipse 62% 54% at 50% 34%, rgb(99 102 241 / 28%), transparent 60%),
+    radial-gradient(circle at 50% 50%, #1c183c 0%, #100e24 70%, #090816 100%);
+}
+
+.oc-book-stage[data-mood='celebrate'] {
+  background:
+    radial-gradient(ellipse 84% 72% at 50% 45%, rgb(199 210 254 / 38%), transparent 66%),
+    radial-gradient(circle at 50% 50%, #3a3173 0%, #1e1842 65%, #0f0c24 100%);
+}
+
+/* Ambient luminous memory motes */
+.oc-book-motes {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+.oc-mote {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(224 231 255 / 92%), rgb(165 180 252 / 0%));
+}
+.oc-mote-1 {
+  inline-size: 6px;
+  block-size: 6px;
+  top: 16%;
+  left: 18%;
+  animation: oc-mote-drift 11s ease-in-out infinite alternate;
+}
+.oc-mote-2 {
+  inline-size: 4px;
+  block-size: 4px;
+  top: 32%;
+  left: 80%;
+  animation: oc-mote-drift 9.5s ease-in-out 1.4s infinite alternate;
+}
+.oc-mote-3 {
+  inline-size: 7px;
+  block-size: 7px;
+  top: 72%;
+  left: 14%;
+  animation: oc-mote-drift 13s ease-in-out 0.6s infinite alternate;
+}
+.oc-mote-4 {
+  inline-size: 5px;
+  block-size: 5px;
+  top: 78%;
+  left: 84%;
+  animation: oc-mote-drift 10.5s ease-in-out 2.1s infinite alternate;
+}
+.oc-mote-5 {
+  inline-size: 4px;
+  block-size: 4px;
+  top: 22%;
+  left: 52%;
+  animation: oc-mote-drift 12s ease-in-out 2.8s infinite alternate;
+}
+
+@keyframes oc-mote-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0.14;
+  }
+  50% {
+    transform: translate3d(14px, -22px, 0) scale(1.22);
+    opacity: 0.56;
+  }
+  100% {
+    transform: translate3d(-8px, -42px, 0) scale(0.82);
+    opacity: 0.12;
+  }
+}
+
+/* Studio Top Bar */
+.oc-book-topbar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  inline-size: min(72rem, 100%);
+  margin-inline: auto;
+  padding: clamp(0.75rem, 2vw, 1.25rem) clamp(1rem, 3vw, 2rem);
+}
+
+.oc-book-home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: #e0e7ff;
+  text-decoration: none;
+  min-block-size: var(--target);
+}
+.oc-book-home-link:hover {
+  color: #ffffff;
+}
+.oc-book-wordmark {
+  font-family: var(--editorial);
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.oc-book-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.oc-book-topbar .oc-btn.ghost {
+  color: #e0e7ff;
+  border-color: rgb(224 231 255 / 28%);
+  background: rgb(25 21 50 / 55%);
+}
+.oc-book-topbar .oc-btn.ghost:hover:not(:disabled) {
+  background: rgb(67 56 202 / 42%);
+  color: #ffffff;
+}
+
+.oc-book-skip-intro {
+  min-block-size: var(--target);
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgb(224 231 255 / 32%);
+  background: rgb(25 21 50 / 65%);
+  color: #e0e7ff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* 3D Book Stage & Assembly */
+.oc-book-scene {
+  position: relative;
+  z-index: 10;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(0.45rem, 1.5vw, 0.9rem) clamp(0.75rem, 3vw, 2rem) clamp(2.6rem, 4.2svh, 3.6rem);
+}
+
+.oc-book-assembly {
+  position: relative;
+  inline-size: min(64rem, 100%);
+  transition:
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 450ms ease;
+}
+
+.oc-book-assembly.is-open {
+  transform: translateY(0) scale(1);
+}
+.oc-book-assembly.is-entering-world {
+  transform: scale(1.035) translateY(-6px);
+  filter: brightness(1.06);
+}
+
+.oc-book-shadow {
+  position: absolute;
+  inset: 22px -14px -26px -14px;
+  border-radius: 26px;
+  background: radial-gradient(
+    ellipse at 50% 55%,
+    rgb(4 3 14 / 82%) 0%,
+    rgb(4 3 14 / 38%) 55%,
+    transparent 78%
+  );
+  filter: blur(22px);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.oc-book-hardcover {
+  position: absolute;
+  inset: -12px -16px -16px -16px;
+  border-radius: 18px;
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgb(255 255 255 / 1.8%) 0,
+      rgb(255 255 255 / 1.8%) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgb(0 0 0 / 5.5%) 0,
+      rgb(0 0 0 / 5.5%) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    linear-gradient(145deg, #342d5e 0%, #241f46 46%, #181432 100%);
+  border: 1px solid rgb(224 231 255 / 18%);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 20%),
+    inset 0 -8px 20px rgb(7 5 19 / 64%),
+    0 24px 48px rgb(4 3 14 / 72%);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.oc-book-hardcover::before,
+.oc-book-hardcover::after {
+  content: '';
+  position: absolute;
+  inline-size: 22px;
+  block-size: 22px;
+  border: 2px solid rgb(224 231 255 / 34%);
+  pointer-events: none;
+}
+.oc-book-hardcover::before {
+  inset-block-start: 4px;
+  inset-inline-start: 4px;
+  border-inline-end: none;
+  border-block-end: none;
+  border-start-start-radius: 12px;
+}
+.oc-book-hardcover::after {
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  border-inline-start: none;
+  border-block-end: none;
+  border-start-end-radius: 12px;
+}
+
+/* Violet Silk Ribbon Bookmark emerging from beneath the central spine */
+.oc-book-ribbon {
+  position: absolute;
+  left: 50%;
+  inset-block-end: -46px;
+  inline-size: 22px;
+  block-size: 56px;
+  transform-origin: top center;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #5b21b6 0%, #7c3aed 42%, #a78bfa 56%, #6d28d9 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  filter: drop-shadow(0 8px 10px rgb(8 5 24 / 52%));
+  z-index: 2;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-book-ribbon {
+    animation: oc-ribbon-sway 6.8s ease-in-out infinite;
+  }
+  .oc-book-ribbon.is-settling {
+    animation:
+      oc-ribbon-settle 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
+      oc-ribbon-sway 6.8s ease-in-out 1150ms infinite;
+  }
+}
+
+@keyframes oc-ribbon-sway {
+  0%,
+  100% {
+    transform: translateX(-50%) rotate(-1.3deg);
+  }
+  50% {
+    transform: translateX(-50%) rotate(1.5deg);
+  }
+}
+
+@keyframes oc-ribbon-settle {
+  0% {
+    transform: translateX(-50%) rotate(8deg) scaleY(0.86);
+  }
+  50% {
+    transform: translateX(-50%) rotate(-4deg) scaleY(1.03);
+  }
+  100% {
+    transform: translateX(-50%) rotate(-1.3deg) scaleY(1);
+  }
+}
+
+/* Hinged Front Cover Swing (The Awakening — non-blocking pointer-events: none) */
+.oc-book-cover-flap {
+  position: absolute;
+  inset-block-start: -12px;
+  inset-block-end: -16px;
+  inset-inline-start: 0;
+  inline-size: calc(50% + 16px);
+  z-index: 40;
+  pointer-events: none;
+  transform-origin: inline-end center;
+  animation: oc-cover-swing-ltr 760ms cubic-bezier(0.32, 0.02, 0.16, 1) forwards;
+}
+
+[dir='rtl'] .oc-book-cover-flap {
+  inset-inline-start: auto;
+  right: 50%;
+  transform-origin: right center;
+  animation-name: oc-cover-swing-rtl;
+}
+
+@keyframes oc-cover-swing-rtl {
+  0% {
+    transform: rotateY(0deg) translateZ(16px);
+    opacity: 0.98;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: rotateY(168deg) translateZ(2px);
+    opacity: 0;
+  }
+}
+
+@keyframes oc-cover-swing-ltr {
+  0% {
+    transform: rotateY(0deg) translateZ(16px);
+    opacity: 0.98;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: rotateY(-168deg) translateZ(2px);
+    opacity: 0;
+  }
+}
+
+.oc-cover-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 30% 25%, rgb(165 180 252 / 22%), transparent 56%),
+    linear-gradient(145deg, #322b5f 0%, #241f46 52%, #181432 100%);
+  border: 1px solid rgb(224 231 255 / 24%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  color: #e0e7ff;
+}
+.oc-cover-foil {
+  font-family: var(--editorial);
+  font-size: 1.65rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+.oc-cover-subtitle {
+  font-size: 0.875rem;
+  color: #c7d2fe;
+}
+
+/* Layered Stacked Paper Block */
+.oc-paper-stack {
+  position: relative;
+  z-index: 3;
+  border-radius: 12px;
+  background: #f4f2fa;
+  color: var(--text);
+  overflow: hidden;
+  box-shadow:
+    -5px 3px 0 -1px #f5f3fb,
+    -6px 3px 0 -1px #d6d2e4,
+    -10px 5px 0 -2px #ece9f5,
+    -11px 5px 0 -2px #cbc6db,
+    5px 3px 0 -1px #f5f3fb,
+    6px 3px 0 -1px #d6d2e4,
+    10px 5px 0 -2px #ece9f5,
+    11px 5px 0 -2px #cbc6db,
+    0 5px 0 -1px #f3f1f9,
+    0 6px 0 -1px #d3cfe2,
+    0 10px 0 -2px #e6e2f0,
+    0 11px 0 -2px #c2bdd4,
+    0 16px 26px rgb(10 8 28 / 46%);
+}
+
+/* Warm Directional Paper Light Sweep */
+.oc-paper-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 252 240 / 22%) 46%,
+    rgb(199 210 254 / 12%) 60%,
+    transparent 100%
+  );
+  animation: oc-paper-sweep 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes oc-paper-sweep {
+  0% {
+    transform: translateX(-115%) skewX(-16deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(135%) skewX(-16deg);
+    opacity: 0;
+  }
+}
+
+/* Central Spine Seam & Gutter Depth */
+.oc-book-spine {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  inline-size: 42px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    rgb(24 19 48 / 7%) 26%,
+    rgb(17 13 38 / 26%) 48%,
+    rgb(255 255 255 / 55%) 50%,
+    rgb(17 13 38 / 24%) 52%,
+    rgb(24 19 48 / 7%) 74%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* Two-Page Open Spread */
+.oc-book-spread {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+  min-block-size: 34rem;
+  background: #fcfbff;
+}
+
+.oc-page-surface {
+  position: relative;
+  min-inline-size: 0;
+  padding: clamp(1.25rem, 2.2vw, 1.9rem) clamp(1.4rem, 2.8vw, 2.35rem);
+  background-color: #fcfbff;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+/* Curved paper shading toward central gutter (silky matte gradient, adapts to LTR & RTL) */
+.oc-page-emotional {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--s4);
+  box-shadow:
+    inset -28px 0 38px -18px rgb(28 22 56 / 18%),
+    inset -6px 0 10px -4px rgb(15 11 36 / 20%);
+  background-image: linear-gradient(
+    to left,
+    rgb(29 24 58 / 11%) 0%,
+    rgb(255 255 255 / 92%) 12%,
+    #fcfbff 55%,
+    #f5f3fa 100%
+  );
+}
+
+.oc-page-functional {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block-end: 3.15rem;
+  box-shadow:
+    inset 28px 0 38px -18px rgb(28 22 56 / 18%),
+    inset 6px 0 10px -4px rgb(15 11 36 / 20%);
+  background-image: linear-gradient(
+    to right,
+    rgb(29 24 58 / 11%) 0%,
+    rgb(255 255 255 / 92%) 12%,
+    #fcfbff 55%,
+    #f5f3fa 100%
+  );
+}
+
+[dir='rtl'] .oc-page-emotional {
+  box-shadow:
+    inset 28px 0 38px -18px rgb(28 22 56 / 18%),
+    inset 6px 0 10px -4px rgb(15 11 36 / 20%);
+  background-image: linear-gradient(
+    to right,
+    rgb(29 24 58 / 11%) 0%,
+    rgb(255 255 255 / 92%) 12%,
+    #fcfbff 55%,
+    #f5f3fa 100%
+  );
+}
+
+[dir='rtl'] .oc-page-functional {
+  box-shadow:
+    inset -28px 0 38px -18px rgb(28 22 56 / 18%),
+    inset -6px 0 10px -4px rgb(15 11 36 / 20%);
+  background-image: linear-gradient(
+    to left,
+    rgb(29 24 58 / 11%) 0%,
+    rgb(255 255 255 / 92%) 12%,
+    #fcfbff 55%,
+    #f5f3fa 100%
+  );
+}
+
+/* Emotional Page Composition */
+.oc-emo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  color: #292449;
+}
+.oc-emo-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.oc-emo-brand-name {
+  font-family: var(--editorial);
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.03em;
+  color: #292449;
+}
+.oc-emo-badge {
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: #ede9fe;
+  color: #4c1d95;
+  border: 1px solid #ddd6fe;
+}
+
+.oc-emo-center {
+  display: grid;
+  gap: var(--s6);
+  margin-block: auto;
+  padding-block: var(--s3);
+}
+
+/* Hand-Placed Photographic Prints Collage */
+.oc-photo-collage {
+  position: relative;
+  min-block-size: 18.25rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding-inline: 0.75rem;
+  padding-block-start: 0.35rem;
+}
+
+.oc-photo-print {
+  margin: 0;
+  background: #ffffff;
+  padding: 0.55rem 0.55rem 0.8rem;
+  border-radius: 4px;
+  box-shadow:
+    0 14px 28px rgb(27 22 56 / 19%),
+    0 3px 8px rgb(27 22 56 / 11%),
+    inset 0 0 0 1px rgb(41 36 73 / 9%);
+}
+.oc-photo-print img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 2px;
+}
+.oc-photo-print figcaption {
+  margin-block-start: 0.45rem;
+  text-align: center;
+  color: #3f3b59;
+}
+
+.oc-photo-primary {
+  position: relative;
+  inline-size: min(14.5rem, 68%);
+  transform: rotate(-2.4deg);
+  z-index: 2;
+}
+.oc-photo-secondary {
+  position: absolute;
+  inline-size: min(12rem, 56%);
+  inset-block-end: 0;
+  inset-inline-end: 0.5rem;
+  transform: rotate(3.8deg);
+  z-index: 3;
+}
+[dir='rtl'] .oc-photo-primary {
+  transform: rotate(2.4deg);
+}
+[dir='rtl'] .oc-photo-secondary {
+  transform: rotate(-3.8deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-photo-primary {
+    animation: oc-photo-settle-primary 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .oc-photo-secondary {
+    animation: oc-photo-settle-secondary 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}
+
+@keyframes oc-photo-settle-primary {
+  0% {
+    opacity: 0.85;
+    translate: 0 -10px;
+    scale: 1.03;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@keyframes oc-photo-settle-secondary {
+  0% {
+    opacity: 0.85;
+    translate: 0 -8px;
+    scale: 1.03;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+/* Registration Unwritten Chapter Stage */
+.oc-new-chapter-stage {
+  display: grid;
+  justify-items: center;
+  gap: var(--s4);
+}
+.oc-empty-frames {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s4);
+}
+.oc-unwritten-frame {
+  inline-size: 8.6rem;
+  block-size: 9.6rem;
+  padding: 0.55rem;
+  border-radius: 6px;
+  border: 1.5px dashed #a5b4fc;
+  background: #f8f7fe;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: #4338ca;
+  box-shadow: 0 8px 18px rgb(41 36 73 / 8%);
+}
+.oc-frame-one {
+  transform: rotate(-3deg);
+}
+.oc-frame-two {
+  transform: rotate(3.5deg) translateY(0.75rem);
+}
+.oc-frame-preview {
+  inline-size: 100%;
+  block-size: 5.5rem;
+  object-fit: cover;
+  border-radius: 3px;
+}
+.oc-frame-spark {
+  font-size: 1.35rem;
+  color: #7c3aed;
+}
+
+/* Hero Physical Object Stage (Envelope, Silver Key, Seal, Guardian Lock) */
+.oc-object-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-block-size: 13.5rem;
+}
+.oc-lantern-vignette {
+  position: absolute;
+  inset-inline: 1.25rem;
+  inset-block: 0.5rem;
+  border-radius: 14px;
+  overflow: hidden;
+  opacity: 0.14;
+  pointer-events: none;
+}
+.oc-lantern-vignette img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.oc-hero-object {
+  position: relative;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-hero-object {
+    animation: oc-object-enter 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}
+@keyframes oc-object-enter {
+  0% {
+    opacity: 0.85;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.oc-emo-story {
+  display: grid;
+  gap: 0.45rem;
+  text-align: center;
+  padding-inline: var(--s2);
+}
+.oc-emo-quote {
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  color: #292449;
+}
+.oc-emo-subquote {
+  font-size: 0.975rem;
+  color: #4b4766;
+}
+
+.oc-emo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block-start: var(--s3);
+  border-block-start: 1px solid rgb(41 36 73 / 10%);
+  font-size: 0.8125rem;
+  color: #52525b;
+}
+.oc-folio {
+  font-family: ui-monospace, monospace;
+  color: #4338ca;
+  font-weight: 600;
+}
+
+/* Functional Auth Page Styling inside the Book */
+.oc-book-form-page {
+  display: grid;
+  gap: 0.85rem;
+  inline-size: 100%;
+  max-inline-size: 27rem;
+  margin-inline: auto;
+}
+.oc-book-page-header {
+  display: grid;
+  gap: 0.25rem;
+}
+.oc-book-chapter-kicker {
+  display: none;
+}
+.oc-book-form-page h1 {
+  margin: 0;
+  font-family: var(--editorial);
+  font-size: clamp(1.6rem, 2.4vw, 2.05rem);
+  font-weight: 600;
+  color: #111827;
+}
+.oc-book-lead {
+  margin: 0;
+  color: #52525b;
+  font-size: 0.9375rem;
+}
+
+.oc-book-stage .oc-input {
+  background: rgb(246 245 253 / 84%);
+  border-color: #cbc8e0;
+  border-radius: 0.625rem;
+  color: #111827;
+  transition:
+    border-color 160ms ease,
+    box-shadow 180ms ease,
+    background-color 160ms ease;
+}
+.oc-book-stage .oc-input:focus {
+  background: #ffffff;
+  border-color: #4338ca;
+  box-shadow: 0 0 0 3px rgb(67 56 202 / 16%);
+}
+
+.oc-book-stage .oc-btn:not(.secondary):not(.ghost):not(.danger) {
+  background: linear-gradient(135deg, #292449 0%, #4338ca 68%, #5b21b6 100%);
+  color: #ffffff;
+  border-radius: 0.6875rem;
+  box-shadow: 0 8px 18px rgb(41 36 73 / 26%);
+}
+.oc-book-stage .oc-btn:not(.secondary):not(.ghost):not(.danger):hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 10px 22px rgb(67 56 202 / 32%);
+}
+.oc-book-stage .oc-btn.secondary {
+  background: #f5f3fc;
+  border-color: #cbc8e0;
+  color: #292449;
+}
+.oc-book-stage .oc-btn.secondary:hover:not(:disabled) {
+  background: #eae6fa;
+  color: #1e193d;
+}
+
+.oc-book-details {
+  border: 1px solid #e2e0f0;
+  border-radius: 0.6875rem;
+  background: #f8f7fe;
+  padding: 0.35rem 0.85rem;
+}
+.oc-book-details summary {
+  min-block-size: var(--target);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #292449;
+  cursor: pointer;
+  list-style: none;
+}
+.oc-book-details summary::-webkit-details-marker {
+  display: none;
+}
+.oc-book-details summary::after {
+  content: '▾';
+  font-size: 0.9rem;
+  color: #4338ca;
+  transition: transform 180ms ease;
+}
+.oc-book-details[open] summary::after {
+  transform: rotate(180deg);
+}
+.oc-book-details-body {
+  display: grid;
+  gap: var(--s3);
+  padding-block: 0.35rem 0.65rem;
+}
+
+.oc-book-links {
+  display: grid;
+  gap: var(--s2);
+  padding-block-start: var(--s3);
+  border-block-start: 1px solid #e2e0f0;
+  font-size: 0.9rem;
+}
+.oc-book-links a {
+  color: #4338ca;
+  font-weight: 600;
+  text-decoration: none;
+  min-block-size: var(--target);
+  min-inline-size: var(--target);
+  padding-inline: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.oc-book-links a:hover {
+  text-decoration: underline;
+  color: #292449;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-book-form-page > * {
+    animation: oc-form-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .oc-book-form-page > *:nth-child(2) {
+    animation-delay: 70ms;
+  }
+  .oc-book-form-page > *:nth-child(3) {
+    animation-delay: 130ms;
+  }
+  .oc-book-form-page > *:nth-child(4) {
+    animation-delay: 190ms;
+  }
+}
+
+@keyframes oc-form-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Interactive Lifted Page Corner */
+.oc-page-corner {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 26;
+}
+.oc-corner-fold {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: 1.65rem;
+  block-size: 1.65rem;
+  background: linear-gradient(-45deg, #d8d4ea 0%, #f5f3fb 46%, #ffffff 52%, #e6e2f4 100%);
+  clip-path: polygon(100% 100%, 0 100%, 100% 0);
+  border-start-start-radius: 6px;
+  box-shadow: -4px -4px 12px rgb(26 20 56 / 20%);
+  transition:
+    inline-size 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    block-size 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[dir='rtl'] .oc-corner-fold {
+  background: linear-gradient(45deg, #d8d4ea 0%, #f5f3fb 46%, #ffffff 52%, #e6e2f4 100%);
+  clip-path: polygon(0 100%, 100% 100%, 0 0);
+  border-start-start-radius: 0;
+  border-start-end-radius: 6px;
+  box-shadow: 4px -4px 12px rgb(26 20 56 / 20%);
+}
+.oc-page-corner:hover .oc-corner-fold,
+.oc-page-corner:focus-visible .oc-corner-fold {
+  inline-size: 2.55rem;
+  block-size: 2.55rem;
+}
+
+/* Enter Your World Transition Veil */
+.oc-world-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 48%, rgb(41 36 73 / 88%), rgb(12 10 27 / 94%));
+  color: #ffffff;
+  pointer-events: none;
+}
+.oc-world-card {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+  padding: var(--s6);
+  text-align: center;
+  font-family: var(--editorial);
+  font-size: 1.35rem;
+}
+
+/* Mobile Pocket Journal Banner (Hidden on Desktop >= 1024px) */
+.oc-mobile-journal-banner {
+  display: none;
+}
+
+/* ==========================================================================
+   Responsive Adaptations: Tablet (640–1023px) & Mobile Pocket Journal (< 640px)
+   ========================================================================== */
+@media (max-width: 1023px) {
+  .oc-book-assembly {
+    inline-size: min(36rem, 100%);
+  }
+  .oc-book-spread {
+    grid-template-columns: 1fr;
+    min-block-size: auto;
+  }
+  .oc-page-emotional,
+  .oc-book-cover-flap {
+    display: none;
+  }
+  .oc-book-spine {
+    left: auto;
+    inset-inline-start: 0;
+    inline-size: 18px;
+    transform: none;
+  }
+  .oc-book-ribbon {
+    left: auto;
+    inset-inline-start: 2.25rem;
+    transform: none;
+  }
+  .oc-mobile-journal-banner {
+    display: grid;
+    gap: 0.45rem;
+    padding: 1rem 1.35rem 0.9rem 1.75rem;
+    background: linear-gradient(135deg, #292449 0%, #3730a3 100%);
+    color: #eef2ff;
+    border-block-end: 1px solid rgb(224 231 255 / 20%);
+  }
+  [dir='rtl'] .oc-mobile-journal-banner {
+    padding: 1rem 1.75rem 0.9rem 1.35rem;
+  }
+  .oc-mobile-journal-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+    font-size: 0.78rem;
+  }
+  .oc-mobile-chapter-pill {
+    padding: 0.18rem 0.65rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 16%);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .oc-mobile-private {
+    color: #c7d2fe;
+  }
+  .oc-mobile-whisper {
+    margin: 0;
+    font-family: var(--handwritten);
+    font-size: 1.1rem;
+    line-height: 1.65;
+    color: #ffffff;
+  }
+  .oc-page-functional {
+    padding: 1.45rem 1.35rem 3.15rem 1.75rem;
+    box-shadow: none;
+    background-image: none;
+  }
+  [dir='rtl'] .oc-page-functional {
+    padding: 1.45rem 1.75rem 3.15rem 1.35rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .oc-book-scene {
+    padding: 0.5rem 0.65rem 2.25rem;
+    align-items: flex-start;
+  }
+  .oc-book-hardcover {
+    inset: -6px -7px -10px -7px;
+    border-radius: 14px;
+  }
+  .oc-book-ribbon {
+    display: none;
+  }
+  .oc-paper-stack {
+    box-shadow:
+      0 4px 0 -1px #f3f1f9,
+      0 5px 0 -1px #d3cfe2,
+      0 12px 24px rgb(10 8 28 / 44%);
+  }
+  .oc-page-functional {
+    padding: 1.2rem 1rem 3.15rem 1.35rem;
+  }
+  [dir='rtl'] .oc-page-functional {
+    padding: 1.2rem 1.35rem 3.15rem 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-book-motes,
+  .oc-paper-sweep,
+  .oc-book-cover-flap {
+    display: none;
+  }
+  .oc-book-assembly,
+  .oc-book-assembly.is-open,
+  .oc-book-assembly.is-entering-world {
+    transform: none;
+    transition: none;
+  }
+}
