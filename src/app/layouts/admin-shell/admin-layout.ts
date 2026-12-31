@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import {
   ActivatedRoute,
@@ -23,7 +24,11 @@ import {
   LucideShield,
 } from '@lucide/angular';
 import { filter } from 'rxjs';
-import { AdminPermissionsService, type AdminPermission } from '@core/auth/permissions';
+import {
+  AdminPermissionsService,
+  isAdminPermission,
+  type AdminPermission,
+} from '@core/auth/permissions';
 import { SessionCoordinator } from '@core/auth/session';
 import { FeatureAvailabilityService } from '@core/features/feature-availability';
 import { I18n, TranslatePipe, type MessageKey } from '@core/i18n/i18n';
@@ -372,24 +377,97 @@ export class AdminLayout {
     return items;
   });
 
+  private destroyed = false;
+
   constructor() {
     this.syncRouteMetadata();
-    if (this.session.accessToken() && this.permissions.state() === 'unknown') {
-      void this.permissions.discover();
+    if (this.session.accessToken() && !this.permissions.isFresh()) {
+      void this.revalidateActiveView();
     }
+
+    const onReturn = () => {
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'visible' &&
+        this.session.accessToken() &&
+        !this.permissions.isFresh()
+      ) {
+        void this.revalidateActiveView();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onReturn);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', onReturn);
+    }
+
     const sub = this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe((event) => {
         this.currentUrl.set(event.urlAfterRedirects);
         this.syncRouteMetadata();
       });
-    this.destroyRef.onDestroy(() => sub.unsubscribe());
+
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      sub.unsubscribe();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onReturn);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', onReturn);
+      }
+    });
+
+    let seenDenial = this.permissions.denialCount();
+    effect(() => {
+      const currentDenial = this.permissions.denialCount();
+      if (currentDenial > seenDenial) {
+        seenDenial = currentDenial;
+        if (this.session.accessToken()) {
+          untracked(() => void this.revalidateActiveView());
+        }
+      }
+    });
 
     effect(() => {
       if (this.session.state() === 'reauth-required') {
         void this.router.navigate(['/auth/login'], { queryParams: { reason: 'expired' } });
       }
     });
+  }
+
+  private activeRequiredGrant(): AdminPermission | null {
+    let cursor: ActivatedRoute | null = this.activatedRoute;
+    while (cursor?.firstChild) cursor = cursor.firstChild;
+    const access = cursor?.snapshot?.data?.['access'] as
+      { kind?: string; grant?: unknown } | undefined;
+    if (access?.kind === 'admin' && isAdminPermission(access.grant)) {
+      return access.grant;
+    }
+    return null;
+  }
+
+  private async revalidateActiveView(): Promise<void> {
+    const state = await this.permissions.discover();
+    if (this.destroyed || !this.session.accessToken()) return;
+    const path = this.router.url.split(/[?#]/)[0] ?? '';
+    if (path === '/admin' || path === '/admin/access-denied') return;
+    if (state === 'error') {
+      void this.router.navigateByUrl('/admin/access-denied?reason=unavailable', {
+        replaceUrl: true,
+      });
+      return;
+    }
+    const requiredGrant = this.activeRequiredGrant();
+    if (
+      state === 'denied' ||
+      !this.permissions.isAdmin() ||
+      (requiredGrant && !this.permissions.hasPermission(requiredGrant))
+    ) {
+      void this.router.navigate(['/admin/access-denied'], { replaceUrl: true });
+    }
   }
 
   private syncRouteMetadata(): void {

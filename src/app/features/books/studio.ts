@@ -512,7 +512,7 @@ export class Studio extends Draft {
 
   openRegenerate() {
     this.panel.set('regenerate');
-    void this.features.refresh();
+    void this.features.refresh({ deduplicate: true });
     this.io.read(
       this.api.request('GET /api/v1/books/generation/jobs', {}),
       (ids) => this.pendingRegenJobs.set(ids),

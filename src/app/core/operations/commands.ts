@@ -117,7 +117,7 @@ export class Commands {
                   const mapped = mapApiError(error);
                   if (mapped.code === 'feature.disabled') {
                     discard();
-                    void this.features?.refresh();
+                    void this.features?.refresh({ deduplicate: true });
                     return;
                   }
                   if (mapped.status === 429) {

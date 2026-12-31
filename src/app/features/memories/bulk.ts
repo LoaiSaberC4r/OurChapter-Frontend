@@ -369,7 +369,7 @@ export class BulkPanel implements OnInit {
           ticket.discard();
           this.uncertain.set(false);
           this.io.error.set('memories.bulkDisabled');
-          void this.features.refresh();
+          void this.features.refresh({ deduplicate: true });
           return;
         }
         if (error.status === 0 || error.status >= 500) {

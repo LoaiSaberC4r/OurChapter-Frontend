@@ -18,7 +18,11 @@ import { AuthApi } from './auth-api';
 import { adminRouteCanMatch, authorize } from './guards';
 import { authInterceptor } from './interceptor';
 import { isKnownAdminPath, NavigationResolver, safeReturn } from './navigation-resolver';
-import { AdminPermissionsService, ALL_ADMIN_PERMISSIONS } from './permissions';
+import {
+  AdminPermissionsService,
+  ALL_ADMIN_PERMISSIONS,
+  PERMISSIONS_FRESHNESS_TTL_MS,
+} from './permissions';
 import { SessionCoordinator } from './session';
 
 const base = 'https://oc.example.test/api/v1';
@@ -294,5 +298,78 @@ describe('AdminPermissionsService & NavigationResolver (FE-ET-01 / FE-ET-04)', (
     expect(f.permissions.state()).toBe('unknown');
     expect(f.permissions.permissions()).toEqual([]);
     expect(f.session.accessToken()).toBe('access-1');
+  });
+
+  it('ET-01: revalidates expired permissions (including empty sets), deduplicates concurrent revalidation, reflects revocations/grants, and blocks stale lifecycle restoration', async () => {
+    let now = 1_700_000_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+
+    await f.session.login(body);
+
+    // 1. Initial discovery caches permissions for the 60s TTL window.
+    const initial = f.permissions.discover();
+    f.server
+      .expectOne(`${base}/me/permissions`)
+      .flush({ isAdmin: true, permissions: ['catalog.manage'] });
+    expect(await initial).toBe('ready');
+    expect(f.permissions.isFresh()).toBe(true);
+    expect(f.permissions.hasPermission('catalog.manage')).toBe(true);
+
+    // 2. Repeated discovery before TTL expiration reuses cached permissions with zero network calls.
+    now += PERMISSIONS_FRESHNESS_TTL_MS - 1_000;
+    expect(await f.permissions.discover()).toBe('ready');
+    expect(await f.permissions.verifyGrant('catalog.manage')).toBe('allowed');
+    f.server.expectNone(`${base}/me/permissions`);
+
+    // 3. Advancing beyond TTL triggers one shared revalidation across concurrent callers.
+    now += 2_000;
+    expect(f.permissions.isFresh()).toBe(false);
+    const revalA = f.permissions.discover();
+    const revalB = f.permissions.verifyGrant('audit.read');
+    const revalC = f.permissions.verifyGrant('catalog.manage');
+
+    const revalReq = f.server.expectOne(`${base}/me/permissions`);
+    revalReq.flush({ isAdmin: true, permissions: ['audit.read'] });
+
+    expect(await revalA).toBe('ready');
+    expect(await revalB).toBe('allowed');
+    expect(await revalC).toBe('denied');
+    expect(f.permissions.hasPermission('catalog.manage')).toBe(false);
+    expect(f.permissions.hasPermission('audit.read')).toBe(true);
+
+    // 4. Empty ordinary-user permission results also expire after TTL so newly granted permissions appear.
+    now += PERMISSIONS_FRESHNESS_TTL_MS + 1;
+    const emptyFetch = f.permissions.discover();
+    f.server.expectOne(`${base}/me/permissions`).flush({ isAdmin: false, permissions: [] });
+    expect(await emptyFetch).toBe('ready');
+    expect(f.permissions.isAdmin()).toBe(false);
+    expect(f.permissions.isFresh()).toBe(true);
+
+    now += PERMISSIONS_FRESHNESS_TTL_MS - 500;
+    expect(await f.permissions.discover()).toBe('ready');
+    f.server.expectNone(`${base}/me/permissions`);
+
+    now += 1_000;
+    expect(f.permissions.isFresh()).toBe(false);
+    const promoted = f.permissions.discover();
+    f.server
+      .expectOne(`${base}/me/permissions`)
+      .flush({ isAdmin: true, permissions: ['search.manage'] });
+    expect(await promoted).toBe('ready');
+    expect(f.permissions.isAdmin()).toBe(true);
+    expect(f.permissions.hasPermission('search.manage')).toBe(true);
+
+    // 5. Lifecycle invalidation (logout) resets freshness and prevents in-flight responses from restoring stale permissions.
+    now += PERMISSIONS_FRESHNESS_TTL_MS + 1;
+    const staleReval = f.permissions.discover();
+    const staleReq = f.server.expectOne(`${base}/me/permissions`);
+    await f.session.logout();
+    staleReq.flush({ isAdmin: true, permissions: ['platform.read'] });
+
+    expect(await staleReval).toBe('unknown');
+    expect(f.permissions.state()).toBe('unknown');
+    expect(f.permissions.isFresh()).toBe(false);
+    expect(f.permissions.isAdmin()).toBe(false);
+    expect(f.permissions.permissions()).toEqual([]);
   });
 });

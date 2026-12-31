@@ -58,7 +58,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       catchError((error: unknown) => {
         if (error instanceof HttpErrorResponse && lifecycle.epoch() === epoch) {
           if (error.status === 403 && handleDenial && /^\/admin(?:\/|$)/i.test(suffix)) {
-            permissions?.invalidate();
+            permissions?.handleAdminDenial();
           }
           if ((error.status === 403 || error.status === 404) && !handleDenial) session.deny();
           if (error.status === 401) {

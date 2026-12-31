@@ -87,9 +87,15 @@ export const authorize: CanActivateFn = async (route, state) => {
     const member = session.membership();
     if ('user' in member) {
       if (permissions.isAdmin()) {
+        if (!permissions.isFresh()) {
+          const target = await resolver.resolvePostAuthDestination({
+            consumeTransientHandoffs: false,
+          });
+          return router.parseUrl(target);
+        }
         return router.parseUrl(resolver.adminLandingRoute() ?? '/admin');
       }
-      if (member.kind === 'unpaired' && permissions.state() === 'unknown') {
+      if (member.kind === 'unpaired' && !permissions.isFresh()) {
         const target = await resolver.resolvePostAuthDestination({
           consumeTransientHandoffs: false,
         });
@@ -114,6 +120,15 @@ export const authorize: CanActivateFn = async (route, state) => {
         return router.parseUrl('/admin/access-denied?reason=unavailable');
       }
       if (permissions.isAdmin()) {
+        if (!permissions.isFresh()) {
+          const refreshed = await permissions.discover();
+          if (refreshed === 'error') {
+            return router.parseUrl('/admin/access-denied?reason=unavailable');
+          }
+          if (!permissions.isAdmin()) {
+            return router.parseUrl('/onboarding');
+          }
+        }
         return router.parseUrl(resolver.adminLandingRoute() ?? '/admin');
       }
       return router.parseUrl('/onboarding');

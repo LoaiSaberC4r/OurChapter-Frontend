@@ -56,6 +56,8 @@ export const ADMIN_LANDING_ORDER: readonly {
   { permission: 'search.manage', route: '/admin/search' },
 ];
 
+export const PERMISSIONS_FRESHNESS_TTL_MS = 60_000;
+
 const KNOWN_PERMISSION_SET = new Set<string>(ALL_ADMIN_PERMISSIONS);
 
 export function isAdminPermission(value: unknown): value is AdminPermission {
@@ -89,6 +91,9 @@ export class AdminPermissionsService {
   private readonly sourceSignal = signal<PermissionDiscoverySource>('none');
   readonly discoverySource = this.sourceSignal.asReadonly();
 
+  private readonly denialSignal = signal(0);
+  readonly denialCount = this.denialSignal.asReadonly();
+
   readonly isAdmin = computed(
     () => !!this.session.accessToken() && this.permissionsSignal().length > 0,
   );
@@ -100,7 +105,10 @@ export class AdminPermissionsService {
 
   private activeEpoch = -1;
   private activeUserId = '';
+  private lastLoadedAt = 0;
+  private requestSeq = 0;
   private inFlight?: {
+    readonly seq: number;
     readonly epoch: number;
     readonly userId: string;
     readonly promise: Promise<PermissionState>;
@@ -146,13 +154,29 @@ export class AdminPermissionsService {
     return null;
   }
 
+  isFresh(): boolean {
+    const token = this.session.accessToken();
+    const userId = this.session.account()?.id ?? '';
+    const epoch = this.lifecycle.epoch();
+    if (!token || !userId || this.activeUserId !== userId || this.activeEpoch !== epoch) {
+      return false;
+    }
+    const currentState = this.stateSignal();
+    return (
+      (currentState === 'ready' || currentState === 'denied') &&
+      this.lastLoadedAt > 0 &&
+      Date.now() - this.lastLoadedAt < PERMISSIONS_FRESHNESS_TTL_MS
+    );
+  }
+
   /**
    * Authoritatively loads the authenticated user's administrative permissions via
    * `GET /api/v1/me/permissions` without probing `/api/v1/admin/*` endpoints.
    *
-   * An ordinary user receiving `{ isAdmin: false, permissions: [] }` is a valid
-   * `'ready'` result; network/server errors resolve to `'error'` and are never
-   * confused with ordinary-user status.
+   * Cached permission states (including empty ordinary-user permission sets) remain
+   * fresh for `PERMISSIONS_FRESHNESS_TTL_MS` (60 seconds) and revalidate automatically
+   * once expired. Network/server errors resolve to `'error'`, are never cached as
+   * fresh, and are never confused with ordinary-user status.
    */
   discover(options: { force?: boolean } = {}): Promise<PermissionState> {
     const force = options.force ?? false;
@@ -169,26 +193,26 @@ export class AdminPermissionsService {
       this.clear();
     }
 
-    const currentState = this.stateSignal();
     if (!force) {
-      if (currentState === 'ready' || currentState === 'denied') {
-        return Promise.resolve(currentState);
+      if (this.isFresh()) {
+        return Promise.resolve(this.stateSignal());
       }
       if (this.inFlight && this.inFlight.epoch === epoch && this.inFlight.userId === userId) {
         return this.inFlight.promise;
       }
     }
 
+    const seq = ++this.requestSeq;
     this.activeEpoch = epoch;
     this.activeUserId = userId;
     this.stateSignal.set('loading');
 
-    const promise = this.runDiscovery(userId, epoch).finally(() => {
-      if (this.inFlight?.promise === promise) {
+    const promise = this.runDiscovery(seq, userId, epoch).finally(() => {
+      if (this.inFlight?.seq === seq) {
         this.inFlight = undefined;
       }
     });
-    this.inFlight = { epoch, userId, promise };
+    this.inFlight = { seq, epoch, userId, promise };
     return promise;
   }
 
@@ -209,16 +233,37 @@ export class AdminPermissionsService {
     const epoch = this.lifecycle.epoch();
     if (!token || !userId) return 'denied';
 
-    const state = await this.discover({
-      force: options.force ?? (this.stateSignal() === 'unknown' || this.stateSignal() === 'error'),
-    });
-    if (this.isStale(epoch, userId)) return 'denied';
+    const state = await this.discover({ force: options.force ?? false });
+    if (this.isSessionStale(epoch, userId)) return 'denied';
     if (state === 'error') return 'error';
     if (state === 'denied') return 'denied';
     return this.hasPermission(grant) ? 'allowed' : 'denied';
   }
 
+  /**
+   * Invalidates cached permissions after an administrative HTTP 403 response and
+   * notifies active administrative shells to revalidate once without looping.
+   */
+  handleAdminDenial(): void {
+    const epoch = this.lifecycle.epoch();
+    const userId = this.session.account()?.id ?? '';
+    if (
+      this.stateSignal() === 'loading' &&
+      this.inFlight &&
+      this.inFlight.epoch === epoch &&
+      this.inFlight.userId === userId
+    ) {
+      return;
+    }
+    this.invalidate();
+    if (this.session.accessToken()) {
+      this.denialSignal.update((n) => n + 1);
+    }
+  }
+
   invalidate(): void {
+    this.requestSeq++;
+    this.lastLoadedAt = 0;
     this.inFlight = undefined;
     this.stateSignal.set('unknown');
     this.permissionsSignal.set([]);
@@ -226,15 +271,17 @@ export class AdminPermissionsService {
   }
 
   clear(): void {
+    this.requestSeq++;
     this.activeEpoch = -1;
     this.activeUserId = '';
+    this.lastLoadedAt = 0;
     this.inFlight = undefined;
     this.stateSignal.set('unknown');
     this.permissionsSignal.set([]);
     this.sourceSignal.set('none');
   }
 
-  private isStale(epoch: number, userId: string): boolean {
+  private isSessionStale(epoch: number, userId: string): boolean {
     return (
       this.lifecycle.epoch() !== epoch ||
       !this.session.accessToken() ||
@@ -242,34 +289,46 @@ export class AdminPermissionsService {
     );
   }
 
-  private async runDiscovery(userId: string, epoch: number): Promise<PermissionState> {
+  private isStale(seq: number, epoch: number, userId: string): boolean {
+    return this.requestSeq !== seq || this.isSessionStale(epoch, userId);
+  }
+
+  private async runDiscovery(seq: number, userId: string, epoch: number): Promise<PermissionState> {
     try {
       const result = await firstValueFrom(
         this.api.request('GET /api/v1/me/permissions', {
           context: new HttpContext().set(HANDLE_DENIAL, true),
         }),
       );
-      if (this.isStale(epoch, userId)) return 'unknown';
+      if (this.isStale(seq, epoch, userId)) {
+        return this.isSessionStale(epoch, userId) ? 'unknown' : this.stateSignal();
+      }
       if (!result || typeof result.isAdmin !== 'boolean' || !Array.isArray(result.permissions)) {
         this.permissionsSignal.set([]);
         this.sourceSignal.set('none');
+        this.lastLoadedAt = 0;
         this.stateSignal.set('error');
         return 'error';
       }
       const grants = normalizePermissions(result.permissions);
       this.permissionsSignal.set(grants);
       this.sourceSignal.set('me-permissions');
+      this.lastLoadedAt = Date.now();
       this.stateSignal.set('ready');
       return 'ready';
     } catch (error) {
-      if (this.isStale(epoch, userId)) return 'unknown';
+      if (this.isStale(seq, epoch, userId)) {
+        return this.isSessionStale(epoch, userId) ? 'unknown' : this.stateSignal();
+      }
       const mapped = mapApiError(error);
       this.permissionsSignal.set([]);
       this.sourceSignal.set('none');
       if (isDenialStatus(mapped.status)) {
+        this.lastLoadedAt = Date.now();
         this.stateSignal.set('denied');
         return 'denied';
       }
+      this.lastLoadedAt = 0;
       this.stateSignal.set('error');
       return 'error';
     }

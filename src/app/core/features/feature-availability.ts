@@ -11,7 +11,12 @@ export type PlatformFeatureKey = 'generation' | 'import' | 'bulk';
 export type FeatureAvailabilityState = 'unknown' | 'loading' | 'ready' | 'error';
 export type FeatureAvailabilitySnapshot = components['schemas']['CurrentUserFeatures'];
 
-const FRESHNESS_TTL_MS = 60_000;
+export interface FeatureLoadOptions {
+  readonly force?: boolean;
+  readonly deduplicate?: boolean;
+}
+
+export const FEATURES_FRESHNESS_TTL_MS = 60_000;
 
 function isValidSnapshot(value: unknown): value is FeatureAvailabilitySnapshot {
   if (!value || typeof value !== 'object') return false;
@@ -38,9 +43,12 @@ export class FeatureAvailabilityService {
   private activeEpoch = -1;
   private activeUserId = '';
   private lastLoadedAt = 0;
+  private requestSeq = 0;
   private inFlight?: {
+    readonly seq: number;
     readonly epoch: number;
     readonly userId: string;
+    readonly forced: boolean;
     readonly promise: Promise<FeatureAvailabilityState>;
   };
 
@@ -73,8 +81,24 @@ export class FeatureAvailabilityService {
     return current !== null && current[feature] === false;
   }
 
-  load(options: { force?: boolean } = {}): Promise<FeatureAvailabilityState> {
+  isFresh(): boolean {
+    const token = this.session.accessToken();
+    const userId = this.session.account()?.id ?? '';
+    const epoch = this.lifecycle.epoch();
+    if (!token || !userId || this.activeUserId !== userId || this.activeEpoch !== epoch) {
+      return false;
+    }
+    return (
+      this.stateSignal() === 'ready' &&
+      this.featuresSignal() !== null &&
+      this.lastLoadedAt > 0 &&
+      Date.now() - this.lastLoadedAt < FEATURES_FRESHNESS_TTL_MS
+    );
+  }
+
+  load(options: FeatureLoadOptions = {}): Promise<FeatureAvailabilityState> {
     const force = options.force ?? false;
+    const deduplicate = options.deduplicate ?? false;
     const token = this.session.accessToken();
     const userId = this.session.account()?.id ?? '';
     const epoch = this.lifecycle.epoch();
@@ -87,38 +111,42 @@ export class FeatureAvailabilityService {
       this.clear();
     }
 
+    const matchingInFlight =
+      this.inFlight && this.inFlight.epoch === epoch && this.inFlight.userId === userId
+        ? this.inFlight
+        : undefined;
+
     if (!force) {
-      const currentState = this.stateSignal();
-      if (
-        currentState === 'ready' &&
-        this.featuresSignal() !== null &&
-        Date.now() - this.lastLoadedAt < FRESHNESS_TTL_MS
-      ) {
+      if (this.isFresh()) {
         return Promise.resolve('ready');
       }
-      if (this.inFlight && this.inFlight.epoch === epoch && this.inFlight.userId === userId) {
-        return this.inFlight.promise;
+      if (matchingInFlight) {
+        return matchingInFlight.promise;
       }
+    } else if (deduplicate && matchingInFlight?.forced) {
+      return matchingInFlight.promise;
     }
 
+    const seq = ++this.requestSeq;
     this.activeEpoch = epoch;
     this.activeUserId = userId;
     this.stateSignal.set('loading');
 
-    const promise = this.fetchFeatures(userId, epoch).finally(() => {
-      if (this.inFlight?.promise === promise) {
+    const promise = this.fetchFeatures(seq, userId, epoch).finally(() => {
+      if (this.inFlight?.seq === seq) {
         this.inFlight = undefined;
       }
     });
-    this.inFlight = { epoch, userId, promise };
+    this.inFlight = { seq, epoch, userId, forced: force, promise };
     return promise;
   }
 
-  refresh(): Promise<FeatureAvailabilityState> {
-    return this.load({ force: true });
+  refresh(options: { deduplicate?: boolean } = {}): Promise<FeatureAvailabilityState> {
+    return this.load({ force: true, deduplicate: options.deduplicate ?? false });
   }
 
   invalidate(): void {
+    this.requestSeq++;
     this.lastLoadedAt = 0;
     this.inFlight = undefined;
     this.stateSignal.set('unknown');
@@ -126,6 +154,7 @@ export class FeatureAvailabilityService {
   }
 
   clear(): void {
+    this.requestSeq++;
     this.activeEpoch = -1;
     this.activeUserId = '';
     this.lastLoadedAt = 0;
@@ -134,7 +163,7 @@ export class FeatureAvailabilityService {
     this.featuresSignal.set(null);
   }
 
-  private isStale(epoch: number, userId: string): boolean {
+  private isSessionStale(epoch: number, userId: string): boolean {
     return (
       this.lifecycle.epoch() !== epoch ||
       !this.session.accessToken() ||
@@ -142,16 +171,27 @@ export class FeatureAvailabilityService {
     );
   }
 
-  private async fetchFeatures(userId: string, epoch: number): Promise<FeatureAvailabilityState> {
+  private isStale(seq: number, epoch: number, userId: string): boolean {
+    return this.requestSeq !== seq || this.isSessionStale(epoch, userId);
+  }
+
+  private async fetchFeatures(
+    seq: number,
+    userId: string,
+    epoch: number,
+  ): Promise<FeatureAvailabilityState> {
     try {
       const result = await firstValueFrom(
         this.api.request('GET /api/v1/me/features', {
           context: new HttpContext().set(HANDLE_DENIAL, true),
         }),
       );
-      if (this.isStale(epoch, userId)) return 'unknown';
+      if (this.isStale(seq, epoch, userId)) {
+        return this.isSessionStale(epoch, userId) ? 'unknown' : this.stateSignal();
+      }
       if (!isValidSnapshot(result)) {
         this.featuresSignal.set(null);
+        this.lastLoadedAt = 0;
         this.stateSignal.set('error');
         return 'error';
       }
@@ -164,7 +204,9 @@ export class FeatureAvailabilityService {
       this.stateSignal.set('ready');
       return 'ready';
     } catch {
-      if (this.isStale(epoch, userId)) return 'unknown';
+      if (this.isStale(seq, epoch, userId)) {
+        return this.isSessionStale(epoch, userId) ? 'unknown' : this.stateSignal();
+      }
       this.featuresSignal.set(null);
       this.lastLoadedAt = 0;
       this.stateSignal.set('error');

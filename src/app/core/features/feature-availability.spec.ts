@@ -242,4 +242,77 @@ describe('FeatureAvailabilityService & feature-gated commands (FE-ET-03 / FE-ET-
     });
     await vi.waitFor(() => expect(f.features.isConfirmedDisabled('generation')).toBe(true));
   });
+
+  it('ET-02: enforces latest-request-wins across out-of-order replies/errors, preserves newer in-flight state, blocks post-invalidation restoration, and deduplicates concurrent error refreshes', async () => {
+    await f.session.login(creds);
+
+    // 1. Out-of-order success: Request B (newer) completes first; older Request A completes later and is ignored.
+    const reqAPromise = f.features.load();
+    const reqBPromise = f.features.refresh();
+    const [reqA, reqB] = f.server.match(`${base}/me/features`);
+    if (!reqA || !reqB) throw new Error('expected two overlapping feature requests');
+
+    reqB.flush({ generation: false, import: true, bulk: true });
+    expect(await reqBPromise).toBe('ready');
+    expect(f.features.features()).toEqual({ generation: false, import: true, bulk: true });
+
+    reqA.flush({ generation: true, import: true, bulk: true });
+    await reqAPromise;
+    expect(f.features.state()).toBe('ready');
+    expect(f.features.features()).toEqual({ generation: false, import: true, bulk: true });
+
+    // 2. Older failure after newer success cannot overwrite the newer ready result.
+    const reqCPromise = f.features.refresh();
+    const reqDPromise = f.features.refresh();
+    const [reqC, reqD] = f.server.match(`${base}/me/features`);
+    if (!reqC || !reqD) throw new Error('expected two overlapping refresh requests');
+
+    reqD.flush({ generation: true, import: false, bulk: true });
+    expect(await reqDPromise).toBe('ready');
+
+    reqC.flush(
+      { status: 503, code: 'http.503', title: 'Unavailable' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await reqCPromise;
+    expect(f.features.state()).toBe('ready');
+    expect(f.features.features()).toEqual({ generation: true, import: false, bulk: true });
+
+    // 3. Obsolete request completing early cannot clear a newer in-flight request reference.
+    const reqEPromise = f.features.refresh();
+    const reqFPromise = f.features.refresh();
+    const [reqE, reqF] = f.server.match(`${base}/me/features`);
+    if (!reqE || !reqF) throw new Error('expected two overlapping in-flight requests');
+
+    reqE.flush({ generation: false, import: false, bulk: false });
+    await reqEPromise;
+    expect(f.features.state()).toBe('loading');
+
+    // A concurrent load shares Request F instead of dispatching a duplicate Request G.
+    const sharedLoad = f.features.load();
+    expect(f.server.match(`${base}/me/features`)).toHaveLength(0);
+
+    reqF.flush({ generation: true, import: true, bulk: false });
+    expect(await reqFPromise).toBe('ready');
+    expect(await sharedLoad).toBe('ready');
+    expect(f.features.features()).toEqual({ generation: true, import: true, bulk: false });
+
+    // 4. Invalidation prevents an outstanding request from restoring stale feature state.
+    const preInvalidatePromise = f.features.refresh();
+    const preInvalidateReq = f.server.expectOne(`${base}/me/features`);
+    f.features.invalidate();
+    preInvalidateReq.flush({ generation: true, import: true, bulk: true });
+    await preInvalidatePromise;
+    expect(f.features.state()).toBe('unknown');
+    expect(f.features.features()).toBeNull();
+
+    // 5. Concurrent equivalent error-driven refresh triggers (e.g. Commands + UI handler) deduplicate into one request.
+    const errRefresh1 = f.features.refresh({ deduplicate: true });
+    const errRefresh2 = f.features.refresh({ deduplicate: true });
+    const singleErrReq = f.server.expectOne(`${base}/me/features`);
+    singleErrReq.flush({ generation: false, import: true, bulk: false });
+    expect(await errRefresh1).toBe('ready');
+    expect(await errRefresh2).toBe('ready');
+    expect(f.features.features()).toEqual({ generation: false, import: true, bulk: false });
+  });
 });
