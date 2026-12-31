@@ -1,0 +1,57 @@
+# Page & Journey Experience Specifications (`docs/design/experiences/`)
+
+- **Directory Status:** `Initialized (No Page Specifications Authored Yet)`
+- **Scope Rule (`OC-DESIGN-001` §17, §23):** Individual page specifications (Authentication, Home, Gallery, Timeline, Memory Books, Creative Studio, Admin Portal, etc.) are **explicitly out of scope** for `OC-DESIGN-001`. This directory MUST remain empty of page designs until the Global Design Constitution is approved by the Product Owner and individual Mode A tasks are authorized.
+
+---
+
+## 1. Purpose
+
+This folder holds **approved and proposed page-level or journey-level Experience Design Specifications** that specialize the Global Design Constitution (`docs/design/00`–`14`) for specific OurChapter surfaces.
+
+Page specifications sit at **Tier 7** of the Source-of-Truth Hierarchy ([00-DESIGN-INDEX.md](../00-DESIGN-INDEX.md)):
+
+- They **MAY** define distinct page personality, creative concept, signature interactions, signature motion, living elements, and layout choreography.
+- They **MUST NOT** silently contradict the Global Design Constitution, approved design decisions (`13-DESIGN-DECISION-LOG.md`), screen behavior contracts (`docs/ui-ux/interaction-states.md`), security rules (`ADR 003`), architecture rules (`docs/architecture.md`), or approved backend contracts.
+
+---
+
+## 2. File Naming & Organization Conventions
+
+When a future **Mode A — Major Experience Design** task is authorized, organize specifications cleanly by coherent user journey rather than fragmenting tiny sub-views:
+
+- **Naming Pattern:** `<kebab-case-journey-or-surface>.md`
+  - Examples of future journeys (for illustration only — **none are started or scoped here**):
+    - `authentication-experience.md` (`S03`–`S06`)
+    - `public-entry-and-onboarding.md` (`S01`, `S07`–`S08`)
+    - `workspace-home-experience.md` (`S09`)
+    - `memories-explorer-and-detail.md` (`S10`–`S12`)
+    - `journey-and-rediscovery.md` (`S23`)
+    - `memory-books-and-reader.md` (`S15`–`S18`)
+    - `time-capsules-experience.md` (`S22`)
+- **Mandatory Starting Template:** Every specification **MUST** be authored from [templates/EXPERIENCE-DESIGN-TEMPLATE.md](../templates/EXPERIENCE-DESIGN-TEMPLATE.md) so all 13 creative dimensions, responsive/Arabic-first details, complete interaction states, privacy/security rules, and acceptance criteria are covered.
+- **Screen Inventory Traceability:** Every specification **MUST** reference its exact `S01`–`S32` screen IDs from [docs/ui-ux/screen-inventory.md](../../ui-ux/screen-inventory.md) and state rules from [docs/ui-ux/interaction-states.md](../../ui-ux/interaction-states.md).
+
+---
+
+## 3. Lifecycle & Approval Rules
+
+Every experience specification **MUST** display an explicit status at the top of the file:
+
+| Status | Meaning | Implementation Permitted? |
+| --- | --- | --- |
+| `Draft` | In exploration / self-critique (Steps 04–10) | **No** |
+| `Proposed` | Submitted for Product Owner approval at Step 11 | **No** |
+| `Approved` | Explicitly approved by Product Owner (logged in `13-DESIGN-DECISION-LOG.md`) | **Yes** (within approved scope) |
+| `Implemented` | Built, browser-validated, quality-gated, and delivered | Maintenance/Mode B refinements only |
+| `Superseded` | Replaced by a newer PO-approved specification (retained for traceability) | No — follow replacement spec |
+
+---
+
+## 4. Index of Experience Specifications
+
+*No page-specific experience specifications exist yet. Add rows here only as authorized Mode A tasks begin after Product Owner approval of `OC-DESIGN-001`.*
+
+| Experience Spec | Screen IDs | Surface Tier | Status | Decision Log ID |
+| --- | --- | --- | --- | --- |
+| *(Pending PO approval of `OC-DESIGN-001` before starting first redesign)* | — | — | — | `DD-P06` |
