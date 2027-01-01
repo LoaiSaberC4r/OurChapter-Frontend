@@ -4,15 +4,46 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@core/i18n/i18n';
 import { Jobs, type JobResult } from '@core/operations/jobs';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { Surface } from './base';
+import { BookWorldEmblem } from './book-world-emblem';
 import { Scene } from './scene';
 import { ranges, originalDpi, type Item, type Schema, type Design } from './model';
 @Component({
   selector: 'oc-print',
-  imports: [TranslatePipe, RouterLink, FormsModule, Scene],
-  template: ` <section class="bookspace stack">
-    <header class="row split">
-      <h1>{{ 'books.export' | t }}</h1>
+  imports: [
+    TranslatePipe,
+    RouterLink,
+    FormsModule,
+    Scene,
+    ScrollAwaken,
+    LivingText,
+    BookWorldEmblem,
+  ],
+  template: ` <section class="bookspace stack print-page" data-testid="book-export-page">
+    <header class="row split print-hero" ocScrollAwaken>
+      <div class="row print-title">
+        <oc-book-world-emblem kind="export" [active]="true" />
+        <div class="stack print-heading">
+          <oc-living-text
+            class="print-whisper"
+            variant="handwritten"
+            reveal="ink"
+            [durationMs]="1550"
+            [text]="'books.exportWhisper' | t"
+          />
+          <oc-living-text
+            class="book-hero-h1"
+            tag="h1"
+            variant="display"
+            reveal="curtain"
+            [delayMs]="150"
+            [durationMs]="1350"
+            [text]="'books.export' | t"
+          />
+        </div>
+      </div>
       <a [routerLink]="['/app/books', id]">{{ 'books.back' | t }}</a>
     </header>
     @if (io.error(); as err) {
@@ -30,7 +61,7 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
     }
     @if (design(); as d) {
       <div class="print-grid" [class.job]="!!job()">
-        <div class="stack pane">
+        <div class="stack pane" ocScrollAwaken>
           <h2 dir="auto">{{ d.title }}</h2>
           @if (job()) {
             @if (pages()[0]; as cover) {
@@ -140,7 +171,7 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
             }
           }
         </div>
-        <div class="stack preview">
+        <div class="stack preview" ocScrollAwaken>
           <div class="row split">
             <h2>{{ 'books.preview' | t }}</h2>
             <button [attr.aria-pressed]="guides()" (click)="guides.set(!guides())">
@@ -234,6 +265,30 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
     }
   </section>`,
   styles: `
+    .print-page {
+      max-inline-size: 1320px;
+      margin-inline: auto;
+    }
+    .print-hero {
+      padding: 20px;
+      border-radius: 16px;
+      border: 1px solid var(--bk-line);
+      box-shadow: 0 18px 40px -28px rgba(4, 2, 18, 0.9);
+      background:
+        radial-gradient(circle at 12% 0%, rgba(16, 185, 129, 0.16), transparent 52%),
+        radial-gradient(circle at 86% 100%, rgba(124, 58, 237, 0.24), transparent 55%),
+        linear-gradient(145deg, rgba(24, 18, 56, 0.94), rgba(14, 10, 36, 0.96));
+    }
+    .print-title {
+      gap: 14px;
+    }
+    .print-heading {
+      gap: 4px;
+    }
+    .print-whisper {
+      color: #fde68a;
+      font-size: 1rem;
+    }
     .print-grid {
       display: grid;
       grid-template-columns: minmax(320px, 36fr) minmax(0, 64fr);
@@ -245,12 +300,15 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
       padding: 8px 12px;
       border-radius: 8px;
       background: var(--bk-canvas);
+      border: 1px solid var(--bk-line);
       font-size: 14px;
     }
     .preview {
-      background: #e8e2df;
+      background: linear-gradient(160deg, rgba(20, 15, 48, 0.92), rgba(11, 8, 28, 0.96));
+      border: 1px solid var(--bk-line);
       padding: 20px;
-      border-radius: 12px;
+      border-radius: 14px;
+      min-inline-size: 0;
     }
     .proof-cover {
       position: relative;
@@ -262,7 +320,7 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
       inset-inline-end: -10px;
       inset-block-end: -10px;
       border-radius: 50%;
-      background-color: var(--bk-success);
+      background-color: #059669;
       color: white;
       font-size: 24px;
       inline-size: 40px;
@@ -270,7 +328,7 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
     }
     .job progress {
       inline-size: 100%;
-      accent-color: var(--bk-primary);
+      accent-color: var(--bk-gold);
     }
     .job .pane {
       text-align: center;
@@ -291,12 +349,13 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
       inline-size: min(100%, 420px);
       margin: auto;
       background: white;
-      box-shadow: 0 8px 24px #321b1222;
+      color: #181436;
+      box-shadow: 0 14px 34px rgba(4, 2, 18, 0.72);
     }
     .guide::after {
       position: absolute;
       inset: 4%;
-      border: 1px dashed #897267;
+      border: 1px dashed #4f46e5;
       content: '';
     }
     .paper span {

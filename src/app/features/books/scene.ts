@@ -288,7 +288,7 @@ export class Cover {
       outline-offset: -3px;
     }
     .item.selected {
-      outline: 2px solid #794b36;
+      outline: 2px solid #4f46e5;
       outline-offset: -2px;
     }
     .item.remote {
@@ -327,7 +327,7 @@ export class Cover {
       stroke-width: 1.4;
     }
     .play svg {
-      background: #24150fab;
+      background: rgba(14, 10, 36, 0.82);
       color: white;
       padding: 2%;
       border-radius: 50%;

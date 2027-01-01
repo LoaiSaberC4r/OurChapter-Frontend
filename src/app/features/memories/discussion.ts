@@ -22,7 +22,11 @@ type Social = components['schemas']['Engagement'];
   selector: 'oc-social',
   imports: [TranslatePipe, FormsModule],
   template: ` @if (summary(); as s) {
-    <section class="oc-journey" [attr.aria-label]="'memories.reactions' | t">
+    <section
+      class="oc-journey"
+      [class.is-expanded]="expanded()"
+      [attr.aria-label]="'memories.reactions' | t"
+    >
       <div class="actions">
         <button
           type="button"
@@ -139,18 +143,40 @@ type Social = components['schemas']['Engagement'];
     .oc-journey {
       gap: 0.45rem;
     }
+    .oc-journey.is-expanded {
+      gap: 0.75rem;
+      padding: clamp(1rem, 2.4vw, 1.5rem);
+      border-radius: 1.35rem;
+      background: var(--glass-bg, var(--surface));
+      border: 1px solid var(--glass-border, var(--border));
+      box-shadow: var(--glass-shadow, none);
+    }
+    .oc-journey h2 {
+      margin: 0;
+      font-family: var(--display);
+      font-size: 1.2rem;
+    }
+    .oc-journey .sheet {
+      background: rgba(12, 9, 30, 0.68);
+      border-color: rgba(199, 210, 254, 0.2);
+    }
     .oc-journey :is(button, .action) {
-      padding: 0.3rem 0.72rem;
-      font-size: 0.82rem;
+      padding: 0.35rem 0.8rem;
+      font-size: 0.84rem;
       border-radius: 999px;
-      background: var(--social-bg, var(--surface));
-      border-color: var(--social-border, var(--border));
-      color: var(--social-fg, var(--primary));
+      background: var(--social-bg, rgba(255, 255, 255, 0.08));
+      border-color: var(--social-border, rgba(199, 210, 254, 0.28));
+      color: var(--social-fg, #e0e7ff);
     }
     .oc-journey :is(button, .action):is([aria-pressed='true'], .accent) {
-      background: var(--social-active-bg, var(--primary));
-      border-color: var(--social-active-border, transparent);
-      color: var(--social-active-fg, var(--on-primary));
+      background: var(--social-active-bg, linear-gradient(135deg, #4338ca 0%, #7c3aed 100%));
+      border-color: var(--social-active-border, rgba(253, 230, 138, 0.55));
+      color: var(--social-active-fg, #ffffff);
+    }
+    .oc-journey textarea {
+      background: rgba(12, 9, 30, 0.86);
+      border-color: rgba(199, 210, 254, 0.34);
+      color: #f8f7ff;
     }
   `,
 })

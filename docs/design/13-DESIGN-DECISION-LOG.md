@@ -296,6 +296,19 @@ Every significant design decision **MUST** be recorded here using the standard s
 - **Related References:** [08-LIBRARY-JOURNEY-INBOX-CAPSULES-RECOVERY-SETTINGS-EXPERIENCE.md](./experiences/08-LIBRARY-JOURNEY-INBOX-CAPSULES-RECOVERY-SETTINGS-EXPERIENCE.md), `DD-009`, `DD-011`, `DD-014`, `DD-016`, `DD-017`, `DD-018`.
 - **Superseded Decision:** Supersedes legacy Phase 04/05 presentation of `Library`, `JourneyPage`, `NotificationsPage`, `CapsulesPage`, `RecoveryPage`, and extends `DD-014` (`ProfileSettingsPage` & `SecuritySettingsPage`) to Full-Twilight with complete `DD-017` block emblems.
 
+### DD-020 — Complete Couple Sanctuary Unification: Memory Composer/Detail (`S11`/`S12`), Linked Book, Books Ecosystem (`S15b`–`S19`, `S26`), & QR Scan (`S21`) (`OC-DESIGN-010`)
+- **Date:** 2027-01-01
+- **Status:** `Approved` *(Product Owner explicitly authorized completing all remaining couple pages on the same Pull Request #18 on `2027-01-01`: "كمل يلا كله كامل على نفس pr")*
+- **Context:** After `OC-DESIGN-009` (`DD-019`), all 12 primary navigation tabs ran in Full-Twilight, while secondary couple workflows (`/app/memories/new`, `/app/memories/:id`, `/app/journey/linked-book/:id`, `/app/books/*`, and `/qr/:id`) remained on legacy Phase 02–05 light/warm-brown themes.
+- **Decision:** Unify `WorkspaceLayout.twilight = computed(() => true)` across 100% of `/app/*` couple routes (keeping `/admin/*` strictly untouched in `AdminLayout`), upgrade global `.bookspace` tokens in `src/styles/_books.scss` from legacy brown (`#794b36`) to approved Nostalgic Dreamscape Midnight Indigo + Deep Indigo (`#4f46e5`) while preserving `--bk-paper: #fff5e3` for physical book canvas fidelity (`ADR 009`), and deliver bespoke animated SVG emblem systems (`MemoryCraftEmblem`, `BookWorldEmblem`), slow calligraphic `<oc-living-text>`, and `[ocScrollAwaken]` choreography across `S11`, `S12` + `Discussion`, `LinkedBookPage`, `S15b` Details, `S16` Wizard, `S17` Studio (`QrDesigner`, `Scene`), `S18` Reader (`Player`), `S19` Export, `S21` QR Scan, and `S26` Versions.
+- **Rationale:** Eliminates every remaining light/brown flash across the entire couple journey while preserving 100% of `ADR 003`, `ADR 008`, `ADR 009`, WCAG 2.2 AA, RTL/LTR parity, and bundle/style budgets.
+- **Alternatives Considered:** Leaving Studio/Reader/Export in legacy brown-sepia (rejected — contradicted `DD-R01` and Product Owner's explicit instruction to finish all remaining pages on PR #18).
+- **Scope:** `src/app/layouts/workspace-shell/workspace-layout.ts`, `src/styles/_books.scss`, `src/app/features/memories/{memory-craft-emblem.ts,memory-composer.page.*,memory-detail.page.*,discussion.ts}`, `src/app/features/journey/linked-book.page.ts`, `src/app/features/books/{book-world-emblem.ts,details.ts,wizard.*,versions.ts,print.ts,reader.ts,studio.*,scene.ts,qr.ts,player.ts,scan.routes.ts}`, `public/i18n/{ar,en}/{memories,books}.json`, `tests/e2e/{phase03,phase05}.spec.ts`, `docs/design/{00-DESIGN-INDEX.md,13-DESIGN-DECISION-LOG.md,experiences/*}`.
+- **Impact:** 100% of authenticated couple-facing surfaces now share a cohesive, expressive Full-Twilight Nostalgic Dreamscape identity with zero new npm dependencies.
+- **Approval Source:** Product Owner explicit authorization on `2027-01-01` ("كمل يلا كله كامل على نفس pr").
+- **Related References:** [09-MEMORIES-SUBPAGES-AND-BOOKS-ECOSYSTEM-EXPERIENCE.md](./experiences/09-MEMORIES-SUBPAGES-AND-BOOKS-ECOSYSTEM-EXPERIENCE.md), `DD-009`, `DD-011`, `DD-016`, `DD-017`, `DD-018`, `DD-019`, `DD-R01`.
+- **Superseded Decision:** Supersedes legacy brown `.bookspace` chrome (`#794b36`/`#faf7f2`) and legacy Phase 02–05 light presentation of `S11`, `S12`, Linked Book, `S15b`–`S19`, `S21`, and `S26`.
+
 ---
 
 ## 3. Rejected Decisions

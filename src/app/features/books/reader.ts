@@ -354,14 +354,19 @@ interface PlaybackPolicy {
   styles: `
     .bookspace .reader {
       color: var(--bk-reader-text);
-      background: radial-gradient(ellipse at center, #4a2a1b, #24150f 72%, #1d100c);
+      background: radial-gradient(
+        ellipse at center,
+        var(--bk-reader-center),
+        var(--bk-reader-background) 72%,
+        var(--bk-reader-edge)
+      );
       display: flex;
       flex-direction: column;
       padding: 0;
     }
     .bookspace .reader.light {
-      color: #30231c;
-      background: radial-gradient(ellipse at center, #fbf7f0, #efe6da 76%, #e4d7c7);
+      color: #181436;
+      background: radial-gradient(ellipse at center, #fdfcff, #f2f0fa 76%, #e4e0f2);
     }
     header,
     footer,
@@ -370,35 +375,48 @@ interface PlaybackPolicy {
       min-block-size: 56px;
       max-block-size: 26dvh;
       overflow: auto;
-      background: #24150f;
+      background: rgba(15, 11, 38, 0.94);
+      border-block-end: 1px solid var(--bk-reader-line);
     }
     .light header,
     .light footer,
     .light .session-strip {
-      background: #f5efe6;
-      border-block-end: 1px solid #ded3c8;
+      background: #f8f7fe;
+      border-block-end: 1px solid #d8d4ec;
     }
     footer {
       min-block-size: 92px;
-      border-block-start: 1px solid #745337;
+      border-block-start: 1px solid var(--bk-reader-line);
+      border-block-end: 0;
     }
     .light footer {
-      border-block-start: 1px solid #ded3c8;
+      border-block-start: 1px solid #d8d4ec;
       border-block-end: 0;
     }
     .reader :is(button, a) {
-      background: #301e17;
-      color: #fff2db;
-      border-color: #967559;
+      background: rgba(28, 21, 66, 0.92);
+      color: #f8f7ff;
+      border-color: rgba(199, 210, 254, 0.34);
+    }
+    .reader :is(button, a):hover {
+      background: rgba(124, 58, 237, 0.32);
+      border-color: rgba(253, 230, 138, 0.52);
     }
     .reader.light :is(button, a) {
-      background: #fffdf9;
-      color: #30231c;
-      border-color: #c8b6a3;
+      background: #ffffff;
+      color: #181436;
+      border-color: #c5bfe0;
+    }
+    .reader.light :is(button, a):hover {
+      background: #ede9fe;
+      border-color: #4f46e5;
     }
     .reader input {
       max-inline-size: 270px;
-      accent-color: #f0ca82;
+      accent-color: #fde68a;
+    }
+    .reader.light input {
+      accent-color: #4f46e5;
     }
     .role-badge,
     .sync-pill {
@@ -407,17 +425,20 @@ interface PlaybackPolicy {
       padding: 4px 10px;
       border-radius: 999px;
       font-size: 13px;
-      background: #462a1d;
-      color: #f6dcb0;
+      background: rgba(124, 58, 237, 0.32);
+      color: #fef3c7;
+      border: 1px solid rgba(253, 230, 138, 0.3);
     }
     .light .role-badge,
     .light .sync-pill {
-      background: #e9dccb;
-      color: #5b3826;
+      background: #ede9fe;
+      color: #312e81;
+      border-color: #c4b5fd;
     }
     .sync-pill.active {
-      background: #2e5d45;
-      color: #ecfff5;
+      background: #065f46;
+      color: #ecfdf5;
+      border-color: rgba(110, 231, 183, 0.45);
     }
     .stage {
       flex: 1;
@@ -443,9 +464,9 @@ interface PlaybackPolicy {
       display: flex;
       flex-shrink: 0;
       box-shadow:
-        0 5px 0 #b69a80,
-        0 9px 0 #98765a,
-        0 16px 40px #0009;
+        0 5px 0 #c7c2d8,
+        0 9px 0 #9f98ba,
+        0 20px 46px rgba(3, 1, 16, 0.85);
       touch-action: pan-y;
       perspective: 1800px;
       overflow: hidden;
@@ -462,11 +483,11 @@ interface PlaybackPolicy {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      box-shadow: inset 0 0 12px #39211622;
+      box-shadow: inset 0 0 12px rgba(24, 20, 54, 0.16);
     }
     .spread oc-scene + oc-scene:after {
-      border-inline-start: 1px solid #39211633;
-      box-shadow: inset 12px 0 14px -8px #39211650;
+      border-inline-start: 1px solid rgba(24, 20, 54, 0.24);
+      box-shadow: inset 12px 0 14px -8px rgba(24, 20, 54, 0.34);
     }
     .turn-layer {
       position: absolute;
@@ -498,16 +519,16 @@ interface PlaybackPolicy {
       position: absolute;
       inset-block: 0;
       pointer-events: none;
-      background: linear-gradient(90deg, transparent, #1b0e0866 55%, transparent);
+      background: linear-gradient(90deg, transparent, rgba(12, 9, 30, 0.45) 55%, transparent);
     }
     .curl-back {
       position: absolute;
       inset-block: 0;
-      background: linear-gradient(90deg, #e5d5c1 0%, #f8f0e4 46%, #d9c4ab 100%);
+      background: linear-gradient(90deg, #e5e0f0 0%, #f8f6fc 46%, #d5cde6 100%);
       box-shadow:
-        -8px 0 22px #1d100c55,
-        6px 0 18px #1d100c33;
-      border-inline: 1.5px solid #c9b196;
+        -8px 0 22px rgba(12, 9, 30, 0.42),
+        6px 0 18px rgba(12, 9, 30, 0.25);
+      border-inline: 1.5px solid #c4badb;
       transform-origin: center;
     }
     .paper-edge {
@@ -515,7 +536,7 @@ interface PlaybackPolicy {
       inset-block: 0;
       inset-inline-end: 0;
       inline-size: 3px;
-      background: linear-gradient(180deg, #fffaf2, #d4bea4);
+      background: linear-gradient(180deg, #fffdf9, #d0c8e2);
     }
     .quiet:not(:focus-within) {
       opacity: 0;
@@ -525,7 +546,8 @@ interface PlaybackPolicy {
       border: 1px solid #d4bea4;
       border-radius: 14px;
       overflow: hidden;
-      box-shadow: 0 8px 24px #3921161f;
+      box-shadow: 0 10px 28px rgba(4, 2, 18, 0.45);
+      color: #181436;
     }
     .envelope-flap {
       display: flex;
@@ -535,25 +557,27 @@ interface PlaybackPolicy {
       background: linear-gradient(135deg, #ecd8bd, #f7ecdc);
       border-block-end: 1px solid #d7c1a5;
     }
+    .envelope-flap button {
+      background: #181436;
+      color: #f8f7ff;
+      border-color: #312e81;
+    }
     .wax-seal {
       display: inline-grid;
       place-items: center;
       inline-size: 38px;
       block-size: 38px;
       border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #c0392b, #8b1e16);
+      background: radial-gradient(circle at 35% 30%, #be123c, #881337);
       color: #ffe8d6;
-      box-shadow: 0 3px 8px #5d120c66;
+      box-shadow: 0 3px 8px rgba(136, 19, 55, 0.55);
       font-size: 16px;
     }
     .letter {
       background: #fff9ef;
       padding: 24px;
-      color: #30231c;
-      font:
-        700 22px/1.6 Amiri,
-        Georgia,
-        serif;
+      color: #181436;
+      font: 700 22px/1.6 var(--display, Amiri, Georgia, serif);
       white-space: pre-wrap;
       max-block-size: 52dvh;
       overflow: auto;
@@ -561,7 +585,7 @@ interface PlaybackPolicy {
     .sealed-hint {
       padding: 28px 20px;
       text-align: center;
-      color: #6b5344;
+      color: #4a3f5c;
       margin: 0;
     }
     @media (max-width: 767px) {

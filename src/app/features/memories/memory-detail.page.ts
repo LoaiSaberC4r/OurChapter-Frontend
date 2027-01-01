@@ -16,19 +16,16 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
   LucideCalendar,
-  LucideClock,
   LucideCopy,
   LucideDownload,
   LucideExternalLink,
   LucideFileText,
   LucideFilm,
   LucideImage,
-  LucideLink,
   LucideMapPin,
   LucideMic,
   LucideMusic,
   LucidePencil,
-  LucideTag,
   LucideTrash2,
   LucideTriangleAlert,
 } from '@lucide/angular';
@@ -61,11 +58,14 @@ import {
 } from '@domains/memories/index';
 import { MediaViewerComponent } from '@features/media/index';
 import { Field } from '@shared/forms/fields';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { localPreview } from '@shared/ui/cards';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
 import { trimmedTextValidator } from '@shared/utils/validators';
+import { MemoryCraftEmblem } from './memory-craft-emblem';
 
 const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
   youtube: 'memories.providerYoutube',
@@ -106,15 +106,12 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
     LucideCalendar,
     LucideMapPin,
     LucideImage,
-    LucideTag,
     LucideFilm,
     LucideMusic,
     LucideMic,
     LucideFileText,
     LucideDownload,
-    LucideLink,
     LucideExternalLink,
-    LucideClock,
     LucideTriangleAlert,
     Field,
     Button,
@@ -122,8 +119,12 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
     StateView,
     Modal,
     MediaViewerComponent,
+    ScrollAwaken,
+    LivingText,
+    MemoryCraftEmblem,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './memory-detail.page.scss',
   template: `
     <div class="detail-page oc-stack" data-testid="memory-detail-page">
       <div class="oc-row oc-between top-bar">
@@ -203,7 +204,30 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
         />
       } @else if (memory(); as m) {
         <!-- Hero Primary Photo -->
-        <section class="hero-panel oc-panel oc-stack">
+        <section class="hero-panel exhibition-panel oc-stack" ocScrollAwaken>
+          <div class="section-head">
+            <oc-memory-craft-emblem kind="frame" />
+            <div class="oc-stack header-meta">
+              <oc-living-text
+                class="whisper-line"
+                variant="handwritten"
+                reveal="ink"
+                [durationMs]="1600"
+                [text]="'memories.detailWhisper' | t"
+              />
+              <h1 data-testid="memory-detail-title">
+                <oc-living-text
+                  tag="span"
+                  variant="inherit"
+                  reveal="curtain"
+                  [delayMs]="180"
+                  [durationMs]="1350"
+                  [text]="m.content.title"
+                />
+              </h1>
+            </div>
+          </div>
+
           <button
             type="button"
             class="hero-photo-btn"
@@ -219,9 +243,6 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
           </button>
 
           <div class="oc-stack header-meta">
-            <h1 data-testid="memory-detail-title">
-              <bdi>{{ m.content.title }}</bdi>
-            </h1>
             <div class="oc-row oc-metadata meta-strip">
               <span class="meta-item" data-testid="memory-detail-date">
                 <svg lucideCalendar [size]="16" aria-hidden="true"></svg>
@@ -275,8 +296,24 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
         </section>
 
         @if (m.content.description) {
-          <section class="oc-panel oc-stack" aria-labelledby="detail-story-heading">
-            <h2 id="detail-story-heading">{{ 'memories.detailStoryHeading' | t }}</h2>
+          <section
+            class="exhibition-panel oc-stack"
+            ocScrollAwaken
+            aria-labelledby="detail-story-heading"
+          >
+            <div class="section-head">
+              <oc-memory-craft-emblem kind="story" />
+              <oc-living-text
+                tag="h2"
+                headingId="detail-story-heading"
+                class="section-title"
+                variant="display"
+                reveal="curtain"
+                [delayMs]="100"
+                [durationMs]="1300"
+                [text]="'memories.detailStoryHeading' | t"
+              />
+            </div>
             <p class="story-text" data-testid="memory-detail-description">
               <bdi>{{ m.content.description }}</bdi>
             </p>
@@ -284,9 +321,21 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
         }
 
         <!-- Categories & Tags -->
-        <div class="taxonomies-grid">
-          <section class="oc-panel oc-stack" aria-labelledby="detail-cats-heading">
-            <h2 id="detail-cats-heading">{{ 'memories.detailCategoriesHeading' | t }}</h2>
+        <div class="taxonomies-grid" ocScrollAwaken>
+          <section class="exhibition-panel oc-stack" aria-labelledby="detail-cats-heading">
+            <div class="section-head">
+              <oc-memory-craft-emblem kind="categories" />
+              <oc-living-text
+                tag="h2"
+                headingId="detail-cats-heading"
+                class="section-title"
+                variant="display"
+                reveal="curtain"
+                [delayMs]="100"
+                [durationMs]="1300"
+                [text]="'memories.detailCategoriesHeading' | t"
+              />
+            </div>
             <div class="oc-row pills-wrap" data-testid="memory-detail-categories">
               @for (cat of m.categorySummaries ?? []; track cat.id) {
                 @if (!cat.hidden) {
@@ -309,11 +358,20 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
           </section>
 
           @if (m.content.tags?.length) {
-            <section class="oc-panel oc-stack" aria-labelledby="detail-tags-heading">
-              <h2 id="detail-tags-heading" class="oc-row">
-                <svg lucideTag [size]="18" aria-hidden="true"></svg>
-                {{ 'memories.detailTagsHeading' | t }}
-              </h2>
+            <section class="exhibition-panel oc-stack" aria-labelledby="detail-tags-heading">
+              <div class="section-head">
+                <oc-memory-craft-emblem kind="tags" />
+                <oc-living-text
+                  tag="h2"
+                  headingId="detail-tags-heading"
+                  class="section-title"
+                  variant="display"
+                  reveal="curtain"
+                  [delayMs]="100"
+                  [durationMs]="1300"
+                  [text]="'memories.detailTagsHeading' | t"
+                />
+              </div>
               <div class="oc-row pills-wrap" data-testid="memory-detail-tags">
                 @for (tag of m.content.tags ?? []; track tag) {
                   <a class="tax-pill" [routerLink]="['/app/memories']" [queryParams]="{ tag: tag }">
@@ -328,11 +386,24 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
         <!-- Additional Media -->
         @if (m.extraMedia?.length) {
           <section
-            class="oc-panel oc-stack"
+            class="exhibition-panel oc-stack"
+            ocScrollAwaken
             aria-labelledby="detail-extras-heading"
             data-testid="memory-detail-extras"
           >
-            <h2 id="detail-extras-heading">{{ 'memories.detailExtrasHeading' | t }}</h2>
+            <div class="section-head">
+              <oc-memory-craft-emblem kind="extras" />
+              <oc-living-text
+                tag="h2"
+                headingId="detail-extras-heading"
+                class="section-title"
+                variant="display"
+                reveal="curtain"
+                [delayMs]="100"
+                [durationMs]="1300"
+                [text]="'memories.detailExtrasHeading' | t"
+              />
+            </div>
             <ul class="extras-list oc-stack">
               @for (item of m.extraMedia ?? []; track item.id; let idx = $index) {
                 <li class="extra-card oc-row oc-between">
@@ -385,14 +456,24 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
         <!-- External Links -->
         @if (validLinks().length) {
           <section
-            class="oc-panel oc-stack"
+            class="exhibition-panel oc-stack"
+            ocScrollAwaken
             aria-labelledby="detail-links-heading"
             data-testid="memory-detail-links"
           >
-            <h2 id="detail-links-heading" class="oc-row">
-              <svg lucideLink [size]="18" aria-hidden="true"></svg>
-              {{ 'memories.detailLinksHeading' | t }}
-            </h2>
+            <div class="section-head">
+              <oc-memory-craft-emblem kind="links" />
+              <oc-living-text
+                tag="h2"
+                headingId="detail-links-heading"
+                class="section-title"
+                variant="display"
+                reveal="curtain"
+                [delayMs]="100"
+                [durationMs]="1300"
+                [text]="'memories.detailLinksHeading' | t"
+              />
+            </div>
             <p class="oc-metadata">{{ 'memories.detailVisiblePlayerNote' | t }}</p>
             <ul class="extras-list oc-stack">
               @for (item of validLinks(); track item.url) {
@@ -420,14 +501,24 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
 
         <!-- Metadata & Audit Info -->
         <section
-          class="oc-panel oc-stack"
+          class="exhibition-panel oc-stack"
+          ocScrollAwaken
           aria-labelledby="detail-metadata-heading"
           data-testid="memory-detail-metadata"
         >
-          <h2 id="detail-metadata-heading" class="oc-row">
-            <svg lucideClock [size]="18" aria-hidden="true"></svg>
-            {{ 'memories.detailMetadataHeading' | t }}
-          </h2>
+          <div class="section-head">
+            <oc-memory-craft-emblem kind="basics" />
+            <oc-living-text
+              tag="h2"
+              headingId="detail-metadata-heading"
+              class="section-title"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="100"
+              [durationMs]="1300"
+              [text]="'memories.detailMetadataHeading' | t"
+            />
+          </div>
           <div class="oc-row oc-metadata metadata-grid">
             @if (creatorLabel(); as creator) {
               <span>{{ 'memories.detailCreatedBy' | t: { name: creator } }}</span>
@@ -448,14 +539,33 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
           </div>
         </section>
 
-        <oc-social [id]="m.id" [summary]="m.social" [expanded]="true" (changed)="reconcile()" />
+        <oc-social
+          ocScrollAwaken
+          [id]="m.id"
+          [summary]="m.social"
+          [expanded]="true"
+          (changed)="reconcile()"
+        />
         <!-- Non-intrusive Insights & Activity History -->
         <section
-          class="oc-panel oc-stack"
+          class="exhibition-panel oc-stack"
+          ocScrollAwaken
           aria-labelledby="detail-insights-heading"
           data-testid="memory-detail-insights"
         >
-          <h2 id="detail-insights-heading">{{ 'memories.detailInsightsHeading' | t }}</h2>
+          <div class="section-head">
+            <oc-memory-craft-emblem kind="insights" />
+            <oc-living-text
+              tag="h2"
+              headingId="detail-insights-heading"
+              class="section-title"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="100"
+              [durationMs]="1300"
+              [text]="'memories.detailInsightsHeading' | t"
+            />
+          </div>
 
           <div class="insights-grid">
             <div class="insight-box oc-stack">
@@ -624,170 +734,6 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
         </div>
       }
     </oc-modal>
-  `,
-  styles: `
-    .detail-page {
-      gap: var(--s4);
-      max-inline-size: 62rem;
-    }
-    .back-link {
-      text-decoration: none;
-      color: var(--primary);
-      font-weight: 600;
-      gap: var(--s2);
-    }
-    .detail-actions {
-      gap: var(--s2);
-    }
-    .hero-panel {
-      gap: var(--s4);
-    }
-    .hero-photo-btn {
-      display: grid;
-      place-items: center;
-      inline-size: 100%;
-      max-block-size: 30rem;
-      aspect-ratio: 16 / 10;
-      padding: 0;
-      border: 0;
-      border-radius: var(--r12);
-      overflow: hidden;
-      background: var(--surface-alt);
-      color: var(--primary);
-      cursor: pointer;
-    }
-    .hero-photo-btn img {
-      inline-size: 100%;
-      block-size: 100%;
-      object-fit: cover;
-    }
-    .header-meta {
-      gap: var(--s2);
-    }
-    .header-meta h1 {
-      margin: 0;
-    }
-    .meta-strip {
-      gap: var(--s3);
-    }
-    .meta-item {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--s1);
-    }
-    .version-pill,
-    .tax-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--s1);
-      padding: 0.2rem 0.7rem;
-      border-radius: 2rem;
-      font-size: 0.85rem;
-      font-weight: 600;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      text-decoration: none;
-    }
-    a.tax-pill:hover {
-      border-color: var(--primary);
-      color: var(--primary);
-    }
-    .hidden-pill {
-      border-style: dashed;
-    }
-    .photo-strip {
-      display: flex;
-      gap: var(--s2);
-      flex-wrap: wrap;
-    }
-    .strip-tile {
-      inline-size: 5.5rem;
-      block-size: 4.5rem;
-      padding: 0;
-      border: 2px solid var(--border);
-      border-radius: var(--r8);
-      overflow: hidden;
-      background: var(--surface-alt);
-      color: var(--primary);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-    }
-    .strip-tile.is-primary {
-      border-color: var(--primary);
-    }
-    .strip-tile img {
-      inline-size: 100%;
-      block-size: 100%;
-      object-fit: cover;
-    }
-    .story-text {
-      margin: 0;
-      white-space: pre-wrap;
-      line-height: 1.7;
-    }
-    .taxonomies-grid,
-    .insights-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-      gap: var(--s4);
-    }
-    .pills-wrap {
-      gap: var(--s2);
-    }
-    .extras-list,
-    .plain-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      gap: var(--s2);
-    }
-    .extra-card {
-      padding: var(--s3);
-      border: 1px solid var(--border);
-      border-radius: var(--r12);
-      background: var(--surface);
-      gap: var(--s3);
-    }
-    .extra-icon {
-      display: inline-flex;
-      color: var(--primary);
-    }
-    .extra-text,
-    .dup-meta {
-      gap: var(--s1);
-    }
-    .link-info {
-      gap: var(--s2);
-      min-inline-size: 0;
-      flex: 1 1 auto;
-    }
-    .link-url {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-inline-size: 28rem;
-    }
-    .metadata-grid {
-      gap: var(--s4);
-    }
-    .insight-box {
-      padding: var(--s3);
-      border: 1px solid var(--border);
-      border-radius: var(--r12);
-      background: var(--surface);
-      gap: var(--s2);
-    }
-    .dup-row,
-    .act-row {
-      padding-block: var(--s2);
-      border-block-end: 1px solid var(--border);
-    }
-    .empty-card {
-      gap: var(--s3);
-      align-items: flex-start;
-    }
   `,
 })
 export class MemoryDetailPage implements OnInit, OnDestroy {

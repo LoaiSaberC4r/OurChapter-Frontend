@@ -4,8 +4,11 @@ import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { TranslatePipe } from '@core/i18n/i18n';
 import { Jobs, type JobResult } from '@core/operations/jobs';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { Modal } from '@shared/ui/modal';
 import { Surface } from './base';
+import { BookWorldEmblem } from './book-world-emblem';
 import { Cover, Scene } from './scene';
 import type { Schema, Design } from './model';
 
@@ -23,12 +26,41 @@ interface RestorePlan {
 
 @Component({
   selector: 'oc-versions',
-  imports: [RouterLink, TranslatePipe, Scene, Cover, Modal],
-  template: ` <section class="bookspace stack versions-page">
-    <div class="row split">
-      <h1>{{ 'books.history' | t }}</h1>
+  imports: [
+    RouterLink,
+    TranslatePipe,
+    Scene,
+    Cover,
+    Modal,
+    ScrollAwaken,
+    LivingText,
+    BookWorldEmblem,
+  ],
+  template: ` <section class="bookspace stack versions-page" data-testid="book-versions-page">
+    <header class="pane row split versions-hero" ocScrollAwaken>
+      <div class="row versions-title">
+        <oc-book-world-emblem kind="versions" [active]="true" />
+        <div class="stack versions-heading">
+          <oc-living-text
+            class="versions-whisper"
+            variant="handwritten"
+            reveal="ink"
+            [durationMs]="1550"
+            [text]="'books.versionsWhisper' | t"
+          />
+          <oc-living-text
+            class="book-hero-h1"
+            tag="h1"
+            variant="display"
+            reveal="curtain"
+            [delayMs]="150"
+            [durationMs]="1350"
+            [text]="'books.history' | t"
+          />
+        </div>
+      </div>
       <a [routerLink]="['/app/books', id]">{{ 'books.back' | t }}</a>
-    </div>
+    </header>
     @if (io.loading()) {
       <p role="status">{{ 'common.loading' | t }}</p>
     }
@@ -41,7 +73,11 @@ interface RestorePlan {
       <div class="versions-grid">
         <div class="stack timeline">
           @for (row of rows(); track row.number) {
-            <article class="pane row timeline-card" [class.edition]="row.action === 'finalize'">
+            <article
+              class="pane row timeline-card"
+              [class.edition]="row.action === 'finalize'"
+              ocScrollAwaken
+            >
               <div class="timeline-thumb">
                 <oc-cover [title]="b.design.title" [photo]="b.design.cover" />
               </div>
@@ -86,7 +122,7 @@ interface RestorePlan {
             <button (click)="load(true)">{{ 'books.more' | t }}</button>
           }
         </div>
-        <div class="stack compare pane">
+        <div class="stack compare pane" ocScrollAwaken>
           <div class="row split">
             <h2>{{ 'books.compare' | t }}</h2>
             <button class="primary" [disabled]="chosen().length !== 2" (click)="compare()">
@@ -209,6 +245,21 @@ interface RestorePlan {
       max-inline-size: 1320px;
       margin-inline: auto;
     }
+    .versions-hero {
+      background:
+        radial-gradient(circle at 12% 0%, rgba(124, 58, 237, 0.24), transparent 55%),
+        linear-gradient(145deg, rgba(24, 18, 56, 0.94), rgba(14, 10, 36, 0.96));
+    }
+    .versions-title {
+      gap: 14px;
+    }
+    .versions-heading {
+      gap: 4px;
+    }
+    .versions-whisper {
+      color: #fde68a;
+      font-size: 1rem;
+    }
     .versions-grid {
       display: grid;
       grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
@@ -219,9 +270,18 @@ interface RestorePlan {
       align-items: start;
       gap: 14px;
       flex-wrap: nowrap;
+      transition:
+        border-color 220ms ease,
+        transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .timeline-card:hover {
+      border-color: rgba(253, 230, 138, 0.45);
+      transform: translateY(-2px);
     }
     .timeline-card.edition {
       border-inline-start: 4px solid var(--bk-gold);
+      background:
+        linear-gradient(145deg, rgba(253, 230, 138, 0.08), transparent 45%), var(--bk-panel);
     }
     .timeline-thumb {
       flex: 0 0 72px;

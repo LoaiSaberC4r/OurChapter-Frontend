@@ -29,6 +29,9 @@ import {
 } from '@features/media/index';
 import type { VoiceRecordingResult, MediaAssetRef, MediaFilterKind } from '@domains/media/index';
 import { Modal } from '@shared/ui/modal';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
+import { BookWorldEmblem } from './book-world-emblem';
 import { Scene, Picture, Cover } from './scene';
 import { Draft } from './draft';
 import {
@@ -123,6 +126,9 @@ interface PrivateTemplate {
     LucideQrCode,
     LucideMail,
     LucideBookOpen,
+    ScrollAwaken,
+    LivingText,
+    BookWorldEmblem,
   ],
   templateUrl: './studio.html',
   styleUrl: './studio.scss',

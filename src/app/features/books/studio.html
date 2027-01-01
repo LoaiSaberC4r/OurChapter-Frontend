@@ -11,11 +11,19 @@
     <p role="alert">{{ 'errors.unavailable' | t }}</p>
   } @else if (work(); as d) {
     @if (book()?.final && !conflict()) {
-      <div class="pane stack final-card">
+      <div class="pane stack final-card" ocScrollAwaken>
+        <oc-book-world-emblem kind="studio" [active]="true" />
         <span class="ribbon">{{
           'books.edition' | t: { number: i.number(+(book()?.editions ?? 1)) }
         }}</span>
-        <h1>{{ (final() ? 'books.approved' : 'books.final') | t }}</h1>
+        <oc-living-text
+          class="book-hero-h1"
+          tag="h1"
+          variant="display"
+          reveal="curtain"
+          [durationMs]="1350"
+          [text]="(final() ? 'books.approved' : 'books.final') | t"
+        />
         <div class="final-cover">
           <oc-cover [title]="d.title" [photo]="d.cover" />
         </div>

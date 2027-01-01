@@ -716,7 +716,7 @@ for (const locale of ['en', 'ar'])
           });
           expect
             .soft(result, locale + ' ' + width)
-            .toEqual({ paper: '#fff5e3', primary: '#794b36', small: [] });
+            .toEqual({ paper: '#fff5e3', primary: '#4f46e5', small: [] });
         }
         if (holdDrag) {
           const spread = page.locator('oc-book-reader .spread');

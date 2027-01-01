@@ -181,24 +181,7 @@ export class WorkspaceLayout implements OnDestroy {
     const clean = this.currentUrl().split(/[?#]/)[0] ?? '';
     return clean.startsWith('/app/books/');
   });
-  protected readonly twilight = computed(() => {
-    const clean = this.currentUrl().split(/[?#]/)[0] ?? '';
-    return (
-      clean === '/app/home' ||
-      clean === '/app/memories' ||
-      clean === '/app/categories' ||
-      clean === '/app/media' ||
-      clean === '/app/books' ||
-      clean === '/app/journey' ||
-      clean === '/app/notifications' ||
-      clean === '/app/capsules' ||
-      clean.startsWith('/app/capsules/') ||
-      clean === '/app/recovery' ||
-      clean === '/app/settings/space' ||
-      clean === '/app/settings/profile' ||
-      clean === '/app/settings/security'
-    );
-  });
+  protected readonly twilight = computed(() => true);
   protected readonly bootstrap = this.session.bootstrapState;
   protected readonly photoUrl = signal('');
   private photoSub?: Subscription;

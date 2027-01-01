@@ -1176,10 +1176,11 @@ test('OC-DESIGN-008: Full-Twilight scope, bespoke emblems, living calligraphy, l
   await page.getByTestId('memories-lens-timeline').click();
   await expect(page.getByTestId('memories-view')).toHaveValue('timeline');
 
-  // Un-refactored sub-route /app/memories/new MUST stay on light sanctuary (zero contrast regression)
+  // Sub-route /app/memories/new now shares Full-Twilight sanctuary with MemoryCraftEmblem (DD-020)
   await page.getByTestId('memories-create-btn').click();
   await expect(page).toHaveURL(/\/app\/memories\/new$/);
-  await expect(page.locator('.frame.sanctuary.twilight')).toHaveCount(0);
+  await expect(page.locator('.frame.sanctuary.twilight')).toBeVisible();
+  await expect(page.locator('oc-memory-craft-emblem[data-kind="desk"]')).toBeVisible();
 
   // 2. /app/categories — Full-Twilight active, ArchiveEmblem, live folio preview in form modal
   await page.evaluate(() => {
@@ -1315,6 +1316,173 @@ test('OC-DESIGN-009: Full-Twilight Sanctuary across Our Library, Our Journey, No
     await expect(page.locator('oc-living-text[data-reveal="ink"]').first()).toBeVisible();
     await expect(page.locator('[ocscrollawaken], .oc-awaken-host').first()).toBeVisible();
     if (dir && snapName) {
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({
+        path: join(dir, snapName),
+        fullPage: true,
+        animations: 'disabled',
+      });
+    }
+  }
+});
+
+test('OC-DESIGN-010: Complete Full-Twilight Sanctuary across Memory Composer/Detail, Linked Book, Book Details/Wizard/Versions/Export & QR Scan (DD-020)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const state = createMockState();
+  await setupPhase03Mock(page, state);
+  const bookId = '44444444-4444-4444-8444-444444444441';
+  const memoryId = state.memories[0]?.id ?? '';
+  const pageId = '55555555-5555-4555-8555-555555555551';
+  const sampleDesign = {
+    title: 'صيف الإسكندرية',
+    description: 'أجمل أيام البحر والذكريات.',
+    dedication: 'إلى شريكة العمر',
+    size: 'A4',
+    landscape: false,
+    language: 'ar',
+    cover: null,
+    binding: { direction: 'rtl', chapters: [] },
+    pages: [
+      {
+        id: pageId,
+        width: 595,
+        height: 842,
+        background: '#fff5e3',
+        elements: [
+          {
+            id: 'e1',
+            kind: 'text',
+            x: 60,
+            y: 120,
+            width: 475,
+            height: 120,
+            layer: 1,
+            text: 'بداية الحكاية على شاطئ البحر',
+            fontSize: 28,
+            alignment: 'center',
+          },
+        ],
+      },
+    ],
+  };
+  await page.route(`**/api/v1/books/${bookId}`, (r) =>
+    r.fulfill({
+      json: {
+        id: bookId,
+        version: 2,
+        final: false,
+        editions: 1,
+        design: sampleDesign,
+      },
+    }),
+  );
+  await page.route(`**/api/v1/books/${bookId}/activities*`, (r) =>
+    r.fulfill({
+      json: [{ id: 'a1', action: 'book.created', at: '2026-12-30T15:00:00Z' }],
+    }),
+  );
+  await page.route(`**/api/v1/books/${bookId}/revisions*`, (r) =>
+    r.fulfill({
+      json: [
+        {
+          number: 2,
+          action: 'update',
+          recorded: '2026-12-30T15:00:00Z',
+          authorName: 'ليلى',
+        },
+        {
+          number: 1,
+          action: 'finalize',
+          edition: 1,
+          recorded: '2026-12-20T12:00:00Z',
+          authorName: 'عمر',
+        },
+      ],
+    }),
+  );
+  await page.route('**/api/v1/books/generation/jobs*', (r) => r.fulfill({ json: [] }));
+  await page.route('**/api/v1/catalog*', (r) => r.fulfill({ json: [] }));
+  await page.route(`**/api/v1/exports/books/${bookId}*`, (r) => r.fulfill({ json: [] }));
+  await page.route('**/api/v1/live/**', (r) => r.abort());
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const dir = process.env['OC_SYNTHETIC_EVIDENCE'];
+  if (dir) await mkdir(dir, { recursive: true });
+
+  // Unauthenticated QR portal /qr/:id renders Full-Twilight scanner without disclosing private details
+  await page.goto('/qr/77777777-7777-4777-8777-777777777777');
+  await expect(page.getByTestId('qr-scan-page')).toBeVisible();
+  await expect(page.locator('oc-book-world-emblem[data-kind="scan"]')).toBeVisible();
+  await expect(page.locator('oc-living-text[data-reveal="ink"]').first()).toBeVisible();
+  if (dir) {
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+      path: join(dir, 'ar-qr-scan-1440.png'),
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+
+  await signIn(page);
+  await page.getByTestId('language').click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+
+  for (const [path, rootSelector, emblemSelector, snapName] of [
+    [
+      '/app/memories/new',
+      '[data-testid="memory-composer-page"]',
+      'oc-memory-craft-emblem[data-kind="desk"]',
+      'ar-memory-composer-1440.png',
+    ],
+    [
+      `/app/memories/${memoryId}`,
+      '[data-testid="memory-detail-page"]',
+      'oc-memory-craft-emblem[data-kind="frame"]',
+      'ar-memory-detail-1440.png',
+    ],
+    [
+      `/app/journey/linked-book/${bookId}`,
+      '[data-testid="linked-book-page"]',
+      'oc-journey-emblem[data-kind="chronicle"]',
+      'ar-linked-book-1440.png',
+    ],
+    [
+      `/app/books/${bookId}`,
+      '[data-testid="book-details-page"]',
+      'oc-book-world-emblem[data-kind="details"]',
+      'ar-book-details-1440.png',
+    ],
+    [
+      '/app/books/new',
+      '[data-testid="book-wizard-choices"]',
+      'oc-book-world-emblem[data-kind="wizard"]',
+      'ar-book-wizard-1440.png',
+    ],
+    [
+      `/app/books/${bookId}/versions`,
+      '[data-testid="book-versions-page"]',
+      'oc-book-world-emblem[data-kind="versions"]',
+      'ar-book-versions-1440.png',
+    ],
+    [
+      `/app/books/${bookId}/export`,
+      '[data-testid="book-export-page"]',
+      'oc-book-world-emblem[data-kind="export"]',
+      'ar-book-export-1440.png',
+    ],
+  ] as const) {
+    await page.evaluate((target) => {
+      window.history.pushState({}, '', target);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, path);
+    await expect(page.locator(rootSelector)).toBeVisible();
+    await expect(page.locator('.frame.sanctuary.twilight')).toBeVisible();
+    await expect(page.locator(emblemSelector).first()).toBeVisible();
+    await expect(page.locator('oc-living-text[data-reveal="ink"]').first()).toBeVisible();
+    await expect(page.locator('[ocscrollawaken], .oc-awaken-host').first()).toBeVisible();
+    if (dir) {
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({
         path: join(dir, snapName),

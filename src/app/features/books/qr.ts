@@ -207,7 +207,7 @@ import { present, element, type Canvas, type Item, type Schema } from './model';
       align-items: start;
     }
     .qr-preview-col {
-      background: var(--bk-paper);
+      background: var(--bk-stage);
       place-items: center;
       text-align: center;
     }
@@ -217,9 +217,13 @@ import { present, element, type Canvas, type Item, type Schema } from './model';
       gap: 10px;
       padding: 16px;
       background: #ffffff;
+      color: #181436;
       border-radius: 12px;
       border: 1px solid var(--bk-line);
       inline-size: 100%;
+    }
+    .qr-stage small {
+      color: #47416a;
     }
     .qr-bitmap,
     .qr-draft-svg {

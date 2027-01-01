@@ -19,12 +19,10 @@ import {
   LucideFileText,
   LucideFilm,
   LucideImage,
-  LucideLink,
   LucideMic,
   LucideMusic,
   LucidePlus,
   LucideStar,
-  LucideTag,
   LucideTrash2,
   LucideUpload,
 } from '@lucide/angular';
@@ -81,12 +79,15 @@ import {
   VoiceRecorderComponent,
 } from '@features/media/index';
 import { Field } from '@shared/forms/fields';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { localPreview } from '@shared/ui/cards';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
 import { Chip } from '@shared/ui/selection';
 import { civilDateValidator, trimmedTextValidator } from '@shared/utils/validators';
+import { MemoryCraftEmblem } from './memory-craft-emblem';
 
 type ComposerMode = 'create' | 'edit' | 'grouping-accept';
 
@@ -135,12 +136,10 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
     LucideStar,
     LucideTrash2,
     LucidePlus,
-    LucideTag,
     LucideFilm,
     LucideMusic,
     LucideMic,
     LucideFileText,
-    LucideLink,
     Field,
     Button,
     NoticeView,
@@ -152,22 +151,51 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
     VoiceRecorderComponent,
     CategoryFormDialogComponent,
     CategoryIconComponent,
+    ScrollAwaken,
+    LivingText,
+    MemoryCraftEmblem,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './memory-composer.page.scss',
   template: `
     <div class="composer-page oc-stack" data-testid="memory-composer-page">
-      <header class="oc-row oc-between">
-        <div class="oc-stack heading-group">
-          <a
-            class="back-link oc-row"
-            [routerLink]="returnToMedia() ? ['/app/media'] : ['/app/memories']"
-            data-testid="composer-back-link"
-          >
-            <svg lucideArrowLeft [size]="16" class="oc-direction" aria-hidden="true"></svg>
-            {{ (returnToMedia() ? 'memories.composerBackToMedia' : 'memories.composerBack') | t }}
-          </a>
-          <h1>{{ pageHeading() | t }}</h1>
-          <p class="lead">{{ 'memories.composerSubtitle' | t }}</p>
+      <header class="sanctuary-header" ocScrollAwaken>
+        <a
+          class="back-link oc-row"
+          [routerLink]="returnToMedia() ? ['/app/media'] : ['/app/memories']"
+          data-testid="composer-back-link"
+        >
+          <svg lucideArrowLeft [size]="16" class="oc-direction" aria-hidden="true"></svg>
+          {{ (returnToMedia() ? 'memories.composerBackToMedia' : 'memories.composerBack') | t }}
+        </a>
+        <div class="header-identity">
+          <oc-memory-craft-emblem kind="desk" [active]="saving()" />
+          <div class="oc-stack heading-group">
+            <oc-living-text
+              class="whisper-line"
+              variant="handwritten"
+              reveal="ink"
+              [durationMs]="1600"
+              [text]="'memories.composerWhisper' | t"
+            />
+            <oc-living-text
+              tag="h1"
+              class="page-title-living"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="180"
+              [durationMs]="1350"
+              [text]="pageHeading() | t"
+            />
+            <oc-living-text
+              class="lead"
+              variant="body"
+              reveal="rise"
+              [delayMs]="340"
+              [durationMs]="1200"
+              [text]="'memories.composerSubtitle' | t"
+            />
+          </div>
         </div>
       </header>
 
@@ -291,8 +319,24 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
           data-testid="memory-composer-form"
         >
           <!-- Section 1: Basics -->
-          <section class="oc-panel oc-stack" aria-labelledby="composer-basics-heading">
-            <h2 id="composer-basics-heading">{{ 'memories.sectionBasics' | t }}</h2>
+          <section
+            class="craft-panel oc-stack"
+            ocScrollAwaken
+            aria-labelledby="composer-basics-heading"
+          >
+            <div class="section-head">
+              <oc-memory-craft-emblem kind="basics" />
+              <oc-living-text
+                tag="h2"
+                headingId="composer-basics-heading"
+                class="section-title"
+                variant="display"
+                reveal="curtain"
+                [delayMs]="100"
+                [durationMs]="1300"
+                [text]="'memories.sectionBasics' | t"
+              />
+            </div>
             <div class="basics-grid">
               <oc-field
                 id="memory-title-input"
@@ -323,7 +367,7 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
                 [error]="locationError()"
               />
             </div>
-            <details class="oc-journey">
+            <details class="pin-details oc-stack">
               <summary>{{ 'memories.pin' | t }}</summary>
               <div class="pin-picker" dir="ltr">
                 <button
@@ -346,10 +390,11 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
                   ></span>
                 }
               </div>
-              <div class="flow">
-                <label
-                  >{{ 'memories.latitude' | t
-                  }}<input
+              <div class="coord-grid">
+                <label class="coord-label"
+                  ><span>{{ 'memories.latitude' | t }}</span>
+                  <input
+                    class="text-input"
                     type="number"
                     min="-90"
                     max="90"
@@ -357,9 +402,10 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
                     formControlName="latitude"
                     #lat
                 /></label>
-                <label
-                  >{{ 'memories.longitude' | t
-                  }}<input
+                <label class="coord-label"
+                  ><span>{{ 'memories.longitude' | t }}</span>
+                  <input
+                    class="text-input"
                     type="number"
                     min="-180"
                     max="180"
@@ -368,6 +414,7 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
                 /></label>
                 <button
                   type="button"
+                  class="oc-btn secondary"
                   (click)="form.patchValue({ latitude: null, longitude: null })"
                 >
                   {{ 'memories.remove' | t }}
@@ -389,14 +436,30 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
 
           <!-- Section 2: Photos -->
           <section
-            class="oc-panel oc-stack"
+            class="craft-panel oc-stack"
+            ocScrollAwaken
             aria-labelledby="composer-photos-heading"
             data-testid="composer-photos-section"
           >
             <div class="oc-row oc-between">
-              <div class="oc-stack section-copy">
-                <h2 id="composer-photos-heading">{{ 'memories.sectionPhotos' | t }}</h2>
-                <p class="oc-metadata">{{ 'memories.photosRequirement' | t }}</p>
+              <div class="section-head">
+                <oc-memory-craft-emblem
+                  kind="photos"
+                  [active]="photoUploadManager.hasActiveUploads()"
+                />
+                <div class="oc-stack section-copy">
+                  <oc-living-text
+                    tag="h2"
+                    headingId="composer-photos-heading"
+                    class="section-title"
+                    variant="display"
+                    reveal="curtain"
+                    [delayMs]="100"
+                    [durationMs]="1300"
+                    [text]="'memories.sectionPhotos' | t"
+                  />
+                  <p class="oc-metadata">{{ 'memories.photosRequirement' | t }}</p>
+                </div>
               </div>
               <div class="oc-row">
                 <button
@@ -548,14 +611,27 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
 
           <!-- Section 3: Categories -->
           <section
-            class="oc-panel oc-stack"
+            class="craft-panel oc-stack"
+            ocScrollAwaken
             aria-labelledby="composer-categories-heading"
             data-testid="composer-categories-section"
           >
             <div class="oc-row oc-between">
-              <div class="oc-stack section-copy">
-                <h2 id="composer-categories-heading">{{ 'memories.sectionCategories' | t }}</h2>
-                <p class="oc-metadata">{{ 'memories.categoriesRequirement' | t }}</p>
+              <div class="section-head">
+                <oc-memory-craft-emblem kind="categories" />
+                <div class="oc-stack section-copy">
+                  <oc-living-text
+                    tag="h2"
+                    headingId="composer-categories-heading"
+                    class="section-title"
+                    variant="display"
+                    reveal="curtain"
+                    [delayMs]="100"
+                    [durationMs]="1300"
+                    [text]="'memories.sectionCategories' | t"
+                  />
+                  <p class="oc-metadata">{{ 'memories.categoriesRequirement' | t }}</p>
+                </div>
               </div>
               <button
                 ocButton
@@ -645,14 +721,24 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
 
           <!-- Section 4: Tags -->
           <section
-            class="oc-panel oc-stack"
+            class="craft-panel oc-stack"
+            ocScrollAwaken
             aria-labelledby="composer-tags-heading"
             data-testid="composer-tags-section"
           >
-            <h2 id="composer-tags-heading" class="oc-row">
-              <svg lucideTag [size]="18" aria-hidden="true"></svg>
-              {{ 'memories.sectionTags' | t }}
-            </h2>
+            <div class="section-head">
+              <oc-memory-craft-emblem kind="tags" />
+              <oc-living-text
+                tag="h2"
+                headingId="composer-tags-heading"
+                class="section-title"
+                variant="display"
+                reveal="curtain"
+                [delayMs]="100"
+                [durationMs]="1300"
+                [text]="'memories.sectionTags' | t"
+              />
+            </div>
 
             <div class="inline-add-row">
               <label class="oc-sr" for="composer-tag-input">
@@ -722,14 +808,30 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
 
           <!-- Section 5: Additional Media -->
           <section
-            class="oc-panel oc-stack"
+            class="craft-panel oc-stack"
+            ocScrollAwaken
             aria-labelledby="composer-extras-heading"
             data-testid="composer-extras-section"
           >
             <div class="oc-row oc-between">
-              <div class="oc-stack section-copy">
-                <h2 id="composer-extras-heading">{{ 'memories.sectionExtras' | t }}</h2>
-                <p class="oc-metadata">{{ 'memories.extrasHint' | t }}</p>
+              <div class="section-head">
+                <oc-memory-craft-emblem
+                  kind="extras"
+                  [active]="voiceActive() || extraUploadManager.hasActiveUploads()"
+                />
+                <div class="oc-stack section-copy">
+                  <oc-living-text
+                    tag="h2"
+                    headingId="composer-extras-heading"
+                    class="section-title"
+                    variant="display"
+                    reveal="curtain"
+                    [delayMs]="100"
+                    [durationMs]="1300"
+                    [text]="'memories.sectionExtras' | t"
+                  />
+                  <p class="oc-metadata">{{ 'memories.extrasHint' | t }}</p>
+                </div>
               </div>
               <div class="oc-row">
                 <button
@@ -833,16 +935,26 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
 
           <!-- Section 6: External Links -->
           <section
-            class="oc-panel oc-stack"
+            class="craft-panel oc-stack"
+            ocScrollAwaken
             aria-labelledby="composer-links-heading"
             data-testid="composer-links-section"
           >
-            <div class="oc-stack section-copy">
-              <h2 id="composer-links-heading" class="oc-row">
-                <svg lucideLink [size]="18" aria-hidden="true"></svg>
-                {{ 'memories.sectionLinks' | t }}
-              </h2>
-              <p class="oc-metadata">{{ 'memories.linksHint' | t }}</p>
+            <div class="section-head">
+              <oc-memory-craft-emblem kind="links" />
+              <div class="oc-stack section-copy">
+                <oc-living-text
+                  tag="h2"
+                  headingId="composer-links-heading"
+                  class="section-title"
+                  variant="display"
+                  reveal="curtain"
+                  [delayMs]="100"
+                  [durationMs]="1300"
+                  [text]="'memories.sectionLinks' | t"
+                />
+                <p class="oc-metadata">{{ 'memories.linksHint' | t }}</p>
+              </div>
             </div>
 
             <div class="inline-add-row">
@@ -905,7 +1017,7 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
           </section>
 
           <!-- Submit bar -->
-          <footer class="composer-footer oc-panel oc-row oc-between">
+          <footer class="composer-footer craft-panel oc-row oc-between">
             <button
               ocButton
               type="button"
@@ -962,243 +1074,6 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
     >
       <p>{{ 'memories.unsavedBody' | t }}</p>
     </oc-modal>
-  `,
-  styles: `
-    .pin-picker {
-      position: relative;
-      overflow: hidden;
-    }
-    .picker-map {
-      padding: 0;
-      display: block;
-      inline-size: 100%;
-      cursor: crosshair;
-      border: 0;
-    }
-    .picker-map img {
-      display: block;
-      inline-size: 100%;
-    }
-    .point {
-      position: absolute;
-      pointer-events: none;
-      inline-size: 1rem;
-      block-size: 1rem;
-      background: var(--danger);
-      border: 2px solid var(--surface);
-      border-radius: 50%;
-      transform: translate(-50%, -50%);
-    }
-    .composer-page {
-      gap: var(--s4);
-      max-inline-size: 62rem;
-    }
-    .heading-group,
-    .section-copy {
-      gap: var(--s1);
-    }
-    .back-link {
-      text-decoration: none;
-      color: var(--primary);
-      font-weight: 600;
-      gap: var(--s2);
-    }
-    .lead {
-      color: var(--muted);
-    }
-    .composer-form {
-      gap: var(--s4);
-    }
-    .basics-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-      gap: var(--s4);
-    }
-    .text-input {
-      inline-size: 100%;
-      min-block-size: var(--target);
-      padding-inline: var(--s3);
-      border: 1px solid var(--control-outline);
-      border-radius: var(--r8);
-      background: var(--surface);
-      color: var(--text);
-      font: inherit;
-    }
-    .cat-search-input {
-      max-inline-size: 20rem;
-    }
-    .inline-add-row {
-      display: flex;
-      gap: var(--s2);
-      align-items: center;
-    }
-    .inline-add-row .text-input {
-      flex: 1 1 auto;
-    }
-    .empty-box {
-      padding: var(--s4);
-      border-radius: var(--r12);
-      border: 1px dashed var(--border);
-      background: var(--surface);
-      text-align: center;
-    }
-    .empty-box.error-box {
-      border-color: var(--danger);
-      color: var(--danger);
-    }
-    .photo-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
-      gap: var(--s3);
-    }
-    .photo-item {
-      border: 1px solid var(--border);
-      border-radius: var(--r12);
-      overflow: hidden;
-      background: var(--surface);
-      display: grid;
-    }
-    .photo-item.is-primary {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 2px var(--primary);
-    }
-    .photo-thumb {
-      position: relative;
-      aspect-ratio: 4 / 3;
-      background: var(--surface-alt);
-      color: var(--primary);
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-    }
-    .photo-thumb img {
-      inline-size: 100%;
-      block-size: 100%;
-      object-fit: cover;
-    }
-    .primary-badge {
-      position: absolute;
-      inset-block-start: var(--s2);
-      inset-inline-start: var(--s2);
-      display: inline-flex;
-      align-items: center;
-      gap: var(--s1);
-      padding: 0.2rem 0.6rem;
-      border-radius: 2rem;
-      background: var(--primary);
-      color: var(--on-primary);
-      font-size: 0.78rem;
-      font-weight: 600;
-    }
-    .photo-controls {
-      padding: var(--s2);
-      gap: var(--s1);
-    }
-    .category-choices {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--s2);
-    }
-    .cat-choice-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--s1);
-      padding: 0.45rem 0.85rem;
-      min-block-size: var(--target);
-      border-radius: 2rem;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font: inherit;
-      font-size: 0.9rem;
-      cursor: pointer;
-    }
-    .cat-choice-btn[aria-pressed='true'] {
-      background: var(--surface-alt);
-      border-width: 2px;
-      font-weight: 600;
-      color: var(--primary);
-    }
-    .cat-choice-art {
-      inline-size: 1.5rem;
-      block-size: 1.5rem;
-      border-radius: 50%;
-      object-fit: cover;
-      flex-shrink: 0;
-    }
-    .preserved-hidden,
-    .suggestions-row,
-    .selected-tags {
-      gap: var(--s2);
-    }
-    .extras-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      gap: var(--s2);
-    }
-    .extra-row {
-      padding: var(--s2) var(--s3);
-      border: 1px solid var(--border);
-      border-radius: var(--r8);
-      background: var(--surface);
-    }
-    .extra-icon {
-      display: inline-flex;
-      color: var(--primary);
-    }
-    .link-item-info {
-      gap: var(--s2);
-      min-inline-size: 0;
-      flex: 1 1 auto;
-    }
-    .link-url {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-inline-size: 28rem;
-    }
-    .provider-pill {
-      display: inline-flex;
-      padding: 0.1rem 0.5rem;
-      border-radius: 2rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      font-size: 0.78rem;
-      font-weight: 600;
-    }
-    .field-err {
-      color: var(--danger);
-      margin: 0;
-      font-size: 0.875rem;
-    }
-    .conflict-panel {
-      background: var(--surface);
-      border: 1px solid var(--warning);
-      gap: var(--s3);
-    }
-    .table-wrap {
-      overflow-x: auto;
-    }
-    table {
-      inline-size: 100%;
-      border-collapse: collapse;
-    }
-    th,
-    td {
-      text-align: start;
-      padding: var(--s2);
-      border-block-end: 1px solid var(--border);
-      vertical-align: top;
-    }
-    .composer-footer {
-      position: sticky;
-      inset-block-end: var(--s2);
-      z-index: 2;
-    }
   `,
 })
 export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges {

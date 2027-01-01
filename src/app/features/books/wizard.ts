@@ -11,7 +11,10 @@ import { MemoriesDomain, type MemoryCardModel } from '@domains/memories/index';
 import { CategoriesDomain, type CategoryModel } from '@domains/categories/index';
 import { type MediaAssetRef } from '@domains/media/index';
 import { MediaPickerDialogComponent } from '@features/media/index';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { Surface } from './base';
+import { BookWorldEmblem } from './book-world-emblem';
 import { Cover, Picture, Scene } from './scene';
 import { blank, reordered, element, type Schema, type Design } from './model';
 type Entry = {
@@ -32,16 +35,39 @@ type Entry = {
     Cover,
     Picture,
     Scene,
+    ScrollAwaken,
+    LivingText,
+    BookWorldEmblem,
   ],
   templateUrl: './wizard.html',
   styles: `
+    .wizard-hero {
+      display: grid;
+      justify-items: center;
+      gap: 10px;
+      text-align: center;
+      padding: clamp(18px, 3vw, 28px);
+      border-radius: 20px;
+      background:
+        radial-gradient(circle at 18% 0%, rgba(124, 58, 237, 0.28), transparent 58%),
+        radial-gradient(circle at 86% 100%, rgba(253, 230, 138, 0.14), transparent 55%),
+        linear-gradient(150deg, rgba(26, 20, 62, 0.94), rgba(14, 10, 36, 0.96));
+      border: 1px solid rgba(199, 210, 254, 0.24);
+      box-shadow: 0 22px 46px -28px rgba(4, 2, 18, 0.92);
+    }
+    .wizard-whisper {
+      color: #fde68a;
+      font-size: 1.05rem;
+    }
+    .wizard-lead {
+      margin: 0;
+      max-inline-size: 54ch;
+      color: var(--bk-secondary);
+    }
     .choices {
       text-align: center;
     }
-    .choices h1 {
-      margin-block: 8px 4px;
-    }
-    .choices > div {
+    .choices > .tiles {
       margin-block-start: 18px;
     }
     .choice {
@@ -51,27 +77,43 @@ type Entry = {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      transition:
+        transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 240ms ease,
+        box-shadow 300ms ease;
+    }
+    .choice:hover {
+      transform: translateY(-4px);
+      border-color: rgba(253, 230, 138, 0.48);
+      box-shadow: 0 24px 44px -26px rgba(124, 58, 237, 0.62);
     }
     .art {
       display: grid;
       place-items: center;
       inline-size: 100%;
-      background: linear-gradient(145deg, #f3e5d2, #e5cfb4);
-      min-block-size: 260px;
+      background:
+        radial-gradient(circle at 22% 18%, rgba(253, 230, 138, 0.22), transparent 56%),
+        linear-gradient(145deg, #271e5c, #140f36);
+      min-block-size: 250px;
       padding: 18px;
       position: relative;
       overflow: hidden;
+      border-block-end: 1px solid rgba(199, 210, 254, 0.16);
     }
     .choice:nth-child(2) .art {
-      background: linear-gradient(145deg, #e7ead9, #d5dac0);
+      background:
+        radial-gradient(circle at 78% 20%, rgba(110, 231, 183, 0.2), transparent 56%),
+        linear-gradient(145deg, #1b284d, #111536);
     }
     .choice:nth-child(3) .art {
-      background: linear-gradient(145deg, #eee4ec, #dfd0dc);
+      background:
+        radial-gradient(circle at 50% 18%, rgba(196, 181, 253, 0.24), transparent 56%),
+        linear-gradient(145deg, #2f1a4e, #161038);
     }
     .book-art {
       inline-size: min(260px, 88%);
       block-size: auto;
-      filter: drop-shadow(0 12px 22px #321b122b);
+      filter: drop-shadow(0 16px 26px rgba(4, 2, 18, 0.72));
     }
     .choice p,
     .choice h2,
@@ -89,8 +131,9 @@ type Entry = {
       inline-size: 56px;
       block-size: 56px;
       border-radius: 50%;
-      background: var(--bk-success);
+      background: linear-gradient(135deg, #10b981, #059669);
       color: #fff;
+      box-shadow: 0 12px 24px -10px rgba(16, 185, 129, 0.75);
       margin: auto;
     }
     .pick {
@@ -135,9 +178,10 @@ type Entry = {
       margin-block-end: 16px;
     }
     .preview {
-      background: #e8e2df;
+      background: linear-gradient(160deg, rgba(20, 15, 48, 0.92), rgba(11, 8, 28, 0.96));
+      border: 1px solid var(--bk-line);
       padding: 18px 22px;
-      border-radius: 12px;
+      border-radius: 14px;
     }
     .spread-pair {
       display: grid;
@@ -146,7 +190,7 @@ type Entry = {
       max-inline-size: 560px;
       inline-size: 100%;
       margin: auto;
-      box-shadow: 0 12px 30px #321b1224;
+      box-shadow: 0 18px 36px rgba(4, 2, 18, 0.7);
     }
     .spread-pair.single {
       grid-template-columns: minmax(0, 1fr);
@@ -160,7 +204,7 @@ type Entry = {
       display: inline-flex;
       inline-size: 36px;
       block-size: 36px;
-      border: 1px solid #897267;
+      border: 1px solid var(--bk-outline);
       border-radius: 50%;
       overflow: hidden;
       flex: 0 0 36px;
@@ -594,9 +638,9 @@ export class Wizard extends Surface {
           return candidate;
         }
       }
-      return key === 'accent' ? '#794b36' : '#fff5e3';
+      return key === 'accent' ? '#4f46e5' : '#fff5e3';
     } catch {
-      return key === 'accent' ? '#794b36' : '#fff5e3';
+      return key === 'accent' ? '#4f46e5' : '#fff5e3';
     }
   }
 }

@@ -377,5 +377,10 @@
   "librarySubtitle": "Read your ever-growing memory book, resume an open Studio draft, or craft a new volume together.",
   "chronicleEyebrow": "LIVING CHRONICLE EDITION",
   "draftDeskEyebrow": "OPEN ON YOUR STUDIO DESK",
-  "shelfWhisper": "Every volume holds a chapter shaped by your own hands"
+  "shelfWhisper": "Every volume holds a chapter shaped by your own hands",
+  "detailsWhisper": "This volume's folio keeps its rhythm, editions, and quiet history",
+  "wizardWhisper": "Begin a new volume of your story in the craft that feels closest to you",
+  "versionsWhisper": "Every saved checkpoint preserves how your book grew page by page",
+  "exportWhisper": "Prepare a crisp print-ready edition with verified margins and clarity",
+  "scanWhisper": "A private doorway leading safely from printed pages back to your living memory"
 }
