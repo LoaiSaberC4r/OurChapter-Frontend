@@ -267,6 +267,22 @@ Every significant design decision **MUST** be recorded here using the standard s
 - **Related References:** [05-MOTION-DESIGN-SYSTEM.md](./05-MOTION-DESIGN-SYSTEM.md), [06-LIVING-TYPOGRAPHY.md](./06-LIVING-TYPOGRAPHY.md), `DD-015`, `DD-016`, `DD-P03`.
 - **Superseded Decision:** Extends `DD-015` and `DD-016` motion architecture into a permanent global rule.
 
+### DD-018 — Phase 02 Full-Twilight Living Trio: Memories Gallery (`S10`), Illuminated Archive Categories (`S13`), & Luminous Darkroom Media (`S14`) (`OC-DESIGN-008`)
+- **Date:** 2027-01-01
+- **Status:** `Approved` *(Product Owner explicitly authorized end-to-end Mode A implementation across `/app/memories`, `/app/categories`, and `/app/media` on a new Pull Request from `main` on `2027-01-01`)*
+- **Context:** Following PR #16 (`OC-DESIGN-007` + `DD-017`), the three primary Phase 02 workspace hubs (`/app/memories`, `/app/categories`, `/app/media`) remained on legacy Phase 02/03 stark white panels and raw controls without bespoke animated emblems, distinct per-page emotional metaphors, or slow calligraphic Enter/Exit scroll choreography.
+- **Decision:** Extend route-scoped Full-Twilight canvas (`WorkspaceLayout.twilight`) strictly to exact paths `/app/memories`, `/app/categories`, and `/app/media` (leaving un-refactored sub-routes like `/app/memories/new` and `/app/memories/:id` cleanly light), harmonize twilight interactive chip/button contrast in `src/styles/themes.scss` without altering light pages, and craft three distinct living experiences under `DD-016` + `DD-017`:
+  1. **`S10 /app/memories` (*The Living Memory Gallery & Luminous Chronicle*):** `MemoryEmblem` (6 bespoke animated SVGs), `MemoryGalleryCard` (photo-reactive Ambilight glow, glass specular sweep, floating pills, twilight social reactions), glowing 4-lens visual view switcher synced to `memories-view`, Luminous Vertical Timeline constellation thread, velvet `AutomaticReader`, and smoked-glass `ExploreFilters`, `BulkPanel`, `TagsManagerComponent`, and `MemoryRecoveryPanelComponent`.
+  2. **`S13 /app/categories` (*The Illuminated Archive & Living Folios*):** `ArchiveEmblem` (4 bespoke animated SVGs), `CategoryFolioCard` (sculpted color-lit top folio tab, live custom-color ambient aura, auto-contrasting glowing icon medallion, magnetic drag/button reorder handles), Live Miniature Folio Preview inside `CategoryFormDialogComponent`, and smoked-glass `CategoryDeleteDialogComponent` & `CategoryRecoveryPanelComponent`.
+  3. **`S14 /app/media` (*The Luminous Darkroom & Keepsake Vault*):** `DarkroomEmblem` (5 bespoke animated SVGs), darkroom contact-sheet grid with scrim-backed badges, floating luminous selection tray, rising light-beam `UploadCenterComponent`, live acoustic soundwave `VoiceRecorderComponent`, and smoked-glass viewer/details/grouping/delete/recovery studios.
+- **Rationale:** Gives every Phase 02 daily workspace surface its own memorable emotional craft and animated symbolic identity while keeping `0` new dependencies, `0 B` initial bundle bloat, 100% API/privacy/test-selector parity, and `0` `@axe` WCAG 2.2 AA violations.
+- **Alternatives Considered:** Applying one generic dark-grid skin to all three pages (rejected — violates per-page creative distinction mandate); enabling `.twilight` via `.startsWith('/app/memories')` (rejected — would break light contrast on un-refactored `/app/memories/new` and `/app/memories/:id`).
+- **Scope:** `src/app/layouts/{workspace-shell/workspace-layout.ts,navigation-frame.scss}`, `src/styles/themes.scss`, `src/app/shared/ui/modal.ts`, `src/app/features/memories/*`, `src/app/features/categories/*`, `src/app/features/media/*`, `public/i18n/{ar,en}/{memories,categories,media}.json`, `tests/e2e/{phase03,media}.spec.ts`, `docs/design/experiences/07-MEMORIES-CATEGORIES-MEDIA-EXPERIENCE.md`.
+- **Impact:** Upgrades the entire core Phase 02 couple workspace trio to Full-Twilight living craftsmanship with zero regressions on Phase 01, Studio/Books, or Admin surfaces.
+- **Approval Source:** Product Owner explicit end-to-end authorization on `2027-01-01` ("الذكريات / الفئات / مكتبة الوسائط... عايزك تعمل 3 صفح بنفس الطريقة اللى اتفقنا عليها... خلصهم واعمل Pull request جديد").
+- **Related References:** [07-MEMORIES-CATEGORIES-MEDIA-EXPERIENCE.md](./experiences/07-MEMORIES-CATEGORIES-MEDIA-EXPERIENCE.md), `DD-009`, `DD-011`, `DD-016`, `DD-017`, `DD-P03`.
+- **Superseded Decision:** Supersedes legacy Phase 02/03 flat white presentation of `MemoriesListPage`, `CategoriesPage`, and `MediaLibraryPage`.
+
 ---
 
 ## 3. Rejected Decisions

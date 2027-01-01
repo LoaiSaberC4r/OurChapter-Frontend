@@ -32,12 +32,12 @@
   color: var(--text);
 }
 
-/* Route-scoped Full-Twilight canvas (/app/home & /app/settings/space) */
+/* Route-scoped Full-Twilight canvas (/app/home, /app/settings/space, /app/memories, /app/categories, /app/media) */
 .frame.sanctuary.twilight {
   --primary: #a5b4fc;
   --on-primary: #140f30;
   --hover: #c7d2fe;
-  --pressed: #818cf8;
+  --pressed: #c7d2fe;
   --bg: #0c091e;
   --surface: #151031;
   --surface-alt: rgba(124, 58, 237, 0.22);
@@ -57,12 +57,12 @@
   --dock-badge-bg: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
   --dock-badge-fg: #161233;
   --dock-badge-glow: 0 0 12px rgba(253, 230, 138, 0.55);
-  --canopy-trigger-bg: rgba(255, 255, 255, 0.07);
+  --canopy-trigger-bg: #1e1747;
   --canopy-trigger-border: rgba(199, 210, 254, 0.24);
   --canopy-trigger-fg: #f8f7ff;
-  --canopy-trigger-hover-bg: rgba(124, 58, 237, 0.22);
+  --canopy-trigger-hover-bg: #2c2066;
   --canopy-trigger-hover-border: rgba(199, 210, 254, 0.44);
-  --canopy-trigger-open-bg: rgba(124, 58, 237, 0.28);
+  --canopy-trigger-open-bg: #322375;
   --canopy-trigger-open-border: rgba(253, 230, 138, 0.55);
   --canopy-chevron: #c7d2fe;
   background:
@@ -167,10 +167,14 @@ header {
   border-block-end: 1px solid rgba(67, 56, 202, 0.14);
   background: rgba(247, 246, 252, 0.86);
   backdrop-filter: blur(14px);
-  transition:
-    background-color 240ms ease,
-    border-color 240ms ease,
-    box-shadow 240ms ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sanctuary header.canopy-header {
+    transition:
+      background-color 240ms ease,
+      border-color 240ms ease,
+      box-shadow 240ms ease;
+  }
 }
 .sanctuary.twilight header.canopy-header {
   background: linear-gradient(180deg, rgba(16, 12, 40, 0.78) 0%, rgba(13, 10, 32, 0.64) 100%);

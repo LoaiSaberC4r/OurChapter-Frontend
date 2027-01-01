@@ -1,33 +1,21 @@
-import { LiveResource } from '@core/realtime/live-resource';
-import { effect as observe, untracked as outside } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect as observe,
   inject,
   OnDestroy,
   OnInit,
   signal,
+  untracked as outside,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import {
-  LucideArrowDown,
-  LucideArrowUp,
-  LucideEye,
-  LucideEyeOff,
-  LucideGripVertical,
-  LucideImage,
-  LucidePencil,
-  LucidePlus,
-  LucideRefreshCw,
-  LucideRotateCcw,
-  LucideTrash2,
-} from '@lucide/angular';
+import { LucidePlus, LucideRefreshCw } from '@lucide/angular';
 import { Subscription } from 'rxjs';
 import { Lifecycle } from '@core/auth/lifecycle';
 import { fallbackErrorKey, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
+import { LiveResource } from '@core/realtime/live-resource';
 import {
   CategoriesDomain,
   categoryNumeric,
@@ -36,17 +24,20 @@ import {
 } from '@domains/categories/index';
 import { MediaDomain } from '@domains/media/index';
 import type { Option } from '@shared/forms/fields';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { localPreview } from '@shared/ui/cards';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
 import { Segments } from '@shared/ui/selection';
+import { ArchiveEmblem } from './archive-emblem';
 import { CategoryDeleteDialogComponent } from './category-delete-dialog.component';
+import { CategoryFolioCard } from './category-folio-card';
 import {
   CategoryFormDialogComponent,
   type CategorySavedEvent,
 } from './category-form-dialog.component';
-import { CategoryIconComponent } from './category-icon.component';
 import { CategoryRecoveryPanelComponent } from './category-recovery-panel.component';
 
 type VisibilityFilter = 'all' | 'visible' | 'hidden';
@@ -55,41 +46,61 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
 @Component({
   selector: 'oc-categories-page',
   imports: [
-    RouterLink,
     TranslatePipe,
     LucidePlus,
     LucideRefreshCw,
-    LucidePencil,
-    LucideEye,
-    LucideEyeOff,
-    LucideRotateCcw,
-    LucideTrash2,
-    LucideArrowUp,
-    LucideArrowDown,
-    LucideGripVertical,
-    LucideImage,
     Button,
     NoticeView,
     StateView,
     Segments,
     Modal,
-    CategoryIconComponent,
+    ScrollAwaken,
+    LivingText,
+    ArchiveEmblem,
+    CategoryFolioCard,
     CategoryFormDialogComponent,
     CategoryDeleteDialogComponent,
     CategoryRecoveryPanelComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './categories.page.scss',
   template: `
-    <div class="categories-page oc-stack" data-testid="categories-page">
-      <header class="page-header oc-row oc-between">
-        <div class="oc-stack heading-group">
-          <h1>{{ 'categories.pageTitle' | t }}</h1>
-          <p class="lead">{{ 'categories.pageSubtitle' | t }}</p>
+    <div class="categories-page" data-testid="categories-page">
+      <header class="archive-header" ocScrollAwaken>
+        <div class="header-identity">
+          <oc-archive-emblem kind="archive" [active]="refreshing()" />
+          <div class="heading-group">
+            <oc-living-text
+              class="whisper-line"
+              [text]="'categories.archiveWhisper' | t"
+              variant="handwritten"
+              reveal="ink"
+              [durationMs]="1600"
+            />
+            <oc-living-text
+              tag="h1"
+              class="page-title-living"
+              [text]="'categories.pageTitle' | t"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="180"
+              [durationMs]="1350"
+            />
+            <oc-living-text
+              class="lead-living"
+              [text]="'categories.pageSubtitle' | t"
+              variant="body"
+              reveal="rise"
+              [delayMs]="340"
+              [durationMs]="1200"
+            />
+          </div>
         </div>
 
-        <div class="oc-row header-actions">
+        <div class="header-actions">
           <button
             ocButton
+            class="cta-create"
             data-testid="category-create-btn"
             [blocked]="loading()"
             (click)="openCreate()"
@@ -100,6 +111,7 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
           <button
             ocButton
             variant="ghost"
+            class="glass-btn"
             data-testid="categories-refresh"
             [loading]="refreshing()"
             (click)="refresh()"
@@ -110,14 +122,16 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
         </div>
       </header>
 
-      <oc-segments
-        id="categories-view"
-        [label]="'categories.viewTabsLabel' | t"
-        [options]="viewOptions()"
-        [tabs]="true"
-        [value]="activeTab()"
-        (valueChange)="switchTab($event)"
-      />
+      <div class="tabs-rail">
+        <oc-segments
+          id="categories-view"
+          [label]="'categories.viewTabsLabel' | t"
+          [options]="viewOptions()"
+          [tabs]="true"
+          [value]="activeTab()"
+          (valueChange)="switchTab($event)"
+        />
+      </div>
 
       @if (feedbackMessage()) {
         <oc-notice
@@ -131,253 +145,153 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
       }
 
       @if (activeTab() === 'active') {
-        <div
-          class="oc-row filter-bar"
-          role="group"
-          [attr.aria-label]="'categories.filterLabel' | t"
-        >
-          <button
-            type="button"
-            class="oc-chip"
-            data-testid="categories-filter-all"
-            [attr.aria-pressed]="visibilityFilter() === 'all'"
-            (click)="visibilityFilter.set('all')"
-          >
-            {{ 'categories.filterAll' | t: { count: categories().length } }}
-          </button>
-          <button
-            type="button"
-            class="oc-chip"
-            data-testid="categories-filter-visible"
-            [attr.aria-pressed]="visibilityFilter() === 'visible'"
-            (click)="visibilityFilter.set('visible')"
-          >
-            {{ 'categories.filterVisible' | t: { count: visibleCount() } }}
-          </button>
-          <button
-            type="button"
-            class="oc-chip"
-            data-testid="categories-filter-hidden"
-            [attr.aria-pressed]="visibilityFilter() === 'hidden'"
-            (click)="visibilityFilter.set('hidden')"
-          >
-            {{ 'categories.filterHidden' | t: { count: hiddenCount() } }}
-          </button>
-          @if (reordering()) {
-            <span class="oc-metadata" role="status">{{ 'categories.reorderingStatus' | t }}</span>
-          }
-        </div>
+        <section class="archive-toolbar" ocScrollAwaken>
+          <div class="toolbar-lead">
+            <oc-archive-emblem kind="order" [active]="reordering()" />
+            <h2 class="toolbar-heading">
+              <oc-living-text
+                tag="span"
+                variant="inherit"
+                [text]="'categories.filterHeading' | t"
+                reveal="curtain"
+                [durationMs]="1250"
+              />
+            </h2>
+          </div>
 
-        @if (loading()) {
-          <div class="skeleton-grid" aria-busy="true" data-testid="categories-loading">
-            <span class="oc-sr" role="status">{{ 'categories.loadingList' | t }}</span>
-            @for (slot of skeletonSlots; track slot) {
-              <div class="skeleton-card" aria-hidden="true">
-                <div class="skeleton-cover"></div>
-                <div class="skeleton-line"></div>
-                <div class="skeleton-line short"></div>
+          <div class="filter-bar" role="group" [attr.aria-label]="'categories.filterLabel' | t">
+            <button
+              type="button"
+              class="oc-chip"
+              data-testid="categories-filter-all"
+              [attr.aria-pressed]="visibilityFilter() === 'all'"
+              (click)="visibilityFilter.set('all')"
+            >
+              {{ 'categories.filterAll' | t: { count: categories().length } }}
+            </button>
+            <button
+              type="button"
+              class="oc-chip"
+              data-testid="categories-filter-visible"
+              [attr.aria-pressed]="visibilityFilter() === 'visible'"
+              (click)="visibilityFilter.set('visible')"
+            >
+              {{ 'categories.filterVisible' | t: { count: visibleCount() } }}
+            </button>
+            <button
+              type="button"
+              class="oc-chip"
+              data-testid="categories-filter-hidden"
+              [attr.aria-pressed]="visibilityFilter() === 'hidden'"
+              (click)="visibilityFilter.set('hidden')"
+            >
+              {{ 'categories.filterHidden' | t: { count: hiddenCount() } }}
+            </button>
+            @if (reordering()) {
+              <span class="reordering-pill" role="status">{{
+                'categories.reorderingStatus' | t
+              }}</span>
+            }
+          </div>
+        </section>
+
+        <section class="oc-stack" ocScrollAwaken>
+          @if (loading()) {
+            <div class="skeleton-grid" aria-busy="true" data-testid="categories-loading">
+              <span class="oc-sr" role="status">{{ 'categories.loadingList' | t }}</span>
+              @for (slot of skeletonSlots; track slot) {
+                <div class="skeleton-card" aria-hidden="true">
+                  <div class="skeleton-cover"></div>
+                  <div class="skeleton-line"></div>
+                  <div class="skeleton-line short"></div>
+                </div>
+              }
+            </div>
+          } @else if (unauthorized()) {
+            <oc-state
+              state="unavailable"
+              [label]="'categories.unauthorizedError' | t"
+              data-testid="categories-unauthorized"
+            />
+          } @else if (loadError()) {
+            <oc-state
+              state="error"
+              [label]="'categories.loadError' | t"
+              [actionLabel]="'common.retry' | t"
+              (action)="loadCategories()"
+              data-testid="categories-error"
+            />
+          } @else if (!categories().length) {
+            <div class="empty-state" data-testid="categories-empty">
+              <oc-archive-emblem kind="folio" />
+              <h2>
+                <oc-living-text
+                  tag="span"
+                  variant="inherit"
+                  [text]="'categories.emptyTitle' | t"
+                  reveal="curtain"
+                />
+              </h2>
+              <p>{{ 'categories.emptyBody' | t }}</p>
+              <div class="oc-row">
+                <button ocButton class="cta-create" (click)="openCreate()">
+                  <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                  {{ 'categories.createAction' | t }}
+                </button>
               </div>
-            }
-          </div>
-        } @else if (unauthorized()) {
-          <oc-state
-            state="unavailable"
-            [label]="'categories.unauthorizedError' | t"
-            data-testid="categories-unauthorized"
-          />
-        } @else if (loadError()) {
-          <oc-state
-            state="error"
-            [label]="'categories.loadError' | t"
-            [actionLabel]="'common.retry' | t"
-            (action)="loadCategories()"
-            data-testid="categories-error"
-          />
-        } @else if (!categories().length) {
-          <div class="oc-panel empty-state oc-stack" data-testid="categories-empty">
-            <h2>{{ 'categories.emptyTitle' | t }}</h2>
-            <p class="oc-metadata">{{ 'categories.emptyBody' | t }}</p>
-            <div class="oc-row">
-              <button ocButton (click)="openCreate()">
-                <svg lucidePlus [size]="16" aria-hidden="true"></svg>
-                {{ 'categories.createAction' | t }}
-              </button>
             </div>
-          </div>
-        } @else if (!filteredCategories().length) {
-          <div class="oc-panel empty-state oc-stack" data-testid="categories-filter-empty">
-            <h2>{{ 'categories.emptyFilterTitle' | t }}</h2>
-            <p class="oc-metadata">{{ 'categories.emptyFilterBody' | t }}</p>
-            <div class="oc-row">
-              <button ocButton variant="secondary" (click)="visibilityFilter.set('all')">
-                {{ 'categories.filterAll' | t: { count: categories().length } }}
-              </button>
+          } @else if (!filteredCategories().length) {
+            <div class="empty-state" data-testid="categories-filter-empty">
+              <oc-archive-emblem kind="folio" />
+              <h2>
+                <oc-living-text
+                  tag="span"
+                  variant="inherit"
+                  [text]="'categories.emptyFilterTitle' | t"
+                  reveal="curtain"
+                />
+              </h2>
+              <p>{{ 'categories.emptyFilterBody' | t }}</p>
+              <div class="oc-row">
+                <button
+                  ocButton
+                  variant="secondary"
+                  class="glass-btn"
+                  (click)="visibilityFilter.set('all')"
+                >
+                  {{ 'categories.filterAll' | t: { count: categories().length } }}
+                </button>
+              </div>
             </div>
-          </div>
-        } @else {
-          <div class="categories-grid" data-testid="categories-grid">
-            @for (cat of filteredCategories(); track cat.id; let idx = $index) {
-              <article
-                class="category-card oc-panel oc-stack"
-                [class.hidden-cat]="cat.hidden"
-                [class.drag-over]="dragOverId() === cat.id"
-                [style.border-block-start-color]="cat.color || null"
-                [attr.draggable]="canReorder()"
-                [attr.data-testid]="'category-card-' + cat.id"
-                [attr.data-position]="cat.position"
-                (dragstart)="onDragStart($event, idx)"
-                (dragover)="onDragOver($event, cat.id)"
-                (dragleave)="onDragLeave(cat.id)"
-                (drop)="onDrop($event, idx)"
-                (dragend)="onDragEnd()"
-              >
-                <div class="cover-wrap">
-                  @if (previewFor(cat); as src) {
-                    <img
-                      [src]="src"
-                      [alt]="'categories.formImageAlt' | t: { name: cat.name }"
-                      loading="lazy"
-                    />
-                  } @else {
-                    <svg lucideImage [size]="32" aria-hidden="true"></svg>
-                  }
-                  <span
-                    class="icon-pill"
-                    [style.background]="cat.color || null"
-                    [class.colored]="!!cat.color"
-                    aria-hidden="true"
-                  >
-                    <oc-category-icon [icon]="cat.icon" [size]="18" />
-                  </span>
-                </div>
-
-                <div class="card-body oc-stack">
-                  <div class="oc-row oc-between card-title-row">
-                    <h2 class="card-title">
-                      <bdi>{{ cat.name }}</bdi>
-                    </h2>
-                    @if (canReorder()) {
-                      <div class="oc-row order-controls">
-                        <span
-                          class="drag-handle"
-                          [attr.title]="'categories.dragHandleLabel' | t: { name: cat.name }"
-                          aria-hidden="true"
-                        >
-                          <svg lucideGripVertical [size]="16"></svg>
-                        </span>
-                        <button
-                          ocButton
-                          variant="ghost"
-                          [attr.data-testid]="'category-move-up-' + cat.id"
-                          [iconLabel]="'categories.moveUpLabel' | t: { name: cat.name }"
-                          [blocked]="idx === 0 || reordering() || !!busyId()"
-                          (click)="moveCategory(idx, idx - 1)"
-                        >
-                          <svg lucideArrowUp [size]="16" aria-hidden="true"></svg>
-                        </button>
-                        <button
-                          ocButton
-                          variant="ghost"
-                          [attr.data-testid]="'category-move-down-' + cat.id"
-                          [iconLabel]="'categories.moveDownLabel' | t: { name: cat.name }"
-                          [blocked]="
-                            idx === filteredCategories().length - 1 || reordering() || !!busyId()
-                          "
-                          (click)="moveCategory(idx, idx + 1)"
-                        >
-                          <svg lucideArrowDown [size]="16" aria-hidden="true"></svg>
-                        </button>
-                      </div>
-                    }
-                  </div>
-
-                  <div class="oc-row badges-row">
-                    <span class="pill" data-testid="category-memory-count">
-                      {{ 'categories.memoryCount' | t: { count: memoryCountOf(cat) } }}
-                    </span>
-                    <span class="pill">
-                      {{
-                        (cat.isDefault ? 'categories.badgeDefault' : 'categories.badgeCustom') | t
-                      }}
-                    </span>
-                    @if (cat.hidden) {
-                      <span class="pill pill-hidden" data-testid="category-hidden-badge">
-                        {{ 'categories.badgeHidden' | t }}
-                      </span>
-                    }
-                  </div>
-
-                  @if (cat.description) {
-                    <p class="card-desc">
-                      <bdi>{{ cat.description }}</bdi>
-                    </p>
-                  }
-
-                  <div class="card-actions oc-row">
-                    @if (!cat.hidden) {
-                      <a
-                        class="oc-btn secondary"
-                        [routerLink]="['/app/memories']"
-                        [queryParams]="{ category: cat.id }"
-                        [attr.data-testid]="'category-browse-' + cat.id"
-                      >
-                        {{ 'categories.browseMemories' | t }}
-                      </a>
-                    }
-                    <button
-                      ocButton
-                      variant="secondary"
-                      [attr.data-testid]="'category-edit-' + cat.id"
-                      [blocked]="!!busyId() || reordering()"
-                      (click)="openEdit(cat)"
-                    >
-                      <svg lucidePencil [size]="15" aria-hidden="true"></svg>
-                      {{ 'categories.editAction' | t }}
-                    </button>
-                    <button
-                      ocButton
-                      variant="ghost"
-                      [attr.data-testid]="'category-toggle-hidden-' + cat.id"
-                      [loading]="busyId() === cat.id"
-                      [blocked]="!!busyId() || reordering()"
-                      (click)="toggleVisibility(cat)"
-                    >
-                      @if (cat.hidden) {
-                        <svg lucideEye [size]="15" aria-hidden="true"></svg>
-                        {{ 'categories.showAction' | t }}
-                      } @else {
-                        <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
-                        {{ 'categories.hideAction' | t }}
-                      }
-                    </button>
-                    @if (cat.isDefault) {
-                      <button
-                        ocButton
-                        variant="ghost"
-                        [attr.data-testid]="'category-reset-' + cat.id"
-                        [blocked]="!!busyId() || reordering()"
-                        (click)="promptReset(cat)"
-                      >
-                        <svg lucideRotateCcw [size]="15" aria-hidden="true"></svg>
-                        {{ 'categories.resetAction' | t }}
-                      </button>
-                    }
-                    <button
-                      ocButton
-                      variant="danger"
-                      [attr.data-testid]="'category-delete-' + cat.id"
-                      [blocked]="!!busyId() || reordering()"
-                      (click)="openDelete(cat)"
-                    >
-                      <svg lucideTrash2 [size]="15" aria-hidden="true"></svg>
-                      {{ 'categories.deleteAction' | t }}
-                    </button>
-                  </div>
-                </div>
-              </article>
-            }
-          </div>
-        }
+          } @else {
+            <div class="categories-grid" data-testid="categories-grid">
+              @for (cat of filteredCategories(); track cat.id; let idx = $index) {
+                <oc-category-folio-card
+                  [category]="cat"
+                  [preview]="previewFor(cat)"
+                  [canReorder]="canReorder()"
+                  [isFirst]="idx === 0"
+                  [isLast]="idx === filteredCategories().length - 1"
+                  [reordering]="reordering()"
+                  [busy]="!!busyId()"
+                  [toggling]="busyId() === cat.id"
+                  [dragOver]="dragOverId() === cat.id"
+                  (moveUp)="moveCategory(idx, idx - 1)"
+                  (moveDown)="moveCategory(idx, idx + 1)"
+                  (edit)="openEdit(cat)"
+                  (toggleVisibility)="toggleVisibility(cat)"
+                  (resetDefault)="promptReset(cat)"
+                  (remove)="openDelete(cat)"
+                  (dragStart)="onDragStart($event, idx)"
+                  (dragOverEvent)="onDragOver($event, cat.id)"
+                  (dragLeave)="onDragLeave(cat.id)"
+                  (dropped)="onDrop($event, idx)"
+                  (dragEnd)="onDragEnd()"
+                />
+              }
+            </div>
+          }
+        </section>
       } @else {
         <oc-category-recovery-panel (restored)="onRestored()" />
       }
@@ -399,148 +313,6 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
         <p>{{ 'categories.resetConfirmBody' | t: { name: cat.name } }}</p>
       }
     </oc-modal>
-  `,
-  styles: `
-    .categories-page {
-      gap: var(--s4);
-    }
-    .heading-group {
-      gap: var(--s1);
-    }
-    .lead {
-      color: var(--muted);
-    }
-    .filter-bar {
-      gap: var(--s2);
-    }
-    .skeleton-grid,
-    .categories-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-      gap: var(--s4);
-    }
-    .skeleton-card {
-      padding: var(--s4);
-      border-radius: var(--r16);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      display: grid;
-      gap: var(--s3);
-    }
-    .skeleton-cover {
-      aspect-ratio: 5 / 3;
-      border-radius: var(--r12);
-      background: var(--surface-alt);
-    }
-    .skeleton-line {
-      block-size: 1rem;
-      border-radius: var(--r8);
-      background: var(--surface-alt);
-    }
-    .skeleton-line.short {
-      inline-size: 55%;
-    }
-    .category-card {
-      padding: 0;
-      overflow: hidden;
-      border-block-start-width: 0.3rem;
-      gap: 0;
-      transition:
-        box-shadow var(--motion),
-        border-color var(--motion);
-    }
-    .category-card.hidden-cat {
-      opacity: 0.88;
-    }
-    .category-card.drag-over {
-      outline: 2px dashed var(--primary);
-      outline-offset: 2px;
-    }
-    .cover-wrap {
-      position: relative;
-      aspect-ratio: 5 / 3;
-      background: var(--surface-alt);
-      color: var(--primary);
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-    }
-    .cover-wrap img {
-      inline-size: 100%;
-      block-size: 100%;
-      object-fit: cover;
-    }
-    .icon-pill {
-      position: absolute;
-      inset-block-end: var(--s2);
-      inset-inline-start: var(--s2);
-      inline-size: 2.25rem;
-      block-size: 2.25rem;
-      border-radius: 50%;
-      background: var(--surface);
-      color: var(--primary);
-      border: 1px solid var(--border);
-      display: grid;
-      place-items: center;
-      box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
-    }
-    .icon-pill.colored {
-      color: var(--on-primary);
-      border-color: transparent;
-    }
-    .card-body {
-      padding: var(--s4);
-      gap: var(--s3);
-    }
-    .card-title-row {
-      align-items: flex-start;
-    }
-    .card-title {
-      font-size: 1.15rem;
-      margin: 0;
-    }
-    .order-controls {
-      gap: var(--s1);
-    }
-    .drag-handle {
-      display: inline-flex;
-      color: var(--muted);
-      cursor: grab;
-      padding-inline: var(--s1);
-    }
-    .badges-row {
-      gap: var(--s2);
-    }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.15rem 0.65rem;
-      border-radius: 2rem;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
-    .pill-hidden {
-      border-color: var(--warning);
-      color: var(--warning);
-    }
-    .card-desc {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.9375rem;
-      white-space: pre-wrap;
-    }
-    .card-actions {
-      gap: var(--s2);
-      padding-block-start: var(--s2);
-      border-block-start: 1px solid var(--border);
-    }
-    .empty-state {
-      gap: var(--s3);
-      align-items: flex-start;
-    }
   `,
 })
 export class CategoriesPage implements OnInit, OnDestroy {
@@ -648,10 +420,6 @@ export class CategoriesPage implements OnInit, OnDestroy {
       },
     });
     this.track(sub);
-  }
-
-  protected memoryCountOf(cat: CategoryModel): number {
-    return categoryNumeric(cat.memoryCount);
   }
 
   protected previewFor(cat: CategoryModel): string | null {

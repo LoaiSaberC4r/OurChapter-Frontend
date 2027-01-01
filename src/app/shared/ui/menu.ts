@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output, signal } from '@angu
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import {
   LucideChevronDown,
+  LucideEllipsisVertical,
   LucideHeart,
   LucideLogOut,
   LucideShield,
@@ -21,6 +22,7 @@ import type { Option } from '../forms/fields';
     CdkMenuItem,
     CdkMenuTrigger,
     LucideChevronDown,
+    LucideEllipsisVertical,
     LucideUser,
     LucideShield,
     LucideHeart,
@@ -31,7 +33,13 @@ import type { Option } from '../forms/fields';
   template: `
     <button
       type="button"
-      [class]="variant() === 'canopy' ? 'canopy-trigger' : 'oc-btn secondary'"
+      [class]="
+        variant() === 'canopy'
+          ? 'canopy-trigger'
+          : compact()
+            ? 'oc-btn secondary icon compact-trigger'
+            : 'oc-btn secondary'
+      "
       [cdkMenuTriggerFor]="panel"
       [attr.aria-describedby]="showTip() && tooltip() ? id() : null"
       (focus)="showTip.set(true)"
@@ -41,11 +49,16 @@ import type { Option } from '../forms/fields';
       (keydown.escape)="showTip.set(false)"
       (click)="showTip.set(false)"
     >
-      @if (variant() === 'canopy' && monogram()) {
-        <span class="mono-ring" aria-hidden="true">{{ monogram() }}</span>
+      @if (compact()) {
+        <span class="oc-sr">{{ label() }}</span>
+        <svg lucideEllipsisVertical [size]="18" aria-hidden="true"></svg>
+      } @else {
+        @if (variant() === 'canopy' && monogram()) {
+          <span class="mono-ring" aria-hidden="true">{{ monogram() }}</span>
+        }
+        <bdi class="trigger-label" [attr.dir]="latinLabel() ? 'ltr' : 'auto'">{{ label() }}</bdi>
+        <svg class="trigger-chevron" lucideChevronDown [size]="16" aria-hidden="true"></svg>
       }
-      <bdi class="trigger-label" [attr.dir]="latinLabel() ? 'ltr' : 'auto'">{{ label() }}</bdi>
-      <svg class="trigger-chevron" lucideChevronDown [size]="16" aria-hidden="true"></svg>
     </button>
     @if (showTip() && tooltip()) {
       <span role="tooltip" [id]="id()">{{ tooltip() }}</span>
@@ -139,6 +152,10 @@ import type { Option } from '../forms/fields';
       gap: 0;
       background: var(--surface);
     }
+    .compact-trigger {
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
     .canopy-trigger {
       display: inline-flex;
       align-items: center;
@@ -154,11 +171,15 @@ import type { Option } from '../forms/fields';
       font: 700 0.86rem var(--body);
       cursor: pointer;
       max-inline-size: 14rem;
-      transition:
-        background-color 180ms ease,
-        border-color 180ms ease,
-        box-shadow 180ms ease,
-        transform 180ms ease;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .canopy-trigger {
+        transition:
+          background-color 180ms ease,
+          border-color 180ms ease,
+          box-shadow 180ms ease,
+          transform 180ms ease;
+      }
     }
     .canopy-trigger:hover {
       background: var(--canopy-trigger-hover-bg, #f5f3ff);
@@ -388,6 +409,7 @@ export class Menu {
   readonly tooltip = input('');
   readonly items = input.required<readonly Option[]>();
   readonly variant = input<'default' | 'canopy'>('default');
+  readonly compact = input(false);
   readonly monogram = input('');
   readonly headerTitle = input('');
   readonly headerEmail = input('');

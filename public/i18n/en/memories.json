@@ -1,6 +1,11 @@
 {
   "pageTitle": "Memories",
   "pageSubtitle": "Your shared collection of moments, photos, stories, and keepsakes.",
+  "sanctuaryWhisper": "Every shared moment kept beneath twilight starlight...",
+  "observatoryTitle": "Memory Observatory & Lenses",
+  "viewModesLabel": "Memory view lenses",
+  "tagsWhisper": "Threads weaving similar stories together...",
+  "recoveryWhisper": "A 30-day sanctuary keeping deleted moments safe...",
   "viewMemories": "Memories",
   "viewTags": "Tags",
   "viewDeleted": "Recently deleted",

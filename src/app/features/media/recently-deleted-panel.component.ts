@@ -30,6 +30,9 @@ import { MediaDomain, numeric, shortAssetCode, type DeletedMediaItem } from '@do
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
+import { DarkroomEmblem } from './darkroom-emblem';
 import { formatAssetDateTime, formatAssetSize, mediaKindLabel } from './media-helpers';
 
 @Component({
@@ -50,18 +53,40 @@ import { formatAssetDateTime, formatAssetSize, mediaKindLabel } from './media-he
     NoticeView,
     StateView,
     Modal,
+    ScrollAwaken,
+    LivingText,
+    DarkroomEmblem,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
       class="deleted-panel oc-stack"
+      ocScrollAwaken
       aria-labelledby="deleted-heading"
       data-testid="recently-deleted-panel"
     >
-      <div class="oc-row oc-between">
-        <div class="oc-stack heading-group">
-          <h2 id="deleted-heading">{{ 'media.deletedTitle' | t }}</h2>
-          <p class="oc-metadata">{{ 'media.deletedSubtitle' | t }}</p>
+      <div class="panel-header oc-row oc-between">
+        <div class="header-identity">
+          <oc-darkroom-emblem kind="vault" [active]="loading()" />
+          <div class="oc-stack heading-group">
+            <oc-living-text
+              class="panel-whisper"
+              [text]="'media.vaultWhisper' | t"
+              variant="handwritten"
+              reveal="ink"
+              [durationMs]="1500"
+            />
+            <h2 id="deleted-heading">
+              <oc-living-text
+                tag="span"
+                variant="inherit"
+                [text]="'media.deletedTitle' | t"
+                reveal="curtain"
+                [durationMs]="1300"
+              />
+            </h2>
+            <p class="oc-metadata">{{ 'media.deletedSubtitle' | t }}</p>
+          </div>
         </div>
         <button
           ocButton
@@ -259,6 +284,22 @@ import { formatAssetDateTime, formatAssetSize, mediaKindLabel } from './media-he
     </section>
   `,
   styles: `
+    .panel-header {
+      padding: clamp(1rem, 2.2vw, 1.45rem);
+      border-radius: 1.35rem;
+      background: var(--glass-bg, var(--surface));
+      border: 1px solid var(--glass-border, var(--border));
+      box-shadow: var(--glass-shadow, var(--shadow));
+    }
+    .header-identity {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+    }
+    .panel-whisper {
+      color: var(--warning);
+      font-size: 0.98rem;
+    }
     .heading-group {
       gap: var(--s1);
     }
@@ -267,6 +308,8 @@ import { formatAssetDateTime, formatAssetSize, mediaKindLabel } from './media-he
       justify-items: center;
       padding: var(--s8);
       gap: var(--s2);
+      background: var(--glass-bg, var(--surface));
+      border-color: var(--glass-border, var(--border));
     }
     .deleted-list {
       list-style: none;
@@ -276,6 +319,9 @@ import { formatAssetDateTime, formatAssetSize, mediaKindLabel } from './media-he
     }
     .deleted-card {
       gap: var(--s3);
+      background: var(--glass-bg, var(--surface));
+      border-color: var(--glass-border, var(--border));
+      box-shadow: var(--glass-shadow, none);
     }
     .card-top {
       display: grid;

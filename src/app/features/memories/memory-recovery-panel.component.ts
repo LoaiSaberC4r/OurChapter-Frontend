@@ -26,6 +26,9 @@ import { MemoriesDomain, memoryNumeric, type DeletedMemoryItem } from '@domains/
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
+import { MemoryEmblem } from './memory-emblem';
 
 @Component({
   selector: 'oc-memory-recovery-panel',
@@ -41,18 +44,40 @@ import { Modal } from '@shared/ui/modal';
     NoticeView,
     StateView,
     Modal,
+    ScrollAwaken,
+    LivingText,
+    MemoryEmblem,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
       class="deleted-panel oc-stack"
+      ocScrollAwaken
       aria-labelledby="deleted-mem-heading"
       data-testid="memory-recovery-panel"
     >
-      <div class="oc-row oc-between">
-        <div class="oc-stack heading-group">
-          <h2 id="deleted-mem-heading">{{ 'memories.deletedTitle' | t }}</h2>
-          <p class="oc-metadata">{{ 'memories.deletedSubtitle' | t }}</p>
+      <div class="panel-header oc-row oc-between">
+        <div class="header-identity">
+          <oc-memory-emblem kind="recovery" [active]="loading()" />
+          <div class="oc-stack heading-group">
+            <oc-living-text
+              class="panel-whisper"
+              [text]="'memories.recoveryWhisper' | t"
+              variant="handwritten"
+              reveal="ink"
+              [durationMs]="1500"
+            />
+            <h2 id="deleted-mem-heading">
+              <oc-living-text
+                tag="span"
+                variant="inherit"
+                [text]="'memories.deletedTitle' | t"
+                reveal="curtain"
+                [durationMs]="1300"
+              />
+            </h2>
+            <p class="oc-metadata">{{ 'memories.deletedSubtitle' | t }}</p>
+          </div>
         </div>
         <button
           ocButton
@@ -206,12 +231,30 @@ import { Modal } from '@shared/ui/modal';
     .deleted-panel {
       gap: var(--s4);
     }
+    .panel-header {
+      padding: clamp(1rem, 2.2vw, 1.45rem);
+      border-radius: 1.35rem;
+      background: var(--glass-bg, var(--surface));
+      border: 1px solid var(--glass-border, var(--border));
+      box-shadow: var(--glass-shadow, var(--shadow));
+    }
+    .header-identity {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+    }
+    .panel-whisper {
+      color: var(--warning);
+      font-size: 0.98rem;
+    }
     .heading-group,
     .item-meta {
       gap: var(--s1);
     }
     .empty-card {
       gap: var(--s2);
+      background: var(--glass-bg, var(--surface));
+      border-color: var(--glass-border, var(--border));
     }
     .deleted-list {
       list-style: none;
@@ -221,6 +264,9 @@ import { Modal } from '@shared/ui/modal';
     }
     .deleted-card {
       gap: var(--s3);
+      background: var(--glass-bg, var(--surface));
+      border-color: var(--glass-border, var(--border));
+      box-shadow: var(--glass-shadow, none);
     }
     .kind-icon {
       inline-size: 2.5rem;

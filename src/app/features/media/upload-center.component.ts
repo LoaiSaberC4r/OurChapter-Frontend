@@ -37,6 +37,9 @@ import { Button } from '@shared/ui/buttons';
 import { localPreview } from '@shared/ui/cards';
 import { NoticeView } from '@shared/ui/feedback';
 import { FilePicker } from '@shared/ui/files';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
+import { DarkroomEmblem } from './darkroom-emblem';
 import { formatAssetSize, uploadErrorMessage, uploadStatusText } from './media-helpers';
 
 @Component({
@@ -57,20 +60,35 @@ import { formatAssetSize, uploadErrorMessage, uploadStatusText } from './media-h
     FilePicker,
     Button,
     NoticeView,
+    ScrollAwaken,
+    LivingText,
+    DarkroomEmblem,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
       class="upload-center oc-panel oc-stack"
+      ocScrollAwaken
       aria-labelledby="upload-center-heading"
       data-testid="upload-center"
     >
       <div class="oc-row oc-between">
-        <div class="oc-stack heading-group">
-          <h2 id="upload-center-heading">{{ 'media.uploadTitle' | t }}</h2>
-          @if (!compact()) {
-            <p class="oc-metadata">{{ 'media.uploadSubtitle' | t }}</p>
-          }
+        <div class="upload-head-identity">
+          <oc-darkroom-emblem kind="upload" [active]="activeManager().hasActiveUploads()" />
+          <div class="oc-stack heading-group">
+            <h2 id="upload-center-heading">
+              <oc-living-text
+                tag="span"
+                variant="inherit"
+                [text]="'media.uploadTitle' | t"
+                reveal="curtain"
+                [durationMs]="1250"
+              />
+            </h2>
+            @if (!compact()) {
+              <p class="oc-metadata">{{ 'media.uploadSubtitle' | t }}</p>
+            }
+          </div>
         </div>
         @if (activeManager().totalCount() > 0) {
           <div class="oc-row">
@@ -403,6 +421,16 @@ import { formatAssetSize, uploadErrorMessage, uploadStatusText } from './media-h
     </section>
   `,
   styles: `
+    .upload-center {
+      background: var(--glass-bg, var(--surface));
+      border-color: var(--glass-border, var(--border));
+      box-shadow: var(--glass-shadow, none);
+    }
+    .upload-head-identity {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
     .heading-group {
       gap: var(--s1);
     }
