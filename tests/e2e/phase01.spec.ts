@@ -748,3 +748,36 @@ test('OC-DESIGN-002 Living Book: Arabic default, page-corner navigation, recover
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   expect(privateCalls).toEqual([]);
 });
+
+test('OC-DESIGN-004 & OC-DESIGN-005: Living Book onboarding mirror, Celestial Profile timepiece, and Concentric Vault Lock', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('oc.locale', 'ar'));
+  const state = defaultState({ spaceId: null, language: 'ar' });
+  await installMockBackend(page, state);
+
+  await signInViaUi(page);
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page.locator('oc-onboarding-mirror-page')).toBeVisible();
+
+  // Typing space name mirrors live onto the facing dedication page inside the open book
+  await page.getByTestId('onboarding-name').fill('ليلى وعمر');
+  await page.getByTestId('onboarding-story').fill('من أول غروب هادئ عند البحر');
+  await expect(page.locator('oc-onboarding-mirror-page')).toContainText('ليلى وعمر');
+  await expect(page.locator('oc-onboarding-mirror-page')).toContainText('من أول غروب هادئ');
+
+  // Navigate to Profile Settings -> Living Celestial Timepiece reacts to live name & timezone, then saves cleanly
+  await spaNavigate(page, '/app/settings/profile');
+  await expect(page.locator('oc-celestial-timepiece')).toBeVisible();
+  await page.getByTestId('profile-display-name').fill('ليلى');
+  await expect(page.locator('oc-celestial-timepiece')).toContainText('ليلى');
+  await expect(page.locator('oc-celestial-timepiece')).toContainText('Africa/Cairo');
+  await page.getByTestId('profile-save').click();
+  await expect(page.locator('oc-notice')).toBeVisible();
+
+  // Navigate to Security Settings -> Concentric Vault Lock renders exact active device orbs
+  await spaNavigate(page, '/app/settings/security');
+  await expect(page.locator('oc-security-vault-lock')).toBeVisible();
+  await expect(page.locator('oc-security-vault-lock .device-orb')).toHaveCount(2);
+  await expect(page.getByTestId('totp-status-badge')).toBeVisible();
+});

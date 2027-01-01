@@ -195,6 +195,35 @@ Every significant design decision **MUST** be recorded here using the standard s
 - **Related References:** [02-LANDING-EXPERIENCE.md](./experiences/02-LANDING-EXPERIENCE.md), [01-AUTHENTICATION-EXPERIENCE.md](./experiences/01-AUTHENTICATION-EXPERIENCE.md), `DD-009`, `DD-011`.
 - **Superseded Decision:** Supersedes Phase 00 static brown/beige `LandingPage`, `PublicShell`, and `UnavailablePage` presentation.
 
+### DD-013 — Onboarding & Partner Invitation Experience: Authoring & Binding Your First Living Book & The Partner's Sealed Key (`OC-DESIGN-004`)
+- **Date:** 2027-01-01
+- **Status:** `Approved`
+- **Context:** After `/auth/*`, unpaired accounts and invited partners previously landed in legacy Phase 01 plain form cards inside `AuthLayout`, creating visual/emotional disconnect and lacking living emotional attachment.
+- **Decision:** Transform `AuthLayout` (preserving legacy `AuthShell` for `src/dev/proof/`), `S07 /onboarding`, `S08 /invite/:token`, and `PartnerInvitationPanel` into **Authoring & Binding Your First Living Book & The Partner's Sealed Key**:
+  - Open 2-Page Living Book with real Canvas 2D `PageCurlOverlay` turns across the 4 chapters, Arabic-safe `LivingText` ink sweeps, Living Quill dedication mirror, Dawn Photo-Developing & 4-Corner archival mounting, Self-Drawing SVG Timeline Thread with honest felt-time reflection & swaying center silk ribbon, 3D Velvet-Bound Cover close ceremony + slide-out Wax-Sealed `PartnerInvitationPanel` (`variant="atelier"`), and Mobile Living Pocket Book flip bar.
+  - Closed Ribboned Keepsake Book & Wax-Sealed Envelope on `/invite` respecting strict `ADR 003` URL scrubbing and zero pre-auth disclosure.
+  - Replace empty accent swatch default `#725448` (`DD-R01`) with approved Deep Indigo `#4338CA`.
+- **Rationale:** Delivers a distinct, emotionally gripping creative innovation beyond `/auth/*` while preserving 100% of API/security/accessibility contracts with zero new dependencies.
+- **Alternatives Considered:** Detached form card + floating side cover box (superseded after PO discussion); single-column stepper card (rejected); 4 full-viewport theatrical scenes (rejected).
+- **Scope:** `src/app/layouts/auth-shell/*`, `src/app/features/onboarding/*`, `src/app/features/invitations/*`, `public/i18n/{ar,en}/{onboarding,auth,workspace}.json`, `tests/e2e/phase01.spec.ts`.
+- **Impact:** Completes living continuity across `/`, `/auth/*`, `/onboarding`, and `/invite` with `0 B` added to initial main bundle beyond shared lazy chunks.
+- **Approval Source:** Product Owner collaborative design review & explicit execution approval on `2027-01-01`.
+- **Related References:** [03-ONBOARDING-AND-INVITE-EXPERIENCE.md](./experiences/03-ONBOARDING-AND-INVITE-EXPERIENCE.md), `DD-009`, `DD-011`, `DD-R01`.
+- **Superseded Decision:** Supersedes Phase 01 flat `AuthLayout`, `OnboardingPage`, and `InviteLandingPage` presentation.
+
+### DD-014 — Personal Profile & Account Security Experience: Living Celestial Timepiece & Concentric Vault Lock (`OC-DESIGN-005`)
+- **Date:** 2027-01-01
+- **Status:** `Approved`
+- **Context:** Profile (`S27`) and Account Security (`S28`) form the final two surfaces of the Account & Onboarding flow and required genuinely distinct, non-repetitive living innovations honoring OurChapter's Nostalgic Dreamscape without compromising operational clarity or security trust.
+- **Decision:** Implement **The Living Celestial Timepiece** (`CelestialTimepiece` on `/app/settings/profile` — live SVG sky dome shifting dawn/day/dusk/night and orbital sun/moon position from the user's selected IANA timezone, live clock, author signature, lit mail star, and post-save sheen) and **The Living Concentric Vault Lock** (`SecurityVaultLock` on `/app/settings/security` — 3 concentric SVG rings bound live to real active device orbs with hover/focus sync, 2FA lock state, security signals core, Quick-Jump Vault Rail, luminous local QR frame, and Golden Vault Plate for one-time recovery codes), plus upgraded `SettingsNav`.
+- **Rationale:** Gives each account surface a memorable, functional living metaphor tied 100% to real server/account data with zero new dependencies, zero external QR requests, and `0` `@axe` WCAG 2.2 AA violations.
+- **Alternatives Considered:** Static signature card + static shield banner (rejected after PO requested distinct per-task innovation).
+- **Scope:** `src/app/features/settings/{settings-nav.ts,celestial-timepiece.*,profile-settings.page.*,security-vault-lock.*,security-settings.page.*}`, `public/i18n/{ar,en}/settings.json`, `tests/e2e/phase01.spec.ts`.
+- **Impact:** Completes the full Phase 01 Account, Onboarding, Invite, Profile, and Security flow cohesively without disturbing legacy Workspace/Space settings scope.
+- **Approval Source:** Product Owner collaborative design review & explicit execution approval on `2027-01-01`.
+- **Related References:** [04-PROFILE-AND-SECURITY-EXPERIENCE.md](./experiences/04-PROFILE-AND-SECURITY-EXPERIENCE.md), `DD-009`, `DD-011`.
+- **Superseded Decision:** Supersedes Phase 01 plain `ProfileSettingsPage`, `SecuritySettingsPage`, and `SettingsNav` presentation.
+
 ---
 
 ## 3. Rejected Decisions

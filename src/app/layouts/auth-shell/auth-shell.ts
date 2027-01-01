@@ -39,23 +39,27 @@ export class AuthShell {}
   imports: [RouterOutlet, TranslatePipe, Identity, Language],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a class="oc-skip" href="#main">{{ 'common.skip' | t }}</a>
-    <header class="oc-container oc-row oc-between">
-      <oc-identity />
-      <oc-language />
-    </header>
-    <main id="main" tabindex="-1" class="oc-container">
-      <router-outlet />
-    </main>
+    <div class="atelier-stage">
+      <div class="atelier-motes" aria-hidden="true">
+        <span class="mote mote-1"></span>
+        <span class="mote mote-2 warm"></span>
+        <span class="mote mote-3"></span>
+        <span class="mote mote-4 warm"></span>
+        <span class="mote mote-5"></span>
+        <span class="mote mote-6"></span>
+      </div>
+      <a class="oc-skip" href="#main">{{ 'common.skip' | t }}</a>
+      <header class="atelier-header">
+        <div class="oc-container oc-row oc-between atelier-header-inner">
+          <oc-identity />
+          <oc-language />
+        </div>
+      </header>
+      <main id="main" tabindex="-1" class="oc-container atelier-main">
+        <router-outlet />
+      </main>
+    </div>
   `,
-  styles: `
-    header {
-      padding-block: clamp(0.9rem, 3vw, 1.75rem);
-      border-block-end: 1px solid var(--border);
-    }
-    main {
-      padding-block: clamp(1.5rem, 5svh, 4rem);
-    }
-  `,
+  styleUrl: './auth-shell.scss',
 })
 export class AuthLayout {}

@@ -1,0 +1,149 @@
+.atelier-stage {
+  --primary: #4338ca;
+  --on-primary: #ffffff;
+  --surface: #ffffff;
+  --surface-alt: #f5f3ff;
+  --text: #111827;
+  --muted: #52525b;
+  --border: rgba(67, 56, 202, 0.16);
+  --control-outline: rgba(67, 56, 202, 0.28);
+
+  position: relative;
+  min-block-size: 100dvh;
+  background:
+    radial-gradient(ellipse 68% 46% at 80% 14%, rgba(124, 58, 237, 0.26), transparent 64%),
+    radial-gradient(ellipse 58% 44% at 16% 82%, rgba(67, 56, 202, 0.22), transparent 62%),
+    linear-gradient(180deg, #1d183e 0%, #131028 48%, #0b091a 100%);
+  color: #f8f7ff;
+  overflow-x: clip;
+  isolation: isolate;
+}
+
+.atelier-motes {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.mote {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(224, 231, 255, 0.72) 0%, transparent 72%);
+  opacity: 0.35;
+}
+
+.mote.warm {
+  background: radial-gradient(circle, rgba(253, 230, 138, 0.68) 0%, transparent 72%);
+}
+
+.mote-1 {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  inset-block-start: 16%;
+  inset-inline-start: 14%;
+}
+.mote-2 {
+  inline-size: 0.32rem;
+  block-size: 0.32rem;
+  inset-block-start: 28%;
+  inset-inline-end: 18%;
+}
+.mote-3 {
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  inset-block-start: 62%;
+  inset-inline-start: 8%;
+}
+.mote-4 {
+  inline-size: 0.38rem;
+  block-size: 0.38rem;
+  inset-block-start: 74%;
+  inset-inline-end: 12%;
+}
+.mote-5 {
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  inset-block-start: 44%;
+  inset-inline-start: 84%;
+}
+.mote-6 {
+  inline-size: 0.3rem;
+  block-size: 0.3rem;
+  inset-block-start: 86%;
+  inset-inline-start: 46%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mote {
+    animation: oc-mote-drift 16s ease-in-out infinite alternate;
+  }
+  .mote-2 {
+    animation-duration: 19s;
+    animation-delay: -4s;
+  }
+  .mote-3 {
+    animation-duration: 21s;
+    animation-delay: -8s;
+  }
+  .mote-4 {
+    animation-duration: 15s;
+    animation-delay: -2s;
+  }
+  .mote-5 {
+    animation-duration: 23s;
+    animation-delay: -11s;
+  }
+  .mote-6 {
+    animation-duration: 18s;
+    animation-delay: -6s;
+  }
+}
+
+@keyframes oc-mote-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.92);
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.54;
+  }
+  100% {
+    transform: translate3d(0, -1.6rem, 0) scale(1.14);
+    opacity: 0.28;
+  }
+}
+
+.atelier-header {
+  --primary: #e0e7ff;
+  --text: #f8f7ff;
+  --muted: #c7d2fe;
+  --border: rgba(224, 231, 255, 0.16);
+  --surface-alt: rgba(224, 231, 255, 0.12);
+
+  position: relative;
+  z-index: 2;
+  border-block-end: 1px solid rgba(224, 231, 255, 0.14);
+  background: rgba(14, 11, 34, 0.58);
+}
+
+.atelier-header-inner {
+  padding-block: clamp(0.8rem, 2.2vw, 1.2rem);
+}
+
+.atelier-main {
+  position: relative;
+  z-index: 2;
+  padding-block: clamp(1.25rem, 4svh, 3rem) clamp(2.5rem, 6svh, 4.5rem);
+}
+
+@media (forced-colors: active) {
+  .atelier-stage {
+    background: Canvas;
+    color: CanvasText;
+  }
+  .atelier-motes {
+    display: none;
+  }
+}

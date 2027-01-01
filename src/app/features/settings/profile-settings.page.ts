@@ -17,11 +17,13 @@ import { applyFieldErrors, fallbackErrorKey, mapApiError } from '@core/http/api-
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { AccountDomain, mergePreferences, type ProfileModel } from '@domains/account/index';
 import { Choice, Field, type Option } from '@shared/forms/fields';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
 import { browserTimeZone, supportedTimeZones } from '@shared/utils/timezones';
 import { emailValidator, normalizeCode, trimmedTextValidator } from '@shared/utils/validators';
+import { CelestialTimepiece } from './celestial-timepiece';
 import { SettingsNav } from './settings-nav';
 
 @Component({
@@ -31,19 +33,27 @@ import { SettingsNav } from './settings-nav';
     TranslatePipe,
     Field,
     Choice,
+    LivingText,
     Button,
     NoticeView,
     StateView,
     Modal,
     SettingsNav,
+    CelestialTimepiece,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="settings-page oc-stack">
+    <div class="settings-page">
       <oc-settings-nav />
 
-      <div class="oc-stack heading-group">
+      <div class="heading-group">
         <h1>{{ 'settings.profileTitle' | t }}</h1>
+        <oc-living-text
+          class="profile-whisper"
+          variant="handwritten"
+          reveal="ink"
+          [text]="'settings.profileWhisper' | t"
+        />
         <p class="lead">{{ 'settings.profileSubtitle' | t }}</p>
       </div>
 
@@ -57,157 +67,184 @@ import { SettingsNav } from './settings-nav';
           (action)="loadProfile()"
         />
       } @else {
-        <section class="oc-panel oc-stack" aria-labelledby="profile-form-heading">
-          <h2 id="profile-form-heading" class="oc-sr">{{ 'settings.profileTitle' | t }}</h2>
+        <div class="profile-grid">
+          <div class="profile-cards">
+            <section class="sanctuary-card oc-stack" aria-labelledby="profile-form-heading">
+              <h2 id="profile-form-heading" class="oc-sr">{{ 'settings.profileTitle' | t }}</h2>
 
-          @if (profileMessage()) {
-            <oc-notice [tone]="profileTone()">{{ profileMessage() }}</oc-notice>
-          }
+              @if (profileMessage()) {
+                <oc-notice [tone]="profileTone()">{{ profileMessage() }}</oc-notice>
+              }
 
-          @if (hasUnsavedProfileChanges()) {
-            <oc-notice tone="warning">{{ 'settings.unsavedNotice' | t }}</oc-notice>
-          }
+              @if (hasUnsavedProfileChanges()) {
+                <oc-notice tone="warning">{{ 'settings.unsavedNotice' | t }}</oc-notice>
+              }
 
-          <div class="readonly-row oc-stack">
-            <span class="oc-label">{{ 'settings.currentEmailLabel' | t }}</span>
-            <bdi dir="ltr" data-testid="profile-current-email">{{ currentProfile()?.email }}</bdi>
-          </div>
-
-          <form class="oc-stack" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
-            <oc-field
-              id="profile-display-name"
-              type="text"
-              testId="profile-display-name"
-              [label]="'settings.displayNameLabel' | t"
-              [help]="'settings.displayNameHelp' | t"
-              [control]="profileForm.controls.displayName"
-              [required]="true"
-              [maxLength]="120"
-              [error]="displayNameError()"
-            />
-
-            <oc-field
-              id="profile-language"
-              type="select"
-              testId="profile-language"
-              [label]="'settings.languageLabel' | t"
-              [control]="profileForm.controls.language"
-              [options]="languageOptions()"
-            />
-
-            <oc-field
-              id="profile-zone-filter"
-              type="search"
-              testId="profile-zone-filter"
-              [label]="'settings.zoneFilterLabel' | t"
-              [hint]="'settings.zoneFilterPlaceholder' | t"
-              [control]="zoneFilter"
-            />
-
-            <oc-field
-              id="profile-zone"
-              type="select"
-              testId="profile-zone"
-              [label]="'settings.zoneLabel' | t"
-              [help]="'settings.zoneHelp' | t"
-              [control]="profileForm.controls.zone"
-              [options]="filteredZoneOptions()"
-            />
-
-            <div class="oc-stack switch-group">
-              <oc-choice
-                kind="switch"
-                testId="profile-notify-email"
-                [label]="'settings.notifyEmailLabel' | t"
-                [checked]="profileForm.controls.notifyEmail"
-              />
-              <small class="oc-metadata">{{ 'settings.notifyEmailHelp' | t }}</small>
-            </div>
-
-            <div class="oc-row">
-              <button ocButton kind="submit" data-testid="profile-save" [loading]="savingProfile()">
-                {{ (savingProfile() ? 'settings.savingProfile' : 'settings.saveProfile') | t }}
-              </button>
-            </div>
-          </form>
-        </section>
-
-        <section class="oc-panel oc-stack" aria-labelledby="email-change-heading">
-          <div class="oc-stack heading-group">
-            <h2 id="email-change-heading">{{ 'settings.emailChangeTitle' | t }}</h2>
-            <p class="lead">{{ 'settings.emailChangeSubtitle' | t }}</p>
-          </div>
-
-          @if (emailNotice()) {
-            <oc-notice [tone]="emailTone()">{{ emailNotice() }}</oc-notice>
-          }
-
-          <form
-            class="oc-stack"
-            [formGroup]="emailRequestForm"
-            (ngSubmit)="requestEmailChange()"
-            novalidate
-          >
-            <oc-field
-              id="profile-new-email"
-              type="email"
-              autocomplete="email"
-              testId="profile-new-email"
-              [label]="'settings.newEmailLabel' | t"
-              [hint]="'auth.emailPlaceholder' | t"
-              [control]="emailRequestForm.controls.email"
-              [required]="true"
-              [maxLength]="256"
-              [error]="newEmailError()"
-            />
-
-            <div class="oc-row">
-              <button
-                ocButton
-                variant="secondary"
-                kind="submit"
-                data-testid="email-request-submit"
-                [loading]="requestingEmail()"
-              >
-                {{ 'settings.requestEmailCode' | t }}
-              </button>
-            </div>
-          </form>
-
-          @if (emailCodeRequested()) {
-            <form
-              class="oc-stack confirm-email-box"
-              [formGroup]="emailConfirmForm"
-              (ngSubmit)="confirmEmailChange()"
-              novalidate
-            >
-              <oc-field
-                id="profile-email-code"
-                type="text"
-                dir="ltr"
-                inputMode="numeric"
-                autocomplete="one-time-code"
-                testId="profile-email-code"
-                [label]="'settings.emailCodeLabel' | t"
-                [control]="emailConfirmForm.controls.code"
-                [required]="true"
-                [maxLength]="32"
-                [error]="emailCodeError()"
-              />
-              <small class="oc-metadata">{{ 'settings.emailChangeSessionNote' | t }}</small>
-              <div class="oc-row">
-                <button
-                  ocButton
-                  kind="submit"
-                  data-testid="email-confirm-submit"
-                  [loading]="confirmingEmail()"
-                >
-                  {{ 'settings.confirmEmailChange' | t }}
-                </button>
+              <div class="readonly-row oc-stack">
+                <span class="oc-label">{{ 'settings.currentEmailLabel' | t }}</span>
+                <bdi dir="ltr" data-testid="profile-current-email">{{
+                  currentProfile()?.email
+                }}</bdi>
               </div>
-            </form>
-          }
-        </section>
+
+              <form
+                class="oc-stack"
+                [formGroup]="profileForm"
+                (ngSubmit)="saveProfile()"
+                novalidate
+              >
+                <oc-field
+                  id="profile-display-name"
+                  type="text"
+                  testId="profile-display-name"
+                  [label]="'settings.displayNameLabel' | t"
+                  [help]="'settings.displayNameHelp' | t"
+                  [control]="profileForm.controls.displayName"
+                  [required]="true"
+                  [maxLength]="120"
+                  [error]="displayNameError()"
+                />
+
+                <oc-field
+                  id="profile-language"
+                  type="select"
+                  testId="profile-language"
+                  [label]="'settings.languageLabel' | t"
+                  [control]="profileForm.controls.language"
+                  [options]="languageOptions()"
+                />
+
+                <oc-field
+                  id="profile-zone-filter"
+                  type="search"
+                  testId="profile-zone-filter"
+                  [label]="'settings.zoneFilterLabel' | t"
+                  [hint]="'settings.zoneFilterPlaceholder' | t"
+                  [control]="zoneFilter"
+                />
+
+                <oc-field
+                  id="profile-zone"
+                  type="select"
+                  testId="profile-zone"
+                  [label]="'settings.zoneLabel' | t"
+                  [help]="'settings.zoneHelp' | t"
+                  [control]="profileForm.controls.zone"
+                  [options]="filteredZoneOptions()"
+                />
+
+                <div class="oc-stack switch-group">
+                  <oc-choice
+                    kind="switch"
+                    testId="profile-notify-email"
+                    [label]="'settings.notifyEmailLabel' | t"
+                    [checked]="profileForm.controls.notifyEmail"
+                  />
+                  <small class="oc-metadata">{{ 'settings.notifyEmailHelp' | t }}</small>
+                </div>
+
+                <div class="oc-row">
+                  <button
+                    ocButton
+                    kind="submit"
+                    data-testid="profile-save"
+                    [loading]="savingProfile()"
+                  >
+                    {{ (savingProfile() ? 'settings.savingProfile' : 'settings.saveProfile') | t }}
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <section class="sanctuary-card oc-stack" aria-labelledby="email-change-heading">
+              <div class="heading-group">
+                <h2 id="email-change-heading">{{ 'settings.emailChangeTitle' | t }}</h2>
+                <p class="lead">{{ 'settings.emailChangeSubtitle' | t }}</p>
+              </div>
+
+              @if (emailNotice()) {
+                <oc-notice [tone]="emailTone()">{{ emailNotice() }}</oc-notice>
+              }
+
+              <form
+                class="oc-stack"
+                [formGroup]="emailRequestForm"
+                (ngSubmit)="requestEmailChange()"
+                novalidate
+              >
+                <oc-field
+                  id="profile-new-email"
+                  type="email"
+                  autocomplete="email"
+                  testId="profile-new-email"
+                  [label]="'settings.newEmailLabel' | t"
+                  [hint]="'auth.emailPlaceholder' | t"
+                  [control]="emailRequestForm.controls.email"
+                  [required]="true"
+                  [maxLength]="256"
+                  [error]="newEmailError()"
+                />
+
+                <div class="oc-row">
+                  <button
+                    ocButton
+                    variant="secondary"
+                    kind="submit"
+                    data-testid="email-request-submit"
+                    [loading]="requestingEmail()"
+                  >
+                    {{ 'settings.requestEmailCode' | t }}
+                  </button>
+                </div>
+              </form>
+
+              @if (emailCodeRequested()) {
+                <form
+                  class="oc-stack confirm-email-box"
+                  [formGroup]="emailConfirmForm"
+                  (ngSubmit)="confirmEmailChange()"
+                  novalidate
+                >
+                  <oc-field
+                    id="profile-email-code"
+                    type="text"
+                    dir="ltr"
+                    inputMode="numeric"
+                    autocomplete="one-time-code"
+                    testId="profile-email-code"
+                    [label]="'settings.emailCodeLabel' | t"
+                    [control]="emailConfirmForm.controls.code"
+                    [required]="true"
+                    [maxLength]="32"
+                    [error]="emailCodeError()"
+                  />
+                  <small class="oc-metadata">{{ 'settings.emailChangeSessionNote' | t }}</small>
+                  <div class="oc-row">
+                    <button
+                      ocButton
+                      kind="submit"
+                      data-testid="email-confirm-submit"
+                      [loading]="confirmingEmail()"
+                    >
+                      {{ 'settings.confirmEmailChange' | t }}
+                    </button>
+                  </div>
+                </form>
+              }
+            </section>
+          </div>
+
+          <div class="observatory-col">
+            <oc-celestial-timepiece
+              [displayName]="liveDisplayName()"
+              [email]="currentProfile()?.email ?? ''"
+              [language]="liveLanguage()"
+              [zone]="liveZone()"
+              [notifyEmail]="liveNotifyEmail()"
+              [savedSeq]="savedSeq()"
+            />
+          </div>
+        </div>
       }
 
       <oc-modal
@@ -224,30 +261,7 @@ import { SettingsNav } from './settings-nav';
       </oc-modal>
     </div>
   `,
-  styles: `
-    .settings-page {
-      max-inline-size: 46rem;
-    }
-    .heading-group {
-      gap: var(--s2);
-    }
-    .lead {
-      color: var(--muted);
-    }
-    .readonly-row {
-      gap: var(--s1);
-      padding: var(--s3);
-      border-radius: var(--r8);
-      background: var(--surface-alt);
-    }
-    .switch-group {
-      gap: var(--s1);
-    }
-    .confirm-email-box {
-      padding-block-start: var(--s4);
-      border-block-start: 1px solid var(--border);
-    }
-  `,
+  styleUrl: './profile-settings.page.scss',
 })
 export class ProfileSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly account = inject(AccountDomain);
@@ -265,6 +279,7 @@ export class ProfileSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges
   protected readonly savingProfile = signal(false);
   protected readonly profileMessage = signal('');
   protected readonly profileTone = signal<'success' | 'danger' | 'info'>('info');
+  protected readonly savedSeq = signal(0);
 
   protected readonly requestingEmail = signal(false);
   protected readonly confirmingEmail = signal(false);
@@ -272,6 +287,11 @@ export class ProfileSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges
   protected readonly emailNotice = signal('');
   protected readonly emailTone = signal<'info' | 'success' | 'danger'>('info');
   private pendingNewEmail = '';
+
+  protected readonly liveDisplayName = signal('');
+  protected readonly liveLanguage = signal<'en' | 'ar'>('ar');
+  protected readonly liveZone = signal('UTC');
+  protected readonly liveNotifyEmail = signal(false);
 
   protected readonly zoneFilter = new FormControl('', { nonNullable: true });
   private readonly zoneFilterTerm = signal('');
@@ -308,7 +328,7 @@ export class ProfileSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges
 
   protected readonly filteredZoneOptions = computed<readonly Option[]>(() => {
     const query = this.zoneFilterTerm().trim().toLowerCase();
-    const selected = this.profileForm.controls.zone.value;
+    const selected = this.liveZone();
     const list = this.allZones().filter(
       (zone) => !query || zone.toLowerCase().includes(query) || zone === selected,
     );
@@ -316,10 +336,17 @@ export class ProfileSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges
   });
 
   private leaveResolver?: (allow: boolean) => void;
-
-  constructor() {
-    this.zoneFilter.valueChanges.subscribe((value) => this.zoneFilterTerm.set(value));
-  }
+  private readonly subs = [
+    this.zoneFilter.valueChanges.subscribe((value) => this.zoneFilterTerm.set(value)),
+    this.profileForm.controls.displayName.valueChanges.subscribe((v) =>
+      this.liveDisplayName.set(v),
+    ),
+    this.profileForm.controls.language.valueChanges.subscribe((v) => this.liveLanguage.set(v)),
+    this.profileForm.controls.zone.valueChanges.subscribe((v) => this.liveZone.set(v)),
+    this.profileForm.controls.notifyEmail.valueChanges.subscribe((v) =>
+      this.liveNotifyEmail.set(v),
+    ),
+  ];
 
   async ngOnInit() {
     await this.loadProfile();
@@ -332,12 +359,17 @@ export class ProfileSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges
       const profile = await this.account.getProfile();
       this.currentProfile.set(profile);
       this.allZones.set(supportedTimeZones([profile.zone, browserTimeZone()]));
-      this.profileForm.reset({
+      const next = {
         displayName: profile.displayName ?? '',
-        language: profile.language === 'ar' ? 'ar' : 'en',
+        language: (profile.language === 'ar' ? 'ar' : 'en') as 'en' | 'ar',
         zone: profile.zone || 'UTC',
         notifyEmail: !!profile.notifyEmail,
-      });
+      };
+      this.profileForm.reset(next);
+      this.liveDisplayName.set(next.displayName);
+      this.liveLanguage.set(next.language);
+      this.liveZone.set(next.zone);
+      this.liveNotifyEmail.set(next.notifyEmail);
     } catch {
       this.loadError.set(true);
     } finally {
@@ -405,7 +437,6 @@ export class ProfileSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges
       return;
     }
     this.savingProfile.set(true);
-    // Preserve all existing preferences including muted notification channels.
     const payload = mergePreferences(current, {
       displayName: this.profileForm.controls.displayName.value.trim(),
       language: this.profileForm.controls.language.value,
@@ -417,12 +448,18 @@ export class ProfileSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges
       await this.session.revalidate();
       const updated = this.session.account() ?? (await this.account.getProfile());
       this.currentProfile.set(updated);
-      this.profileForm.reset({
+      const next = {
         displayName: updated.displayName ?? '',
-        language: updated.language === 'ar' ? 'ar' : 'en',
+        language: (updated.language === 'ar' ? 'ar' : 'en') as 'en' | 'ar',
         zone: updated.zone || 'UTC',
         notifyEmail: !!updated.notifyEmail,
-      });
+      };
+      this.profileForm.reset(next);
+      this.liveDisplayName.set(next.displayName);
+      this.liveLanguage.set(next.language);
+      this.liveZone.set(next.zone);
+      this.liveNotifyEmail.set(next.notifyEmail);
+      this.savedSeq.update((s) => s + 1);
       this.profileTone.set('success');
       this.profileMessage.set(this.i18n.t('settings.profileSaved'));
     } catch (error) {
@@ -482,7 +519,6 @@ export class ProfileSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges
     try {
       await this.account.confirmEmailChange(targetEmail, code);
       this.emailConfirmForm.controls.code.setValue('');
-      // Clear form dirtiness before navigating away after confirmed server-side session revocation.
       this.profileForm.markAsPristine();
       this.currentProfile.set(null);
       this.session.setPendingEmail(targetEmail);
@@ -502,6 +538,7 @@ export class ProfileSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges
   }
 
   ngOnDestroy() {
+    for (const sub of this.subs) sub.unsubscribe();
     this.emailConfirmForm.controls.code.setValue('');
   }
 }

@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { LucideCopy, LucideDownload, LucideShieldCheck, LucideShieldOff } from '@lucide/angular';
+import { LucideCopy, LucideDownload } from '@lucide/angular';
 import { SessionCoordinator, type SessionBanner } from '@core/auth/session';
 import { applyFieldErrors, fallbackErrorKey, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe, type MessageKey } from '@core/i18n/i18n';
@@ -22,6 +22,7 @@ import {
   type SecuritySummaryModel,
 } from '@domains/account/index';
 import { Field } from '@shared/forms/fields';
+import { MotionPreferencesService } from '@shared/motion/motion';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
@@ -31,6 +32,7 @@ import {
   normalizeCode,
   passwordLengthValidator,
 } from '@shared/utils/validators';
+import { SecurityVaultLock, type VaultSectionId } from './security-vault-lock';
 import { SettingsNav } from './settings-nav';
 
 type PendingConfirm =
@@ -83,28 +85,27 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
     TranslatePipe,
     LucideCopy,
     LucideDownload,
-    LucideShieldCheck,
-    LucideShieldOff,
     Field,
     Button,
     NoticeView,
     StateView,
     Modal,
     SettingsNav,
+    SecurityVaultLock,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="settings-page oc-stack">
+    <div class="settings-page">
       <oc-settings-nav />
 
-      <div class="oc-stack heading-group">
+      <div class="heading-group">
         <h1>{{ 'settings.securityTitle' | t }}</h1>
         <p class="lead">{{ 'settings.securitySubtitle' | t }}</p>
       </div>
 
       @if (oneTimeCodes().length) {
         <section
-          class="oc-panel codes-panel oc-stack"
+          class="codes-panel oc-stack"
           role="region"
           aria-labelledby="recovery-codes-heading"
           data-testid="recovery-codes-panel"
@@ -117,14 +118,14 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
           }
 
           <ol class="codes-grid" dir="ltr" data-testid="recovery-codes-list">
-            @for (code of oneTimeCodes(); track code) {
-              <li>
+            @for (code of oneTimeCodes(); track code; let idx = $index) {
+              <li [style.--code-i]="idx">
                 <code>{{ code }}</code>
               </li>
             }
           </ol>
 
-          <div class="oc-row">
+          <div class="oc-row codes-actions">
             <button
               ocButton
               variant="secondary"
@@ -158,42 +159,28 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
           (action)="loadSecurity()"
         />
       } @else if (summary(); as sec) {
-        <section class="oc-panel oc-stack" aria-label="{{ 'settings.securityTitle' | t }}">
-          <div class="oc-row status-pills">
-            @if (sec.verified) {
-              <span class="pill ok">
-                <svg lucideShieldCheck [size]="16" aria-hidden="true"></svg>
-                {{ 'settings.securityStatusVerified' | t }}
-              </span>
-            }
-            <span class="pill" [class.ok]="sec.twoFactor" data-testid="totp-status-badge">
-              @if (sec.twoFactor) {
-                <svg lucideShieldCheck [size]="16" aria-hidden="true"></svg>
-                {{ 'settings.securityStatus2faOn' | t }}
-              } @else {
-                <svg lucideShieldOff [size]="16" aria-hidden="true"></svg>
-                {{ 'settings.securityStatus2faOff' | t }}
-              }
-            </span>
-            @if (sec.twoFactor) {
-              <span class="oc-metadata" data-testid="recovery-codes-remaining">
-                {{ 'settings.securityRecoveryCount' | t: { count: numberOf(sec.recoveryCodes) } }}
-              </span>
-            }
-          </div>
+        <oc-security-vault-lock
+          [summary]="sec"
+          [sessions]="sessions()"
+          [highlightedSessionId]="highlightedSessionId()"
+          (jumpTo)="scrollToVaultSection($event)"
+        />
 
-          @if (sec.signals.length) {
-            <div class="oc-stack">
-              <h3>{{ 'settings.securitySignalsTitle' | t }}</h3>
-              @for (signalName of sec.signals; track signalName) {
-                <oc-notice tone="warning">{{ signalLabel(signalName) }}</oc-notice>
-              }
-            </div>
-          }
-        </section>
+        @if (sec.signals.length) {
+          <section class="vault-card signals-card oc-stack" aria-labelledby="signals-heading">
+            <h2 id="signals-heading">{{ 'settings.securitySignalsTitle' | t }}</h2>
+            @for (signalName of sec.signals; track signalName) {
+              <oc-notice tone="warning">{{ signalLabel(signalName) }}</oc-notice>
+            }
+          </section>
+        }
 
-        <section class="oc-panel oc-stack" aria-labelledby="password-section-heading">
-          <div class="oc-stack heading-group">
+        <section
+          id="vault-password"
+          class="vault-card oc-stack"
+          aria-labelledby="password-section-heading"
+        >
+          <div class="heading-group">
             <h2 id="password-section-heading">{{ 'settings.passwordSectionTitle' | t }}</h2>
             <p class="lead">{{ 'settings.passwordSectionSubtitle' | t }}</p>
           </div>
@@ -277,8 +264,8 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
           </form>
         </section>
 
-        <section class="oc-panel oc-stack" aria-labelledby="totp-section-heading">
-          <div class="oc-stack heading-group">
+        <section id="vault-totp" class="vault-card oc-stack" aria-labelledby="totp-section-heading">
+          <div class="heading-group">
             <h2 id="totp-section-heading">{{ 'settings.totpSectionTitle' | t }}</h2>
             <p class="lead">{{ 'settings.totpSectionSubtitle' | t }}</p>
           </div>
@@ -331,7 +318,7 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
                       [attr.aria-label]="'settings.totpQrAlt' | t"
                     >
                       <rect x="0" y="0" width="100%" height="100%" fill="#ffffff"></rect>
-                      <path [attr.d]="qr.path" fill="#302923"></path>
+                      <path [attr.d]="qr.path" fill="#1e1b4b"></path>
                     </svg>
                   </div>
                 }
@@ -537,12 +524,13 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
         </section>
 
         <section
-          class="oc-panel oc-stack"
+          id="vault-sessions"
+          class="vault-card oc-stack"
           aria-labelledby="sessions-section-heading"
           data-testid="sessions-section"
         >
           <div class="oc-row oc-between">
-            <div class="oc-stack heading-group">
+            <div class="heading-group">
               <h2 id="sessions-section-heading">{{ 'settings.sessionsTitle' | t }}</h2>
               <p class="lead">{{ 'settings.sessionsSubtitle' | t }}</p>
             </div>
@@ -563,14 +551,24 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
           @if (sessions().length) {
             <ul class="session-list oc-stack">
               @for (item of sessions(); track item.id) {
-                <li class="session-item oc-row oc-between" [attr.data-current]="item.current">
+                <li
+                  class="session-item oc-row oc-between"
+                  [attr.data-current]="item.current"
+                  (mouseenter)="highlightedSessionId.set(item.id)"
+                  (mouseleave)="highlightedSessionId.set('')"
+                  (focusin)="highlightedSessionId.set(item.id)"
+                  (focusout)="highlightedSessionId.set('')"
+                >
                   <div class="oc-stack session-meta">
                     <div class="oc-row">
                       <strong
                         ><bdi>{{ item.device }}</bdi></strong
                       >
                       @if (item.current) {
-                        <span class="pill ok">{{ 'settings.sessionCurrentBadge' | t }}</span>
+                        <span class="live-badge">
+                          <span class="live-dot" aria-hidden="true"></span>
+                          {{ 'settings.sessionCurrentBadge' | t }}
+                        </span>
                       }
                     </div>
                     <small class="oc-metadata">
@@ -626,11 +624,12 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
         </section>
 
         <section
-          class="oc-panel oc-stack"
+          id="vault-history"
+          class="vault-card oc-stack"
           aria-labelledby="history-section-heading"
           data-testid="security-history"
         >
-          <div class="oc-stack heading-group">
+          <div class="heading-group">
             <h2 id="history-section-heading">{{ 'settings.historyTitle' | t }}</h2>
             <p class="lead">{{ 'settings.historySubtitle' | t }}</p>
           </div>
@@ -676,121 +675,14 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
       </oc-modal>
     </div>
   `,
-  styles: `
-    .settings-page {
-      max-inline-size: 48rem;
-    }
-    .heading-group {
-      gap: var(--s2);
-    }
-    .lead {
-      color: var(--muted);
-    }
-    .status-pills {
-      gap: var(--s3);
-    }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--s1);
-      padding: 0.25rem 0.75rem;
-      border-radius: 2rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 0.8125rem;
-      font-weight: 600;
-    }
-    .pill.ok {
-      border-color: var(--success);
-      color: var(--success);
-    }
-    .enrollment-box,
-    .sub-card {
-      padding: var(--s4);
-      border-radius: var(--r12);
-      background: var(--bg);
-      border: 1px solid var(--border);
-    }
-    .qr-frame {
-      inline-size: min(14rem, 100%);
-      padding: var(--s3);
-      background: #ffffff;
-      border-radius: var(--r12);
-      border: 1px solid var(--border);
-    }
-    .qr-svg {
-      inline-size: 100%;
-      block-size: auto;
-      display: block;
-    }
-    .key-text {
-      padding: var(--s2) var(--s3);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--r8);
-      font-size: 0.9375rem;
-    }
-    .codes-panel {
-      border-color: var(--warning);
-    }
-    .codes-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-      gap: var(--s2);
-      list-style: none;
-      padding: 0;
-    }
-    .codes-grid li {
-      padding: var(--s2) var(--s3);
-      border-radius: var(--r8);
-      background: var(--surface-alt);
-      text-align: center;
-      font-weight: 600;
-    }
-    .session-list {
-      list-style: none;
-      padding: 0;
-      gap: var(--s3);
-    }
-    .session-item {
-      padding: var(--s3);
-      border-radius: var(--r12);
-      border: 1px solid var(--border);
-      background: var(--bg);
-    }
-    .session-meta {
-      gap: var(--s1);
-    }
-    .session-bulk {
-      padding-block-start: var(--s3);
-      border-block-start: 1px solid var(--border);
-    }
-    .table-wrap {
-      overflow-x: auto;
-    }
-    table {
-      inline-size: 100%;
-      border-collapse: collapse;
-    }
-    th,
-    td {
-      text-align: start;
-      padding: var(--s2) var(--s3);
-      border-block-end: 1px solid var(--border);
-      font-size: 0.9375rem;
-    }
-    thead th {
-      color: var(--muted);
-      font-size: 0.8125rem;
-    }
-  `,
+  styleUrl: './security-settings.page.scss',
 })
 export class SecuritySettingsPage implements OnInit, OnDestroy {
   private readonly account = inject(AccountDomain);
   private readonly session = inject(SessionCoordinator);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
+  private readonly motion = inject(MotionPreferencesService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly confirmModal = viewChild.required<Modal>('confirmModal');
@@ -799,6 +691,7 @@ export class SecuritySettingsPage implements OnInit, OnDestroy {
   protected readonly loadError = signal(false);
   protected readonly refreshingSessions = signal(false);
   protected readonly busyAction = signal('');
+  protected readonly highlightedSessionId = signal('');
 
   protected readonly summary = signal<SecuritySummaryModel | null>(null);
   protected readonly sessions = signal<readonly DeviceSessionModel[]>([]);
@@ -895,6 +788,11 @@ export class SecuritySettingsPage implements OnInit, OnDestroy {
     await this.loadSecurity();
   }
 
+  protected scrollToVaultSection(section: VaultSectionId) {
+    const el = this.host.nativeElement.querySelector<HTMLElement>(`#vault-${section}`);
+    el?.scrollIntoView({ behavior: this.motion.reduced() ? 'auto' : 'smooth', block: 'start' });
+  }
+
   protected async loadSecurity() {
     this.loading.set(true);
     this.loadError.set(false);
@@ -931,11 +829,6 @@ export class SecuritySettingsPage implements OnInit, OnDestroy {
     } finally {
       this.refreshingSessions.set(false);
     }
-  }
-
-  protected numberOf(value: number | string): number {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : 0;
   }
 
   protected formatInstant(value: string): string {

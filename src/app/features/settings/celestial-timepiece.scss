@@ -1,0 +1,255 @@
+:host {
+  display: block;
+}
+
+.observatory {
+  position: relative;
+  border-radius: 1.4rem;
+  padding: 1.4rem 1.35rem 1.5rem;
+  background: linear-gradient(160deg, #272052 0%, #161233 56%, #0d0a20 100%);
+  border: 1px solid rgba(196, 181, 253, 0.28);
+  box-shadow: 0 26px 54px -20px rgba(10, 8, 28, 0.72);
+  color: #f8f7ff;
+  overflow: hidden;
+  display: grid;
+  gap: 1rem;
+  transition: background 600ms ease;
+}
+
+.observatory[data-phase='dawn'] {
+  background:
+    radial-gradient(ellipse 85% 60% at 50% 100%, rgba(251, 191, 36, 0.28), transparent 65%),
+    radial-gradient(ellipse 70% 50% at 20% 0%, rgba(167, 139, 250, 0.26), transparent 62%),
+    linear-gradient(165deg, #322456 0%, #201740 58%, #15102d 100%);
+}
+
+.observatory[data-phase='day'] {
+  background:
+    radial-gradient(ellipse 75% 55% at 50% 12%, rgba(129, 140, 248, 0.34), transparent 65%),
+    radial-gradient(ellipse 65% 48% at 80% 80%, rgba(56, 189, 248, 0.16), transparent 62%),
+    linear-gradient(165deg, #28306e 0%, #1c2252 56%, #13163b 100%);
+}
+
+.observatory[data-phase='dusk'] {
+  background:
+    radial-gradient(ellipse 85% 55% at 50% 95%, rgba(244, 114, 182, 0.22), transparent 64%),
+    radial-gradient(ellipse 75% 52% at 20% 10%, rgba(124, 58, 237, 0.34), transparent 64%),
+    linear-gradient(165deg, #312054 0%, #1f163c 56%, #120d27 100%);
+}
+
+.observatory[data-phase='night'] {
+  background:
+    radial-gradient(ellipse 75% 55% at 50% 0%, rgba(99, 102, 241, 0.24), transparent 65%),
+    linear-gradient(165deg, #1f1a42 0%, #131029 56%, #0b091a 100%);
+}
+
+.save-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(110, 231, 183, 0.28) 48%,
+    rgba(253, 230, 138, 0.24) 55%,
+    transparent 76%
+  );
+  transform: translateX(-120%);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.observatory.saved-flash .save-sheen {
+  animation: oc-confirm-sweep 880ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.obs-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #e0e7ff;
+}
+
+.phase-badge {
+  padding: 0.18rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(224, 231, 255, 0.24);
+  color: #fef3c7;
+  white-space: nowrap;
+}
+
+.sky-dome {
+  position: relative;
+  border-radius: 1rem;
+  background: rgba(11, 9, 26, 0.42);
+  border: 1px solid rgba(224, 231, 255, 0.16);
+  padding: 0.6rem 0.6rem 0.4rem;
+}
+
+.sky-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.celestial-orb {
+  transition:
+    cx 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    cy 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.time-readout {
+  text-align: center;
+  display: grid;
+  gap: 0.2rem;
+  margin-block-start: -0.35rem;
+}
+
+.clock-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-family: var(--display);
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  font-weight: 700;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.tick-dot {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-radius: 50%;
+  background: #fde68a;
+  box-shadow: 0 0 10px rgba(253, 230, 138, 0.85);
+}
+
+.date-line {
+  font-size: 0.8125rem;
+  color: #e0e7ff;
+}
+
+.zone-line {
+  font-size: 0.75rem;
+  color: #c7d2fe;
+}
+
+.signature-block {
+  padding: 0.9rem 1rem;
+  border-radius: 0.95rem;
+  background: rgba(12, 10, 27, 0.66);
+  border: 1px solid rgba(224, 231, 255, 0.16);
+  text-align: center;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.sig-label {
+  font-size: 0.75rem;
+  color: #c7d2fe;
+}
+
+.sig-name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(1.25rem, 2.3vw, 1.6rem);
+  font-weight: 700;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.sig-rule {
+  inline-size: 62%;
+  block-size: 2px;
+  margin-inline: auto;
+  background: linear-gradient(90deg, transparent, #a5b4fc, transparent);
+}
+
+.sig-email {
+  font-size: 0.8125rem;
+  color: #e0e7ff;
+  overflow-wrap: anywhere;
+}
+
+.obs-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block-start: 0.55rem;
+  border-block-start: 1px solid rgba(224, 231, 255, 0.14);
+  font-size: 0.78rem;
+  color: #e0e7ff;
+}
+
+.mail-star {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(224, 231, 255, 0.18);
+}
+
+.mail-star.lit {
+  background: rgba(25, 112, 75, 0.3);
+  border-color: rgba(110, 231, 183, 0.5);
+  color: #ecfdf5;
+}
+
+.mail-dot {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+.mail-star.lit .mail-dot {
+  background: #6ee7b7;
+  box-shadow: 0 0 8px rgba(110, 231, 183, 0.85);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tick-dot {
+    animation: oc-tick-pulse 2s ease-in-out infinite;
+  }
+  .star-twinkle {
+    animation: oc-star-twinkle 4.2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes oc-tick-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes oc-star-twinkle {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.92;
+  }
+}
+
+@keyframes oc-confirm-sweep {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(120%);
+  }
+}

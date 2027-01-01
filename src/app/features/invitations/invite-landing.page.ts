@@ -11,101 +11,144 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { LucideHeart, LucideLock } from '@lucide/angular';
 import { SessionCoordinator } from '@core/auth/session';
 import { fallbackErrorKey, mapApiError } from '@core/http/api-error';
-import { I18n, TranslatePipe } from '@core/i18n/i18n';
+import { I18n, TranslatePipe, type MessageKey } from '@core/i18n/i18n';
 import { CoupleDomain } from '@domains/couple/index';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
 
 @Component({
   selector: 'oc-invite-landing-page',
-  imports: [RouterLink, TranslatePipe, Button, NoticeView, StateView, Modal],
+  imports: [
+    RouterLink,
+    TranslatePipe,
+    LucideHeart,
+    LucideLock,
+    LivingText,
+    Button,
+    NoticeView,
+    StateView,
+    Modal,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="invite-card oc-stack oc-panel" aria-labelledby="invite-heading">
-      <div class="oc-stack heading-group">
-        <h1 id="invite-heading">{{ 'auth.inviteLandingTitle' | t }}</h1>
-        <p class="lead">{{ 'auth.inviteLandingSubtitle' | t }}</p>
-      </div>
+    <section
+      class="sealed-book-stage"
+      [class.untying]="isReadyToRespond()"
+      aria-labelledby="invite-heading"
+    >
+      <div class="book-spine" aria-hidden="true"></div>
+      <div class="silk-band" aria-hidden="true"></div>
 
-      @if (!tokenValid()) {
-        <oc-notice tone="danger">{{ 'auth.inviteTokenInvalid' | t }}</oc-notice>
-        <a routerLink="/" class="oc-btn secondary">{{ 'common.home' | t }}</a>
-      } @else if (rejected()) {
-        <oc-notice tone="info">{{ 'auth.inviteRejectedTitle' | t }}</oc-notice>
-        <p>{{ 'auth.inviteRejectedBody' | t }}</p>
-        <div class="oc-row">
-          <a routerLink="/onboarding" class="oc-btn">{{ 'auth.inviteCreateOwnSpace' | t }}</a>
-          <a routerLink="/" class="oc-btn secondary">{{ 'common.home' | t }}</a>
-        </div>
-      } @else if (revalidating()) {
-        <oc-state state="loading" [label]="'common.loading' | t" />
-      } @else if (!isAuthenticated()) {
-        <p>{{ 'auth.inviteAnonymousLead' | t }}</p>
-        <small class="oc-metadata">{{ 'auth.inviteEqualTerms' | t }}</small>
-        <div class="oc-row">
-          <button ocButton data-testid="invite-go-login" (click)="goToAuth('/auth/login')">
-            {{ 'auth.signIn' | t }}
-          </button>
-          <button
-            ocButton
-            variant="secondary"
-            data-testid="invite-go-register"
-            (click)="goToAuth('/auth/register')"
-          >
-            {{ 'auth.createAccount' | t }}
-          </button>
-        </div>
-      } @else if (alreadyPaired()) {
-        <oc-notice tone="warning">{{ 'auth.inviteAlreadyPairedTitle' | t }}</oc-notice>
-        <p>{{ 'auth.inviteAlreadyPairedBody' | t }}</p>
-        <div class="oc-row">
-          <a routerLink="/app/home" class="oc-btn">{{ 'auth.continueToSpace' | t }}</a>
-          <button ocButton variant="secondary" (click)="switchAccount()">
-            {{ 'auth.inviteSwitchAccount' | t }}
-          </button>
-        </div>
-      } @else {
-        @if (accountEmail()) {
-          <div class="account-pill oc-row">
-            <small class="oc-metadata">{{ 'auth.inviteSignedInAs' | t }}</small>
-            <bdi dir="ltr">{{ accountEmail() }}</bdi>
+      <div class="sealed-inner">
+        <div class="seal-wrap" aria-hidden="true">
+          <div class="wax-seal" [class.dissolving]="accepting()">
+            <svg lucideHeart [size]="26"></svg>
           </div>
-        }
-
-        <p>{{ 'auth.inviteEqualTerms' | t }}</p>
-
-        @if (errorMessage()) {
-          <oc-notice tone="danger">{{ errorMessage() }}</oc-notice>
-        }
-
-        <div class="oc-row">
-          <button
-            ocButton
-            data-testid="invite-accept"
-            [loading]="accepting()"
-            [blocked]="rejecting()"
-            (click)="accept()"
-          >
-            {{ (accepting() ? 'auth.inviteAccepting' : 'auth.inviteAccept') | t }}
-          </button>
-          <button
-            ocButton
-            variant="secondary"
-            data-testid="invite-reject"
-            [loading]="rejecting()"
-            [blocked]="accepting()"
-            (click)="rejectModal().open()"
-          >
-            {{ 'auth.inviteReject' | t }}
-          </button>
-          <button ocButton variant="ghost" (click)="switchAccount()">
-            {{ 'auth.inviteSwitchAccount' | t }}
-          </button>
         </div>
-      }
+
+        <div class="heading-group">
+          <oc-living-text
+            class="seal-whisper"
+            variant="handwritten"
+            reveal="ink"
+            [replayKey]="whisperReplayKey()"
+            [text]="whisperKey() | t"
+          />
+          <h1 id="invite-heading">{{ 'auth.inviteLandingTitle' | t }}</h1>
+          <p class="lead">{{ 'auth.inviteLandingSubtitle' | t }}</p>
+        </div>
+
+        <div class="letter-paper">
+          @if (!tokenValid()) {
+            <oc-notice tone="danger">{{ 'auth.inviteTokenInvalid' | t }}</oc-notice>
+            <div class="oc-row">
+              <a routerLink="/" class="oc-btn secondary">{{ 'common.home' | t }}</a>
+            </div>
+          } @else if (rejected()) {
+            <oc-notice tone="info">{{ 'auth.inviteRejectedTitle' | t }}</oc-notice>
+            <p>{{ 'auth.inviteRejectedBody' | t }}</p>
+            <div class="oc-row">
+              <a routerLink="/onboarding" class="oc-btn">{{ 'auth.inviteCreateOwnSpace' | t }}</a>
+              <a routerLink="/" class="oc-btn secondary">{{ 'common.home' | t }}</a>
+            </div>
+          } @else if (revalidating()) {
+            <oc-state state="loading" [label]="'common.loading' | t" />
+          } @else if (!isAuthenticated()) {
+            <p>{{ 'auth.inviteAnonymousLead' | t }}</p>
+            <div class="terms-box">{{ 'auth.inviteEqualTerms' | t }}</div>
+            <div class="oc-row">
+              <button ocButton data-testid="invite-go-login" (click)="goToAuth('/auth/login')">
+                {{ 'auth.signIn' | t }}
+              </button>
+              <button
+                ocButton
+                variant="secondary"
+                data-testid="invite-go-register"
+                (click)="goToAuth('/auth/register')"
+              >
+                {{ 'auth.createAccount' | t }}
+              </button>
+            </div>
+          } @else if (alreadyPaired()) {
+            <oc-notice tone="warning">{{ 'auth.inviteAlreadyPairedTitle' | t }}</oc-notice>
+            <p>{{ 'auth.inviteAlreadyPairedBody' | t }}</p>
+            <div class="oc-row">
+              <a routerLink="/app/home" class="oc-btn">{{ 'auth.continueToSpace' | t }}</a>
+              <button ocButton variant="secondary" (click)="switchAccount()">
+                {{ 'auth.inviteSwitchAccount' | t }}
+              </button>
+            </div>
+          } @else {
+            @if (accountEmail()) {
+              <div class="account-pill">
+                <small class="oc-metadata">{{ 'auth.inviteSignedInAs' | t }}</small>
+                <bdi dir="ltr">{{ accountEmail() }}</bdi>
+              </div>
+            }
+
+            <div class="terms-box">{{ 'auth.inviteEqualTerms' | t }}</div>
+
+            @if (errorMessage()) {
+              <oc-notice tone="danger">{{ errorMessage() }}</oc-notice>
+            }
+
+            <div class="oc-row">
+              <button
+                ocButton
+                data-testid="invite-accept"
+                [loading]="accepting()"
+                [blocked]="rejecting()"
+                (click)="accept()"
+              >
+                {{ (accepting() ? 'auth.inviteAccepting' : 'auth.inviteAccept') | t }}
+              </button>
+              <button
+                ocButton
+                variant="secondary"
+                data-testid="invite-reject"
+                [loading]="rejecting()"
+                [blocked]="accepting()"
+                (click)="rejectModal().open()"
+              >
+                {{ 'auth.inviteReject' | t }}
+              </button>
+              <button ocButton variant="ghost" (click)="switchAccount()">
+                {{ 'auth.inviteSwitchAccount' | t }}
+              </button>
+            </div>
+          }
+        </div>
+
+        <div class="privacy-foot">
+          <svg lucideLock [size]="14" aria-hidden="true"></svg>
+          <span>{{ 'auth.invitePrivacySealFoot' | t }}</span>
+        </div>
+      </div>
 
       <oc-modal
         #rejectDialog
@@ -120,25 +163,7 @@ import { Modal } from '@shared/ui/modal';
       </oc-modal>
     </section>
   `,
-  styles: `
-    .invite-card {
-      max-inline-size: 34rem;
-      margin-inline: auto;
-      padding: clamp(1.25rem, 4vw, 2.5rem);
-    }
-    .heading-group {
-      gap: var(--s2);
-    }
-    .lead {
-      color: var(--muted);
-    }
-    .account-pill {
-      padding: var(--s2) var(--s3);
-      border-radius: var(--r8);
-      background: var(--surface);
-      border: 1px solid var(--border);
-    }
-  `,
+  styleUrl: './invite-landing.page.scss',
 })
 export class InviteLandingPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -167,6 +192,31 @@ export class InviteLandingPage implements OnInit {
   protected readonly alreadyPaired = computed(() => {
     const kind = this.session.membership().kind;
     return kind === 'pending' || kind === 'active';
+  });
+
+  protected readonly isReadyToRespond = computed(
+    () =>
+      this.tokenValid() &&
+      !this.rejected() &&
+      !this.revalidating() &&
+      this.isAuthenticated() &&
+      !this.alreadyPaired(),
+  );
+
+  protected readonly whisperKey = computed<MessageKey>(() => {
+    if (!this.tokenValid()) return 'auth.inviteWhisperInvalid';
+    if (this.rejected()) return 'auth.inviteWhisperRejected';
+    if (this.alreadyPaired()) return 'auth.inviteWhisperPaired';
+    if (this.isAuthenticated()) return 'auth.inviteWhisperReady';
+    return 'auth.inviteWhisperAnonymous';
+  });
+
+  protected readonly whisperReplayKey = computed(() => {
+    if (!this.tokenValid()) return 1;
+    if (this.rejected()) return 2;
+    if (this.alreadyPaired()) return 3;
+    if (this.isAuthenticated()) return 4;
+    return 0;
   });
 
   async ngOnInit() {
