@@ -574,8 +574,14 @@ export class Print extends Surface {
       'job',
     );
   }
-  cancel() {
-    if (confirm(this.i.t('books.cancelConfirm')))
+  async cancel() {
+    const ok = await this.dialog.confirm({
+      title: this.i.t('books.cancel'),
+      message: this.i.t('books.cancelConfirm'),
+      confirmLabel: this.i.t('books.cancel'),
+      danger: true,
+    });
+    if (ok && !this.inactive())
       this.io.write(
         this.api.request('DELETE /api/v1/exports/{id}', { path: { id: this.job() } }),
         () => {

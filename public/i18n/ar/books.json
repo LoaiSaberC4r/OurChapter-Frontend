@@ -394,5 +394,8 @@
   "fontSmallerMark": "أ−",
   "fontLargerMark": "أ+",
   "boldMark": "ع",
-  "italicMark": "م"
+  "italicMark": "م",
+  "notePlaceholder": "اكتب رسالة دافئة مخفية لشريكك داخل هذه الصفحة...",
+  "addNoteAction": "إضافة الرسالة",
+  "chapterPlaceholder": "مثال: فصل الخطوبة أو رحلة الإسكندرية"
 }

@@ -422,8 +422,13 @@ export class QrDesigner extends Surface {
       'scan',
     );
   }
-  modify() {
-    if (confirm(this.i.t('books.retargetHint')))
+  async modify() {
+    const ok = await this.dialog.confirm({
+      title: this.i.t('books.retarget'),
+      message: this.i.t('books.retargetHint'),
+      confirmLabel: this.i.t('books.retarget'),
+    });
+    if (ok && !this.inactive() && this.existing() && this.ref())
       this.io.write(
         this.api.request('PUT /api/v1/qr/{id}', {
           path: { id: present(this.existing()) },
@@ -432,8 +437,14 @@ export class QrDesigner extends Surface {
         () => this.finished.emit({ id: present(this.existing()), revoked: false }),
       );
   }
-  revoke() {
-    if (confirm(this.i.t('books.revokeHint')))
+  async revoke() {
+    const ok = await this.dialog.confirm({
+      title: this.i.t('books.revoke'),
+      message: this.i.t('books.revokeHint'),
+      confirmLabel: this.i.t('books.revoke'),
+      danger: true,
+    });
+    if (ok && !this.inactive() && this.existing())
       this.io.write(
         this.api.request('DELETE /api/v1/qr/{id}', { path: { id: present(this.existing()) } }),
         () => this.finished.emit({ id: present(this.existing()), revoked: true }),

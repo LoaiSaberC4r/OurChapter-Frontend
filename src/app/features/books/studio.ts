@@ -941,12 +941,16 @@ export class Studio extends Draft {
     this.add('audio', id);
     dialog.close();
   }
-  override canDeactivate() {
-    return (
-      (!(this.recording() || this.uploads.hasActiveUploads()) ||
-        confirm(this.i.t('books.voiceLeave'))) &&
-      super.canDeactivate()
-    );
+  override async canDeactivate(): Promise<boolean> {
+    if (this.recording() || this.uploads.hasActiveUploads()) {
+      const ok = await this.dialog.confirm({
+        title: this.i.t('books.record'),
+        message: this.i.t('books.voiceLeave'),
+        danger: true,
+      });
+      if (!ok) return false;
+    }
+    return super.canDeactivate();
   }
   private clipboard: Item[] = [];
   private pointerTime = 0;
@@ -1104,9 +1108,17 @@ export class Studio extends Draft {
     this.selection.set(items.map((e) => e.id));
     this.panel.set('edit');
   }
-  note() {
-    const text = prompt(this.i.t('books.note'));
-    if (text?.trim()) this.add('note', undefined, text);
+  async note() {
+    const text = await this.dialog.prompt({
+      title: this.i.t('books.note'),
+      label: this.i.t('books.note'),
+      placeholder: this.i.t('books.notePlaceholder'),
+      multiline: true,
+      maxLength: 20000,
+      tone: 'wax',
+      confirmLabel: this.i.t('books.addNoteAction'),
+    });
+    if (text?.trim() && !this.inactive() && this.page()) this.add('note', undefined, text.trim());
   }
   pick(e: Item) {
     this.cancelCrop();
@@ -1228,8 +1240,14 @@ export class Studio extends Draft {
     this.change({ pages });
     this.selectPage(pages.findIndex((p) => p.id === selected));
   }
-  removePage() {
-    if (!confirm(this.i.t('books.deletePageConfirm'))) return;
+  async removePage() {
+    const ok = await this.dialog.confirm({
+      title: this.i.t('books.deletePage'),
+      message: this.i.t('books.deletePageConfirm'),
+      confirmLabel: this.i.t('books.deletePage'),
+      danger: true,
+    });
+    if (!ok || this.inactive() || !this.work()) return;
     const spread = this.page()?.details?.spread;
     const pages = present(this.work())
       .pages.filter((_, i) => i !== this.index())
@@ -1237,24 +1255,44 @@ export class Studio extends Draft {
     this.change({ pages });
     this.selectPage(this.index());
   }
-  chapter() {
-    const name = prompt(this.i.t('books.chapter'));
+  async chapter() {
+    const name = await this.dialog.prompt({
+      title: this.i.t('books.addChapter'),
+      label: this.i.t('books.chapter'),
+      placeholder: this.i.t('books.chapterPlaceholder'),
+      maxLength: 200,
+      confirmLabel: this.i.t('books.addChapter'),
+    });
+    if (!name?.trim() || name.length > 200 || this.inactive() || !this.work()) return;
     const binding = present(present(this.work()).binding);
-    if (!name?.trim() || name.length > 200) return;
     this.change({
-      binding: { ...binding, chapters: [...binding.chapters, { id: uid(), title: name }] },
+      binding: { ...binding, chapters: [...binding.chapters, { id: uid(), title: name.trim() }] },
     });
   }
-  manageChapter(id: string, action: string, from: number) {
+  async manageChapter(id: string, action: string, from: number) {
     const d = present(this.work()),
       page = this.page()?.id;
     const current = present(d.binding?.chapters[from]);
     if (current.id !== id) return;
     if (action === 'rename') {
-      const title = prompt(this.i.t('books.renameChapter'), current.title);
-      if (title?.trim() && title.length <= 200) this.edit(updateChapter(d, id, title));
+      const title = await this.dialog.prompt({
+        title: this.i.t('books.renameChapter'),
+        label: this.i.t('books.chapter'),
+        initialValue: current.title,
+        maxLength: 200,
+        confirmLabel: this.i.t('books.apply'),
+      });
+      if (title?.trim() && title.length <= 200 && !this.inactive() && this.work())
+        this.edit(updateChapter(present(this.work()), id, title.trim()));
     } else if (action === 'remove') {
-      if (confirm(this.i.t('books.removeChapter'))) this.edit(updateChapter(d, id, null));
+      const ok = await this.dialog.confirm({
+        title: this.i.t('books.remove'),
+        message: this.i.t('books.removeChapter'),
+        confirmLabel: this.i.t('books.remove'),
+        danger: true,
+      });
+      if (ok && !this.inactive() && this.work())
+        this.edit(updateChapter(present(this.work()), id, null));
     } else {
       const next = reorderChapter(d, from, action === 'up' ? -1 : 1);
       this.edit(next);
@@ -1275,11 +1313,18 @@ export class Studio extends Draft {
       (a.details?.chapterId ?? null) === (b.details?.chapterId ?? null)
     );
   });
-  pair() {
+  async pair() {
     const p = present(this.page()),
       pair = p.details?.spread;
     if (!pair && !this.canPair()) return;
-    if (pair && !confirm(this.i.t('books.separateHint'))) return;
+    if (pair) {
+      const ok = await this.dialog.confirm({
+        title: this.i.t('books.unpairPages'),
+        message: this.i.t('books.separateHint'),
+        confirmLabel: this.i.t('books.unpairPages'),
+      });
+      if (!ok || this.inactive() || !this.work()) return;
+    }
     const spread = pair ? null : uid(),
       n = this.index();
     this.change({
@@ -1828,18 +1873,26 @@ export class Studio extends Draft {
       return;
     }
     this.flush(() => {
-      if (confirm(this.i.t('books.layoutConfirm')))
-        this.send(
-          this.commands.prepare('POST /api/v1/books/{id}/layout', {
-            path: { id: this.id },
-            body: {
-              version: present(this.book()).version,
-              page: present(this.page()).id,
-              catalogId: c.id,
-            },
-          }),
-          () => this.refresh(),
-        );
+      void this.dialog
+        .confirm({
+          title: this.i.t('books.apply'),
+          message: this.i.t('books.layoutConfirm'),
+          confirmLabel: this.i.t('books.apply'),
+        })
+        .then((ok) => {
+          if (!ok || this.inactive() || !this.book() || !this.page()) return;
+          this.send(
+            this.commands.prepare('POST /api/v1/books/{id}/layout', {
+              path: { id: this.id },
+              body: {
+                version: present(this.book()).version,
+                page: present(this.page()).id,
+                catalogId: c.id,
+              },
+            }),
+            () => this.refresh(),
+          );
+        });
     });
   }
   previewSource() {

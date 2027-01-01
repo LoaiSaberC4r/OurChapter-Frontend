@@ -27,6 +27,7 @@ import { VoiceRecorderComponent } from '@features/media/index';
 import type { components } from '@generated/api';
 import { ScrollAwaken } from '@shared/motion/scroll-awaken';
 import { LivingText } from '@shared/typography/living-text';
+import { DialogService } from '@shared/ui/dialog';
 import { StateView, ToastService } from '@shared/ui/feedback';
 import { CapsulesEmblem } from './capsules-emblem';
 
@@ -533,6 +534,7 @@ export class CapsulesPage {
   readonly waiting = computed(() => this.uploads.entries().some((e) => e.status() !== 'ready'));
   readonly rows = signal<Capsule[]>([]);
   readonly memories = signal<MemoryCardModel[]>([]);
+  private readonly dialog = inject(DialogService);
   readonly books = signal<BookSummaryModel[]>([]);
   readonly content = signal<Payload | null>(null);
   readonly ready = signal(false);
@@ -624,8 +626,13 @@ export class CapsulesPage {
     this.load(this.offset);
   }
 
-  canDeactivate() {
-    return !this.dirty || confirm(this.i18n.t('memories.discard'));
+  canDeactivate(): boolean | Promise<boolean> {
+    if (!this.dirty) return true;
+    return this.dialog.confirm({
+      title: this.i18n.t('memories.unsavedTitle'),
+      message: this.i18n.t('memories.discard'),
+      danger: true,
+    });
   }
 
   remaining(date: string) {
@@ -752,16 +759,19 @@ export class CapsulesPage {
     );
   }
 
-  seal(c: Capsule) {
-    if (
-      confirm(
+  async seal(c: Capsule) {
+    const ok = await this.dialog.confirm({
+      title: this.i18n.t('memories.seal'),
+      message:
         this.i18n.t('memories.sealWarning') +
-          '\n' +
-          this.i18n.instant(c.opens) +
-          ' · ' +
-          this.i18n.t(c.both ? 'memories.both' : 'memories.partner'),
-      )
-    )
+        '\n' +
+        this.i18n.instant(c.opens) +
+        ' · ' +
+        this.i18n.t(c.both ? 'memories.both' : 'memories.partner'),
+      confirmLabel: this.i18n.t('memories.seal'),
+      tone: 'wax',
+    });
+    if (ok)
       this.io.write(this.api.seal(c.id, +c.version), () => {
         this.toast.success(this.i18n.t('memories.sealed'), { key: 'capsule-sealed' });
         this.reset();

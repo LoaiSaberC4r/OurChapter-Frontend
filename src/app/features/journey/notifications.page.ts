@@ -14,6 +14,7 @@ import { WorkspaceDomain } from '@domains/workspace/index';
 import type { components } from '@generated/api';
 import { ScrollAwaken } from '@shared/motion/scroll-awaken';
 import { LivingText } from '@shared/typography/living-text';
+import { DialogService } from '@shared/ui/dialog';
 import { StateView, ToastService } from '@shared/ui/feedback';
 import { NotificationSettings } from './notification-settings';
 import { NotificationsEmblem } from './notifications-emblem';
@@ -192,6 +193,7 @@ type Notice = components['schemas']['NoticeView'];
 export class NotificationsPage {
   readonly i18n = inject(I18n);
   readonly live = inject(LiveResource);
+  private readonly dialog = inject(DialogService);
   private readonly router = inject(Router);
   private readonly api = inject(WorkspaceDomain);
   private readonly toast = inject(ToastService);
@@ -239,9 +241,14 @@ export class NotificationsPage {
     });
   }
 
-  dismiss(n: Notice) {
-    if (confirm(this.i18n.t('memories.confirm')))
-      this.io.write(this.api.dismiss(n.id), () => this.load(this.offset()));
+  async dismiss(n: Notice) {
+    const ok = await this.dialog.confirm({
+      title: this.i18n.t('memories.delete'),
+      message: this.i18n.t('memories.confirm'),
+      confirmLabel: this.i18n.t('memories.delete'),
+      danger: true,
+    });
+    if (ok) this.io.write(this.api.dismiss(n.id), () => this.load(this.offset()));
   }
 
   open(n: Notice) {

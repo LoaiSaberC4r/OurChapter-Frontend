@@ -15,6 +15,7 @@ import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { PrivateRequests } from '@core/operations/private-requests';
 import { MemoriesDomain } from '@domains/memories/index';
 import type { components } from '@generated/api';
+import { DialogService } from '@shared/ui/dialog';
 
 type Entry = components['schemas']['InteractionView'];
 type Social = components['schemas']['Engagement'];
@@ -268,6 +269,7 @@ export class Discussion {
   readonly user = inject(SessionCoordinator).account;
   private readonly api = inject(MemoriesDomain);
   readonly icons = ['❤️', '😍', '😂', '🥹', '👏', '👍', '😮', '💕'];
+  private readonly dialog = inject(DialogService);
   readonly rows = signal<Entry[]>([]);
   readonly more = signal(false);
   readonly context = signal<Entry | null>(null);
@@ -327,8 +329,15 @@ export class Discussion {
     this.body.set('');
     this.editing.set(false);
   }
-  choose(row: Entry, edit: boolean) {
-    if (this.body() && !confirm(this.i18n.t('memories.discard'))) return;
+  async choose(row: Entry, edit: boolean) {
+    if (this.body()) {
+      const ok = await this.dialog.confirm({
+        title: this.i18n.t('memories.unsavedTitle'),
+        message: this.i18n.t('memories.discard'),
+        danger: true,
+      });
+      if (!ok) return;
+    }
     this.context.set(row);
     this.editing.set(edit);
     this.body.set(edit ? (row.body ?? '') : '');
@@ -371,8 +380,14 @@ export class Discussion {
       },
     );
   }
-  remove(row: Entry) {
-    if (confirm(this.i18n.t('memories.confirm')))
+  async remove(row: Entry) {
+    const ok = await this.dialog.confirm({
+      title: this.i18n.t('memories.delete'),
+      message: this.i18n.t('memories.confirm'),
+      confirmLabel: this.i18n.t('memories.delete'),
+      danger: true,
+    });
+    if (ok)
       this.io.write(this.api.removeInteraction(row.id, +row.version), () => {
         if (this.context()?.id === row.id) this.reset();
         this.changed.emit();

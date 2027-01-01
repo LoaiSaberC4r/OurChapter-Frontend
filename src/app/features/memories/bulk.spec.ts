@@ -7,6 +7,7 @@ import { FeatureAvailabilityService } from '@core/features/feature-availability'
 import { I18n } from '@core/i18n/i18n';
 import { Lifecycle } from '@core/auth/lifecycle';
 import { MemoriesDomain, MemoryComposerHandoff } from '@domains/memories/index';
+import { DialogService } from '@shared/ui/dialog';
 import { BulkPanel } from './bulk';
 
 function fixture(bulkEnabled = true) {
@@ -88,7 +89,7 @@ describe('resuming memory operations', () => {
     expect(api.bulk).not.toHaveBeenCalled();
     expect(panel.io.error()).toBe('memories.bulkDisabled');
   });
-  it('refreshes feature state on 409 feature.disabled without marking uncertain replay', () => {
+  it('refreshes feature state on 409 feature.disabled without marking uncertain replay', async () => {
     const { api, features } = fixture(true);
     api.bulk.mockReturnValue({
       id: 'op-1',
@@ -102,11 +103,12 @@ describe('resuming memory operations', () => {
             }),
         ),
     });
-    const confirmSpy = vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
+    const dialog = TestBed.inject(DialogService);
+    const confirmSpy = vi.spyOn(dialog, 'confirm').mockResolvedValue(true);
     const comp = TestBed.createComponent(BulkPanel);
     comp.componentRef.setInput('selection', [{ id: 'm1', version: 1, title: 'Sunset' }]);
     comp.componentInstance.action = 'softDelete';
-    comp.componentInstance.submit();
+    await comp.componentInstance.submit();
     expect(comp.componentInstance.uncertain()).toBe(false);
     expect(comp.componentInstance.io.error()).toBe('memories.bulkDisabled');
     expect(features.refresh).toHaveBeenCalledTimes(1);

@@ -14,6 +14,7 @@ import { LiveResource } from '@core/realtime/live-resource';
 import { MemoriesDomain, type DeletedMemoryItem } from '@domains/memories/index';
 import { ScrollAwaken } from '@shared/motion/scroll-awaken';
 import { LivingText } from '@shared/typography/living-text';
+import { DialogService } from '@shared/ui/dialog';
 import { StateView, ToastService } from '@shared/ui/feedback';
 import { BulkPanel, type BulkRow } from './bulk';
 import { RecoveryEmblem } from './recovery-emblem';
@@ -204,6 +205,7 @@ export class RecoveryPage {
   readonly live = inject(LiveResource);
   readonly i18n = inject(I18n);
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(DialogService);
   readonly kind = signal('');
   readonly offset = signal(0);
   readonly rows = signal<readonly DeletedMemoryItem[]>([]);
@@ -259,8 +261,14 @@ export class RecoveryPage {
     );
   }
 
-  act(row: DeletedMemoryItem, action: 'restore' | 'request' | 'approve' | 'reject') {
-    if (!confirm(this.i18n.t(`memories.${action}`) + ' · ' + this.title(row))) return;
+  async act(row: DeletedMemoryItem, action: 'restore' | 'request' | 'approve' | 'reject') {
+    const ok = await this.dialog.confirm({
+      title: this.i18n.t(`memories.${action}`),
+      message: this.title(row),
+      confirmLabel: this.i18n.t(`memories.${action}`),
+      danger: action === 'request' || action === 'approve',
+    });
+    if (!ok) return;
     const call = {
       restore: 'restoreDeleted',
       request: 'requestPermanentDelete',

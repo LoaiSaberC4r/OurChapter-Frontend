@@ -394,5 +394,8 @@
   "fontSmallerMark": "A−",
   "fontLargerMark": "A+",
   "boldMark": "B",
-  "italicMark": "I"
+  "italicMark": "I",
+  "notePlaceholder": "Write a warm hidden letter for your partner inside this page...",
+  "addNoteAction": "Add hidden message",
+  "chapterPlaceholder": "e.g. Our Engagement or Summer by the Sea"
 }

@@ -1109,9 +1109,14 @@ export class Reader extends Surface {
     }
   }
 
-  leave() {
-    if (confirm(this.i.t('books.endConfirm')))
-      void this.action(this.room()?.host ? 'end' : 'leave');
+  async leave() {
+    const ok = await this.dialog.confirm({
+      title: this.i.t(this.room()?.host ? 'books.end' : 'books.leave'),
+      message: this.i.t('books.endConfirm'),
+      confirmLabel: this.i.t(this.room()?.host ? 'books.end' : 'books.leave'),
+      danger: true,
+    });
+    if (ok && !this.inactive()) void this.action(this.room()?.host ? 'end' : 'leave');
   }
 
   private applyRoom(next: Room | null) {

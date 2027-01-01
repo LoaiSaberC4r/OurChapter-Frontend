@@ -8,6 +8,7 @@ import { I18n } from '@core/i18n/i18n';
 import { PrivateRequests } from '@core/operations/private-requests';
 import { Commands, type CommandTicket } from '@core/operations/commands';
 import { MediaDomain, type MediaListPage } from '@domains/media/index';
+import { DialogService } from '@shared/ui/dialog';
 import type { Schema } from './model';
 
 @Injectable({ providedIn: 'root' })
@@ -68,6 +69,7 @@ export abstract class Surface {
   readonly cache = inject(BookSessionCache);
   readonly commands = inject(Commands);
   readonly i = inject(I18n);
+  readonly dialog = inject(DialogService);
   readonly media = inject(MediaDomain);
   readonly destroy = inject(DestroyRef);
   readonly id = this.route.snapshot.paramMap.get('id') ?? '';

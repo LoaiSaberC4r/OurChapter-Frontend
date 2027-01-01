@@ -38,8 +38,10 @@
   background: rgba(255, 255, 255, 0.06);
 }
 
-.back-link:hover {
-  background: rgba(124, 58, 237, 0.28);
+.back-link:hover,
+.book-turn-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #4338ca, #6d28d9);
+  border-color: #fde68a;
   color: #fff;
 }
 
@@ -89,12 +91,10 @@
   color: #e0e7ff;
   font: 700 0.92rem var(--display);
   cursor: pointer;
-  transition: 200ms ease;
 }
 
 .bookmark-tab:hover {
-  transform: translateY(-2px);
-  border-color: rgba(253, 230, 138, 0.55);
+  border-color: #fde68a;
   color: #fff;
 }
 
@@ -189,9 +189,17 @@
   display: grid;
   align-content: start;
   gap: 1.05rem;
-  padding: clamp(1.25rem, 2.8vw, 2.2rem);
+  padding: clamp(1.25rem, 2.6vw, 2rem);
   background: linear-gradient(180deg, #fffdf8, #f8f1e4);
   min-inline-size: 0;
+}
+
+.book-spread:not(.single-wide) > .book-page:first-child {
+  padding-inline-end: 2.6rem;
+}
+
+.book-spread:not(.single-wide) > .book-page:last-child {
+  padding-inline-start: 2.6rem;
 }
 
 .section-title {
@@ -631,7 +639,6 @@ td {
   border-radius: 1.2rem;
   background: var(--glass-bg-elevated);
   border: 1px solid rgba(253, 230, 138, 0.36);
-  box-shadow: var(--glass-shadow);
 }
 
 .page-turn-controls,
@@ -648,11 +655,6 @@ td {
   color: #f8f7ff;
 }
 
-.book-turn-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #4338ca, #6d28d9);
-  border-color: #fde68a;
-}
-
 .book-turn-btn:disabled {
   opacity: 0.42;
   cursor: default;
@@ -667,6 +669,10 @@ td {
   .book-spread {
     grid-template-columns: minmax(0, 1fr);
     min-block-size: auto;
+  }
+  .book-spread:not(.single-wide) > .book-page:first-child,
+  .book-spread:not(.single-wide) > .book-page:last-child {
+    padding-inline: 1.25rem;
   }
   .book-spine-shadow {
     display: none;

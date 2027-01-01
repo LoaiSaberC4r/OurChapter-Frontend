@@ -250,7 +250,7 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
               @case ('story') {
                 <div class="book-spread">
                   <!-- Page 1: Full Uncropped Mounted Photograph + Date/Place Stamp -->
-                  <section class="book-page">
+                  <section class="book-page photo-page">
                     <div class="photo-mount">
                       <button
                         type="button"
@@ -328,42 +328,43 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
                   </section>
 
                   <!-- Page 2: Chapter Title, Story, Categories & Tags -->
-                  <section class="book-page">
-                    <div class="chapter-header">
+                  <section class="book-page story-page">
+                    <div class="chapter-masthead">
                       <oc-memory-craft-emblem kind="frame" />
-                      <div class="chapter-copy">
+                      <oc-living-text
+                        class="whisper-line"
+                        variant="handwritten"
+                        reveal="ink"
+                        [durationMs]="1550"
+                        [text]="'memories.detailWhisper' | t"
+                      />
+                      <h1 class="chapter-title" data-testid="memory-detail-title">
                         <oc-living-text
-                          class="whisper-line"
-                          variant="handwritten"
-                          reveal="ink"
-                          [durationMs]="1550"
-                          [text]="'memories.detailWhisper' | t"
+                          tag="span"
+                          variant="inherit"
+                          reveal="curtain"
+                          [delayMs]="150"
+                          [durationMs]="1350"
+                          [text]="m.content.title"
                         />
-                        <h1 class="chapter-title" data-testid="memory-detail-title">
-                          <oc-living-text
-                            tag="span"
-                            variant="inherit"
-                            reveal="curtain"
-                            [delayMs]="150"
-                            [durationMs]="1350"
-                            [text]="m.content.title"
-                          />
-                        </h1>
+                      </h1>
+                      <div class="ornament-rule" aria-hidden="true">
+                        <span></span><i>✦</i><span></span>
                       </div>
                     </div>
 
-                    <span class="gold-divider" aria-hidden="true"></span>
-
-                    @if (m.content.description) {
-                      <p class="story-text" data-testid="memory-detail-description">
-                        <bdi>{{ m.content.description }}</bdi>
-                      </p>
-                    } @else {
-                      <p class="story-empty">{{ 'memories.bookNoStoryYet' | t }}</p>
-                    }
+                    <div class="story-body-sheet">
+                      @if (m.content.description) {
+                        <p class="story-text" data-testid="memory-detail-description">
+                          <bdi>{{ m.content.description }}</bdi>
+                        </p>
+                      } @else {
+                        <p class="story-empty">{{ 'memories.bookNoStoryYet' | t }}</p>
+                      }
+                    </div>
 
                     <div class="seals-footer">
-                      <div class="oc-stack" style="gap: 0.35rem">
+                      <div class="seal-group">
                         <span class="seal-group-label">{{
                           'memories.detailCategoriesHeading' | t
                         }}</span>
@@ -392,7 +393,7 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
                       </div>
 
                       @if (m.content.tags?.length) {
-                        <div class="oc-stack" style="gap: 0.35rem">
+                        <div class="seal-group">
                           <span class="seal-group-label">{{
                             'memories.detailTagsHeading' | t
                           }}</span>

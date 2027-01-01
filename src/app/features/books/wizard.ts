@@ -433,8 +433,14 @@ export class Wizard extends Surface {
   move(j: number, n: number) {
     this.tray.update((t) => reordered(t, j, n));
   }
-  reset() {
-    if (confirm(this.i.t('books.clearConfirm'))) this.tray.set([]);
+  async reset() {
+    const ok = await this.dialog.confirm({
+      title: this.i.t('books.clear'),
+      message: this.i.t('books.clearConfirm'),
+      confirmLabel: this.i.t('books.clear'),
+      danger: true,
+    });
+    if (ok && !this.inactive()) this.tray.set([]);
   }
   whole(m: MemoryCardModel) {
     if (this.has(m.id)) {
@@ -525,8 +531,13 @@ export class Wizard extends Surface {
     }
     this.step.update((n) => (n === -1 || (n === 2 && !this.quick()) ? 0 : n - 1));
   }
-  copy(id: string) {
-    if (confirm(this.i.t('books.copyConfirm')))
+  async copy(id: string) {
+    const ok = await this.dialog.confirm({
+      title: this.i.t('books.copy'),
+      message: this.i.t('books.copyConfirm'),
+      confirmLabel: this.i.t('books.copy'),
+    });
+    if (ok && !this.inactive())
       this.send(
         this.commands.prepare('POST /api/v1/books/{id}/duplicate', { path: { id }, query: {} }),
         (r) => this.go('studio', r.id),

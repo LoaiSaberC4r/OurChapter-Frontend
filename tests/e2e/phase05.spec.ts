@@ -1068,6 +1068,22 @@ test('Studio, playback, curved page turn and private QR work across browsers @sm
   const env = await prepare(page);
   await go(page, root + '/studio', 'oc-studio .paper-wrap .hit');
   await expect(page.locator('oc-studio .tools.start')).toBeVisible();
+  // Custom Twilight prompt modal replaces native browser prompt() for Hidden message.
+  await page
+    .locator('oc-studio .tools.start')
+    .getByRole('button', { name: 'Hidden message', exact: true })
+    .click();
+  await expect(page.getByTestId('oc-dialog')).toBeVisible();
+  await page.getByTestId('oc-dialog-input').fill('A secret sunset promise');
+  if (process.env['OC_BOOK_PROOF_DIR']) {
+    await page.screenshot({
+      path: join(process.env['OC_BOOK_PROOF_DIR'], 'studio-custom-note-dialog-en-1280.png'),
+      animations: 'disabled',
+    });
+  }
+  await page.getByTestId('oc-dialog-confirm').click();
+  await expect(page.getByTestId('oc-dialog')).not.toBeVisible();
+  await page.locator('oc-studio header button.history').first().click();
   // On 1280px laptop viewport, only one panel opens at a time; selecting text opens Edit + on-canvas handles.
   await page.locator('.paper-wrap [data-kind=text] .hit').click();
   await expect(page.locator('oc-studio .tools.end')).toBeVisible();
