@@ -1,0 +1,513 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  padding: clamp(1.4rem, 3vw, 2.2rem);
+  background:
+    radial-gradient(
+      ellipse 80% 52% at 50% 10%,
+      color-mix(in srgb, var(--book-accent, #4338ca) 10%, transparent),
+      transparent 68%
+    ),
+    linear-gradient(180deg, #faf8ff 0%, #f3f0fc 100%);
+  color: #1e1b4b;
+  border-inline-start: 1px solid rgba(67, 56, 202, 0.09);
+  overflow: hidden;
+  min-inline-size: 0;
+}
+
+.inner-frame {
+  position: absolute;
+  inset: 0.9rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--book-accent, #4338ca) 24%, rgba(99, 102, 241, 0.14));
+  pointer-events: none;
+}
+
+.mirror-top,
+.mirror-body,
+.mirror-foot {
+  position: relative;
+  z-index: 2;
+}
+
+.mirror-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-inline-end: 2.3rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #4338ca;
+}
+
+@media (min-width: 64rem) {
+  .mirror-top {
+    padding-inline-end: 0;
+  }
+}
+
+.theme-pill {
+  padding: 0.18rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(67, 56, 202, 0.08);
+  border: 1px solid rgba(67, 56, 202, 0.16);
+  color: #312e81;
+}
+
+.mirror-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 1.4rem;
+}
+
+/* Chapter 0: Living Quill Dedication */
+.dedication-spread {
+  text-align: center;
+  display: grid;
+  gap: 1.05rem;
+  justify-items: center;
+}
+
+.dedication-kicker {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #4f46e5;
+}
+
+.dedication-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  max-inline-size: 100%;
+}
+
+.dedication-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(1.5rem, 2.7vw, 2.15rem);
+  font-weight: 700;
+  color: #1e1b4b;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+
+.quill-nib {
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  border-radius: 50%;
+  background: var(--book-accent, #4338ca);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--book-accent, #4338ca) 70%, transparent);
+  flex-shrink: 0;
+}
+
+.filigree-rule {
+  inline-size: 72%;
+  block-size: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--book-accent, #4338ca) 70%, #a5b4fc),
+    transparent
+  );
+  transform-origin: center;
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dedication-story {
+  margin: 0;
+  font-family: var(--handwritten);
+  font-size: clamp(1.12rem, 1.9vw, 1.45rem);
+  line-height: 1.78;
+  color: #312e81;
+  max-inline-size: 26ch;
+  overflow-wrap: anywhere;
+}
+
+.signed-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.32rem 0.85rem;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid rgba(67, 56, 202, 0.16);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #312e81;
+}
+
+.signed-dot {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-radius: 50%;
+  background: var(--book-accent, #4338ca);
+}
+
+/* Chapter 1: Dawn Photo Developing & 4-Corner Archival Clamp */
+.photo-spread {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+}
+
+.archival-mount {
+  position: relative;
+  inline-size: min(100%, 21rem);
+  padding: 0.65rem;
+  border-radius: 0.95rem;
+  background: #ffffff;
+  box-shadow:
+    0 18px 36px -14px rgba(30, 27, 75, 0.3),
+    0 0 0 1px rgba(67, 56, 202, 0.14);
+}
+
+.archival-mount.compact {
+  inline-size: min(100%, 16rem);
+}
+
+.corner {
+  position: absolute;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  z-index: 6;
+  pointer-events: none;
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms ease;
+}
+
+.corner.tl {
+  inset-block-start: 0.28rem;
+  inset-inline-start: 0.28rem;
+  border-block-start: 3px solid var(--book-accent, #4338ca);
+  border-inline-start: 3px solid var(--book-accent, #4338ca);
+  border-start-start-radius: 4px;
+}
+
+.corner.tr {
+  inset-block-start: 0.28rem;
+  inset-inline-end: 0.28rem;
+  border-block-start: 3px solid var(--book-accent, #4338ca);
+  border-inline-end: 3px solid var(--book-accent, #4338ca);
+  border-start-end-radius: 4px;
+}
+
+.corner.bl {
+  inset-block-end: 0.28rem;
+  inset-inline-start: 0.28rem;
+  border-block-end: 3px solid var(--book-accent, #4338ca);
+  border-inline-start: 3px solid var(--book-accent, #4338ca);
+  border-end-start-radius: 4px;
+}
+
+.corner.br {
+  inset-block-end: 0.28rem;
+  inset-inline-end: 0.28rem;
+  border-block-end: 3px solid var(--book-accent, #4338ca);
+  border-inline-end: 3px solid var(--book-accent, #4338ca);
+  border-end-end-radius: 4px;
+}
+
+.archival-mount.developing .corner {
+  opacity: 0.55;
+  transform: scale(1.16);
+}
+
+.photo-window {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 0.55rem;
+  overflow: hidden;
+  background: linear-gradient(145deg, #ede9fe, #e0e7ff);
+}
+
+.photo-window img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+  color: #4338ca;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.develop-veil {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(224, 231, 255, 0.45), rgba(20, 16, 46, 0.78));
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.45rem;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.ring-track {
+  stroke: rgba(255, 255, 255, 0.25);
+}
+
+.ring-fill {
+  stroke: #e0e7ff;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  transition: stroke-dashoffset 180ms linear;
+}
+
+.photo-caption {
+  margin: 0;
+  font-family: var(--handwritten);
+  font-size: 1.25rem;
+  color: #1e1b4b;
+  text-align: center;
+}
+
+/* Chapter 2: Self-Drawing SVG Timeline Thread & Felt Time */
+.timeline-spread {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.thread-box {
+  position: relative;
+  padding-inline-start: 1.9rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.thread-svg {
+  position: absolute;
+  inset-block: 0.4rem;
+  inset-inline-start: 0.45rem;
+  inline-size: 0.8rem;
+  block-size: calc(100% - 0.8rem);
+  pointer-events: none;
+}
+
+.thread-node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.8rem;
+  background: #ffffff;
+  border: 1px solid rgba(67, 56, 202, 0.14);
+  box-shadow: 0 6px 14px -8px rgba(30, 27, 75, 0.2);
+}
+
+.node-dot {
+  position: absolute;
+  inset-inline-start: -1.42rem;
+  inline-size: 0.72rem;
+  block-size: 0.72rem;
+  border-radius: 50%;
+  background: var(--book-accent, #4338ca);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--book-accent, #4338ca) 22%, transparent);
+}
+
+.node-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #1e1b4b;
+}
+
+.node-date {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #4338ca;
+  white-space: nowrap;
+}
+
+.timeline-empty {
+  padding: 1.25rem;
+  border-radius: 1rem;
+  border: 1px dashed rgba(67, 56, 202, 0.34);
+  background: rgba(255, 255, 255, 0.72);
+  text-align: center;
+  font-size: 0.88rem;
+  color: #312e81;
+}
+
+.felt-time-banner {
+  padding: 0.85rem 1.05rem;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #1d183e 0%, #2a2359 100%);
+  color: #fef3c7;
+  text-align: center;
+  box-shadow: 0 12px 26px -12px rgba(15, 11, 40, 0.55);
+}
+
+.charter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.charter-chip {
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid rgba(67, 56, 202, 0.16);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #312e81;
+  white-space: nowrap;
+}
+
+/* Footer & Breathing Outer Page Corner */
+.mirror-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid rgba(67, 56, 202, 0.12);
+  padding-inline-end: 2.5rem;
+}
+
+.foot-sig {
+  font-family: var(--handwritten);
+  font-size: 1rem;
+  color: #312e81;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.corner-hint {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #4338ca;
+  white-space: nowrap;
+}
+
+.page-corner-btn {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: 3.2rem;
+  block-size: 3.2rem;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 12;
+  padding: 0;
+}
+
+.page-corner-btn::before {
+  content: '';
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: 2.1rem;
+  block-size: 2.1rem;
+  background: linear-gradient(135deg, #ede9fe 0%, #c4b5fd 100%);
+  border-start-start-radius: 0.65rem;
+  box-shadow: 0 -2px 10px rgba(30, 27, 75, 0.16);
+  transition:
+    inline-size 220ms ease,
+    block-size 220ms ease;
+}
+
+.page-corner-btn:hover::before,
+.page-corner-btn:focus-visible::before {
+  inline-size: 2.7rem;
+  block-size: 2.7rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quill-nib {
+    animation: oc-quill-breathe 2.6s ease-in-out infinite;
+  }
+  .photo-window.ready img {
+    animation: oc-photo-soft-breathe 9s ease-in-out infinite;
+  }
+  .thread-line {
+    stroke-dasharray: 220;
+    animation: oc-thread-draw 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .page-corner-btn::before {
+    animation: oc-corner-breathe 3.8s ease-in-out infinite;
+  }
+  .dedication-title.pulsed {
+    animation: oc-title-glow 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes oc-quill-breathe {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+}
+
+@keyframes oc-photo-soft-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes oc-thread-draw {
+  from {
+    stroke-dashoffset: 220;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes oc-corner-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes oc-title-glow {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.02);
+    text-shadow: 0 0 14px rgba(124, 58, 237, 0.42);
+  }
+  100% {
+    transform: scale(1);
+  }
+}

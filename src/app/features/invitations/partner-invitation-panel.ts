@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { LucideHeart } from '@lucide/angular';
 import { Subscription } from 'rxjs';
 import { Lifecycle } from '@core/auth/lifecycle';
 import { SessionCoordinator } from '@core/auth/session';
@@ -19,6 +20,7 @@ import { fallbackErrorKey, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { CoupleDomain, type PendingInvitationModel } from '@domains/couple/index';
 import { Field } from '@shared/forms/fields';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
@@ -28,128 +30,160 @@ type LoadState = 'idle' | 'loading' | 'loaded' | 'error';
 
 @Component({
   selector: 'oc-partner-invitation-panel',
-  imports: [ReactiveFormsModule, TranslatePipe, Field, Button, NoticeView, StateView, Modal],
+  imports: [
+    ReactiveFormsModule,
+    TranslatePipe,
+    LucideHeart,
+    Field,
+    LivingText,
+    Button,
+    NoticeView,
+    StateView,
+    Modal,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="oc-panel oc-stack" aria-labelledby="partner-invite-heading">
-      <div class="oc-stack heading-group">
-        <h2 id="partner-invite-heading">{{ 'workspace.inviteSectionTitle' | t }}</h2>
-        @if (isActive()) {
-          <p class="lead">{{ 'workspace.inviteActiveTitle' | t }}</p>
-        } @else {
-          <p class="lead">{{ 'workspace.invitePendingLead' | t }}</p>
+    <section
+      class="invite-panel oc-stack"
+      [class.oc-panel]="variant() === 'workspace'"
+      [class.atelier]="variant() === 'atelier'"
+      aria-labelledby="partner-invite-heading"
+    >
+      <div class="atelier-top">
+        <div class="oc-stack heading-group">
+          @if (variant() === 'atelier') {
+            <oc-living-text
+              class="atelier-whisper"
+              variant="handwritten"
+              reveal="ink"
+              [text]="'workspace.inviteAtelierWhisper' | t"
+            />
+          }
+          <h2 id="partner-invite-heading">{{ 'workspace.inviteSectionTitle' | t }}</h2>
+          @if (isActive()) {
+            <p class="lead">{{ 'workspace.inviteActiveTitle' | t }}</p>
+          } @else {
+            <p class="lead">{{ 'workspace.invitePendingLead' | t }}</p>
+          }
+        </div>
+        @if (variant() === 'atelier') {
+          <div class="wax-medallion" [class.stamped]="stampPulse()" aria-hidden="true">
+            <svg lucideHeart [size]="20"></svg>
+          </div>
         }
       </div>
 
-      @if (isActive()) {
-        <oc-notice tone="success">{{ 'workspace.inviteActiveBody' | t }}</oc-notice>
-      } @else {
-        @if (statusMessage()) {
-          <oc-notice [tone]="statusTone()">{{ statusMessage() }}</oc-notice>
-        }
+      <div class="oc-stack" [class.atelier-paper]="variant() === 'atelier'">
+        @if (isActive()) {
+          <oc-notice tone="success">{{ 'workspace.inviteActiveBody' | t }}</oc-notice>
+        } @else {
+          @if (statusMessage()) {
+            <oc-notice [tone]="statusTone()">{{ statusMessage() }}</oc-notice>
+          }
 
-        @if (loadState() === 'loading') {
-          <oc-state state="loading" [label]="'workspace.inviteLoading' | t" />
-        } @else if (loadState() === 'error') {
-          <oc-state
-            state="error"
-            [label]="loadErrorMessage() || ('workspace.inviteLoadUnavailable' | t)"
-            [actionLabel]="'common.retry' | t"
-            (action)="loadPendingInvitation()"
-          />
-        } @else if (currentPending(); as invitation) {
-          <div class="pending-card oc-stack" data-testid="pending-invitation-card">
-            <div class="oc-row oc-between">
-              <span class="pending-badge" data-testid="pending-invitation-status">
-                {{ 'workspace.invitePendingStatus' | t }}
-              </span>
-            </div>
-
-            <dl class="pending-details">
-              @if (invitation.email) {
-                <div class="detail-row">
-                  <dt>{{ 'workspace.inviteInvitedEmailLabel' | t }}</dt>
-                  <dd data-testid="pending-invitation-email">
-                    <bdi dir="ltr">{{ invitation.email }}</bdi>
-                  </dd>
-                </div>
-              }
-              @if (formattedCreatedAt(); as createdAt) {
-                <div class="detail-row">
-                  <dt>{{ 'workspace.inviteCreatedLabel' | t }}</dt>
-                  <dd data-testid="pending-invitation-created">
-                    <bdi>{{ createdAt }}</bdi>
-                  </dd>
-                </div>
-              }
-              @if (formattedExpiresAt(); as expiresAt) {
-                <div class="detail-row">
-                  <dt>{{ 'workspace.inviteExpiresLabel' | t }}</dt>
-                  <dd data-testid="pending-invitation-expires">
-                    <bdi>{{ expiresAt }}</bdi>
-                  </dd>
-                </div>
-              }
-            </dl>
-
-            <div class="oc-row">
-              <button
-                ocButton
-                variant="secondary"
-                data-testid="invite-resend"
-                [loading]="resending()"
-                [blocked]="busy()"
-                (click)="resendModal().open()"
-              >
-                {{ 'workspace.inviteResend' | t }}
-              </button>
-              <button
-                ocButton
-                variant="danger"
-                data-testid="invite-cancel"
-                [loading]="cancelling()"
-                [blocked]="busy()"
-                (click)="cancelModal().open()"
-              >
-                {{ 'workspace.inviteCancel' | t }}
-              </button>
-            </div>
-          </div>
-        } @else if (loadState() === 'loaded') {
-          <form
-            class="oc-stack"
-            data-testid="invite-form"
-            [formGroup]="form"
-            (ngSubmit)="send()"
-            novalidate
-          >
-            <oc-field
-              id="partner-invite-email"
-              type="email"
-              autocomplete="email"
-              testId="invite-email"
-              [label]="'workspace.inviteEmailLabel' | t"
-              [hint]="'workspace.inviteEmailPlaceholder' | t"
-              [control]="form.controls.email"
-              [required]="true"
-              [maxLength]="256"
-              [error]="emailError()"
+          @if (loadState() === 'loading') {
+            <oc-state state="loading" [label]="'workspace.inviteLoading' | t" />
+          } @else if (loadState() === 'error') {
+            <oc-state
+              state="error"
+              [label]="loadErrorMessage() || ('workspace.inviteLoadUnavailable' | t)"
+              [actionLabel]="'common.retry' | t"
+              (action)="loadPendingInvitation()"
             />
+          } @else if (currentPending(); as invitation) {
+            <div class="pending-card oc-stack" data-testid="pending-invitation-card">
+              <div class="oc-row oc-between">
+                <span class="pending-badge" data-testid="pending-invitation-status">
+                  {{ 'workspace.invitePendingStatus' | t }}
+                </span>
+              </div>
 
-            <div class="oc-row">
-              <button
-                ocButton
-                kind="submit"
-                data-testid="invite-send"
-                [loading]="sending()"
-                [blocked]="busy()"
-              >
-                {{ (sending() ? 'workspace.inviteSending' : 'workspace.inviteSend') | t }}
-              </button>
+              <dl class="pending-details">
+                @if (invitation.email) {
+                  <div class="detail-row">
+                    <dt>{{ 'workspace.inviteInvitedEmailLabel' | t }}</dt>
+                    <dd data-testid="pending-invitation-email">
+                      <bdi dir="ltr">{{ invitation.email }}</bdi>
+                    </dd>
+                  </div>
+                }
+                @if (formattedCreatedAt(); as createdAt) {
+                  <div class="detail-row">
+                    <dt>{{ 'workspace.inviteCreatedLabel' | t }}</dt>
+                    <dd data-testid="pending-invitation-created">
+                      <bdi>{{ createdAt }}</bdi>
+                    </dd>
+                  </div>
+                }
+                @if (formattedExpiresAt(); as expiresAt) {
+                  <div class="detail-row">
+                    <dt>{{ 'workspace.inviteExpiresLabel' | t }}</dt>
+                    <dd data-testid="pending-invitation-expires">
+                      <bdi>{{ expiresAt }}</bdi>
+                    </dd>
+                  </div>
+                }
+              </dl>
+
+              <div class="oc-row">
+                <button
+                  ocButton
+                  variant="secondary"
+                  data-testid="invite-resend"
+                  [loading]="resending()"
+                  [blocked]="busy()"
+                  (click)="resendModal().open()"
+                >
+                  {{ 'workspace.inviteResend' | t }}
+                </button>
+                <button
+                  ocButton
+                  variant="danger"
+                  data-testid="invite-cancel"
+                  [loading]="cancelling()"
+                  [blocked]="busy()"
+                  (click)="cancelModal().open()"
+                >
+                  {{ 'workspace.inviteCancel' | t }}
+                </button>
+              </div>
             </div>
-          </form>
+          } @else if (loadState() === 'loaded') {
+            <form
+              class="oc-stack"
+              data-testid="invite-form"
+              [formGroup]="form"
+              (ngSubmit)="send()"
+              novalidate
+            >
+              <oc-field
+                id="partner-invite-email"
+                type="email"
+                autocomplete="email"
+                testId="invite-email"
+                [label]="'workspace.inviteEmailLabel' | t"
+                [hint]="'workspace.inviteEmailPlaceholder' | t"
+                [control]="form.controls.email"
+                [required]="true"
+                [maxLength]="256"
+                [error]="emailError()"
+              />
+
+              <div class="oc-row">
+                <button
+                  ocButton
+                  kind="submit"
+                  data-testid="invite-send"
+                  [loading]="sending()"
+                  [blocked]="busy()"
+                >
+                  {{ (sending() ? 'workspace.inviteSending' : 'workspace.inviteSend') | t }}
+                </button>
+              </div>
+            </form>
+          }
         }
-      }
+      </div>
 
       <oc-modal
         #resendDialog
@@ -175,57 +209,7 @@ type LoadState = 'idle' | 'loading' | 'loaded' | 'error';
       </oc-modal>
     </section>
   `,
-  styles: `
-    .heading-group {
-      gap: var(--s2);
-    }
-    .lead {
-      color: var(--muted);
-    }
-    .pending-card {
-      padding: var(--s4);
-      border: 1px solid var(--border);
-      border-inline-start: 0.25rem solid var(--warning);
-      border-radius: var(--r12);
-      background: var(--surface-alt);
-      gap: var(--s4);
-    }
-    .pending-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.15rem 0.65rem;
-      border-radius: 2rem;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      background: var(--surface);
-      border: 1px solid var(--warning);
-      color: var(--warning);
-    }
-    .pending-details {
-      display: grid;
-      gap: var(--s2);
-    }
-    .detail-row {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--s3);
-      flex-wrap: wrap;
-      padding-block-end: var(--s2);
-      border-block-end: 1px solid var(--border);
-    }
-    .detail-row:last-child {
-      padding-block-end: 0;
-      border-block-end: 0;
-    }
-    .detail-row dt {
-      color: var(--muted);
-      font-size: 0.875rem;
-    }
-    .detail-row dd {
-      color: var(--text);
-      font-weight: 500;
-    }
-  `,
+  styleUrl: './partner-invitation-panel.scss',
 })
 export class PartnerInvitationPanel implements OnDestroy {
   private readonly couple = inject(CoupleDomain);
@@ -234,6 +218,7 @@ export class PartnerInvitationPanel implements OnDestroy {
   private readonly i18n = inject(I18n);
 
   readonly active = input(false);
+  readonly variant = input<'workspace' | 'atelier'>('workspace');
   readonly membershipChanged = output<void>();
 
   protected readonly resendModal = viewChild.required<Modal>('resendDialog');
@@ -245,6 +230,7 @@ export class PartnerInvitationPanel implements OnDestroy {
   protected readonly sending = signal(false);
   protected readonly resending = signal(false);
   protected readonly cancelling = signal(false);
+  protected readonly stampPulse = signal(false);
   protected readonly statusMessage = signal('');
   protected readonly statusTone = signal<'success' | 'info' | 'warning' | 'danger'>('info');
 
@@ -281,6 +267,7 @@ export class PartnerInvitationPanel implements OnDestroy {
   private pendingSub?: Subscription;
   private loadSeq = 0;
   private destroyed = false;
+  private stampTimer: ReturnType<typeof setTimeout> | null = null;
   private unregisterLifecycle?: () => void;
 
   constructor() {
@@ -296,6 +283,15 @@ export class PartnerInvitationPanel implements OnDestroy {
         }
       });
     });
+  }
+
+  private pulseWaxStamp() {
+    this.stampPulse.set(false);
+    if (this.stampTimer) clearTimeout(this.stampTimer);
+    this.stampTimer = setTimeout(() => {
+      this.stampPulse.set(true);
+      this.stampTimer = setTimeout(() => this.stampPulse.set(false), 620);
+    }, 16);
   }
 
   protected loadPendingInvitation(): Promise<boolean> {
@@ -409,6 +405,7 @@ export class PartnerInvitationPanel implements OnDestroy {
       this.form.controls.email.reset('');
       this.statusTone.set('success');
       this.statusMessage.set(this.i18n.t('workspace.inviteSentBanner'));
+      this.pulseWaxStamp();
       await this.fetchPendingInvitation(false);
     } catch (error) {
       await this.handleError(error);
@@ -426,6 +423,7 @@ export class PartnerInvitationPanel implements OnDestroy {
       if (this.destroyed || this.isActive()) return;
       this.statusTone.set('success');
       this.statusMessage.set(this.i18n.t('workspace.inviteResentBanner'));
+      this.pulseWaxStamp();
       await this.fetchPendingInvitation(false);
     } catch (error) {
       await this.handleError(error);
@@ -484,6 +482,7 @@ export class PartnerInvitationPanel implements OnDestroy {
 
   ngOnDestroy() {
     this.destroyed = true;
+    if (this.stampTimer) clearTimeout(this.stampTimer);
     this.unregisterLifecycle?.();
     this.clearInvitationState();
   }

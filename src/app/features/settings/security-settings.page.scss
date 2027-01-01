@@ -1,0 +1,230 @@
+.settings-page {
+  --primary: #4338ca;
+  --on-primary: #ffffff;
+  --border: rgba(67, 56, 202, 0.16);
+  --surface-alt: #f5f3ff;
+
+  max-inline-size: 56rem;
+  display: grid;
+  gap: 1.4rem;
+}
+
+.heading-group {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.heading-group h1,
+.vault-card h2,
+.vault-card h3 {
+  margin: 0;
+  font-family: var(--display);
+  color: #1e1b4b;
+}
+
+.lead {
+  color: #52525b;
+  margin: 0;
+}
+
+.vault-card {
+  padding: clamp(1.25rem, 3vw, 1.85rem);
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, #ffffff 0%, #fcfbff 100%);
+  border: 1px solid rgba(67, 56, 202, 0.16);
+  box-shadow: 0 14px 36px -22px rgba(24, 20, 62, 0.32);
+  scroll-margin-block-start: 1.25rem;
+}
+
+.signals-card {
+  border-inline-start: 4px solid #b45309;
+  background: #fffbeb;
+}
+
+.enrollment-box,
+.sub-card {
+  padding: 1.1rem;
+  border-radius: 1rem;
+  background: #f6f4ff;
+  border: 1px solid rgba(67, 56, 202, 0.16);
+}
+
+.qr-frame {
+  position: relative;
+  inline-size: min(14.5rem, 100%);
+  padding: 0.9rem;
+  background: #ffffff;
+  border-radius: 1rem;
+  border: 1.5px solid rgba(67, 56, 202, 0.28);
+  box-shadow: 0 14px 28px -14px rgba(67, 56, 202, 0.34);
+}
+
+.qr-svg {
+  inline-size: 100%;
+  block-size: auto;
+  display: block;
+}
+
+.key-text {
+  padding: 0.45rem 0.8rem;
+  background: #ffffff;
+  border: 1px solid rgba(67, 56, 202, 0.2);
+  border-radius: 0.65rem;
+  font-size: 0.9375rem;
+  color: #1e1b4b;
+}
+
+/* Golden Vault Plate for One-Time Recovery Codes */
+.codes-panel {
+  padding: clamp(1.35rem, 3.2vw, 2rem);
+  border-radius: 1.4rem;
+  background: linear-gradient(155deg, #272052 0%, #171336 100%);
+  border: 1.5px solid rgba(253, 230, 138, 0.55);
+  box-shadow: 0 28px 60px -18px rgba(8, 6, 24, 0.82);
+  color: #f8f7ff;
+}
+
+.codes-panel h2 {
+  font-family: var(--display);
+  color: #fef3c7;
+}
+
+.codes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.6rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.codes-grid li {
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.75rem;
+  background: #ffffff;
+  color: #111827;
+  border: 1px solid rgba(253, 230, 138, 0.45);
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+.codes-actions .oc-btn.secondary {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(224, 231, 255, 0.35);
+}
+
+/* Living Device Session Cards */
+.session-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 0.75rem;
+}
+
+.session-item {
+  padding: 0.95rem 1.05rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(67, 56, 202, 0.16);
+  background: #faf9ff;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background 180ms ease;
+}
+
+.session-item:hover,
+.session-item:focus-within {
+  border-color: #4338ca;
+  background: #f5f3ff;
+  box-shadow: 0 10px 22px -14px rgba(67, 56, 202, 0.4);
+}
+
+.session-item[data-current='true'] {
+  border-inline-start: 4px solid #19704b;
+  background: #f4fbf7;
+}
+
+.session-meta {
+  gap: 0.25rem;
+}
+
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.16rem 0.65rem;
+  border-radius: 999px;
+  background: #e8f7ef;
+  border: 1px solid #19704b;
+  color: #145a3c;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.live-dot {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-radius: 50%;
+  background: #19704b;
+}
+
+.session-bulk {
+  padding-block-start: 0.9rem;
+  border-block-start: 1px solid rgba(67, 56, 202, 0.14);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: start;
+  padding: 0.6rem 0.75rem;
+  border-block-end: 1px solid rgba(67, 56, 202, 0.12);
+  font-size: 0.9375rem;
+}
+
+thead th {
+  color: #52525b;
+  font-size: 0.8125rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-dot {
+    animation: oc-live-pulse 2.2s ease-in-out infinite;
+  }
+  .codes-grid li {
+    animation: oc-code-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--code-i, 0) * 35ms) both;
+  }
+}
+
+@keyframes oc-live-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes oc-code-enter {
+  from {
+    opacity: 0.01;
+    transform: translate3d(0, 0.45rem, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}

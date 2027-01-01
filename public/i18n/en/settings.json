@@ -178,5 +178,22 @@
   "fieldStory": "Our story",
   "fieldTheme": "Theme",
   "fieldColor": "Accent color",
-  "themePreservedCustom": "Current theme ({name})"
+  "themePreservedCustom": "Current theme ({name})",
+  "profileWhisper": "Shape your personal signature and live timeline sky",
+  "observatoryAria": "Live celestial timepiece and personal signature",
+  "observatoryKicker": "YOUR LIVING TIMEPIECE",
+  "observatorySignatureLabel": "Author signature",
+  "observatoryUnnamed": "Your display name",
+  "observatoryMailOn": "Email updates lit",
+  "observatoryMailOff": "Email updates quiet",
+  "skyPhaseDawn": "Dawn sky",
+  "skyPhaseDay": "Daylight sky",
+  "skyPhaseDusk": "Twilight dusk",
+  "skyPhaseNight": "Starry night",
+  "vaultKicker": "THE GUARDIAN VAULT",
+  "vaultPostureLocked": "Your memories stand guarded behind three concentric rings",
+  "vaultPostureInvite2fa": "Engage the middle ring with two-factor protection for deeper safety",
+  "vaultPostureAlert": "Recent security alerts deserve your calm review below",
+  "vaultDeviceOrbitCount": "Active devices in orbit: {count}",
+  "vaultRailAria": "Quick navigation across security vault sections"
 }

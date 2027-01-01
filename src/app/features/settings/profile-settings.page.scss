@@ -1,0 +1,105 @@
+.settings-page {
+  --primary: #4338ca;
+  --on-primary: #ffffff;
+  --border: rgba(67, 56, 202, 0.16);
+  --surface-alt: #f5f3ff;
+
+  max-inline-size: 68rem;
+  display: grid;
+  gap: 1.4rem;
+}
+
+.heading-group {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.heading-group h1 {
+  margin: 0;
+  font-family: var(--display);
+  color: #1e1b4b;
+}
+
+.profile-whisper {
+  color: #4338ca;
+  font-size: 1.15rem;
+}
+
+.lead {
+  color: #52525b;
+  margin: 0;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.4rem;
+  align-items: start;
+}
+
+.observatory-col {
+  order: -1;
+}
+
+@media (min-width: 64rem) {
+  .profile-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr);
+  }
+  .observatory-col {
+    order: 0;
+    position: sticky;
+    inset-block-start: 1.25rem;
+  }
+}
+
+.profile-cards {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.sanctuary-card {
+  padding: clamp(1.2rem, 3vw, 1.8rem);
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, #ffffff 0%, #fcfbff 100%);
+  border: 1px solid rgba(67, 56, 202, 0.16);
+  box-shadow: 0 14px 36px -22px rgba(24, 20, 62, 0.32);
+}
+
+.sanctuary-card h2 {
+  font-family: var(--display);
+  color: #1e1b4b;
+}
+
+.readonly-row {
+  gap: 0.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.85rem;
+  background: #f5f3ff;
+  border: 1px solid rgba(67, 56, 202, 0.14);
+}
+
+.switch-group {
+  gap: 0.3rem;
+}
+
+.confirm-email-box {
+  padding-block-start: 1.1rem;
+  border-block-start: 1px solid rgba(67, 56, 202, 0.16);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .confirm-email-box {
+    animation: oc-reveal-accordion 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes oc-reveal-accordion {
+  from {
+    opacity: 0.01;
+    transform: translate3d(0, 0.65rem, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}

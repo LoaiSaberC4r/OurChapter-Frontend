@@ -182,5 +182,22 @@
   "fieldStory": "حكايتنا",
   "fieldTheme": "النسق",
   "fieldColor": "اللون المميز",
-  "themePreservedCustom": "النسق الحالي ({name})"
+  "themePreservedCustom": "النسق الحالي ({name})",
+  "profileWhisper": "هنا تُصاغ بصمتك وتوقيت حكايتك على ساعتك الخاصة",
+  "observatoryAria": "مرصد التوقيت الحي وبصمتك الشخصية",
+  "observatoryKicker": "مرصد توقيتك الحيّ",
+  "observatorySignatureLabel": "بصمة الكاتب",
+  "observatoryUnnamed": "اسمك الشخصي",
+  "observatoryMailOn": "إشعارات البريد مفعّلة",
+  "observatoryMailOff": "إشعارات البريد هادئة",
+  "skyPhaseDawn": "سماء الفجر",
+  "skyPhaseDay": "ضوء النهار",
+  "skyPhaseDusk": "شفق المساء",
+  "skyPhaseNight": "سكون الليل",
+  "vaultKicker": "خزانة الحارس الأمين",
+  "vaultPostureLocked": "ذكرياتكما محروسة بثلاث حلقات من الأمان",
+  "vaultPostureInvite2fa": "أغلق الحلقة الوسطى بتفعيل التحقق بخطوتين لحماية أعمق",
+  "vaultPostureAlert": "توجد تنبيهات أمنية حديثة تستحق مراجعتك الهادئة",
+  "vaultDeviceOrbitCount": "الأجهزة في مدارك الآن: {count}",
+  "vaultRailAria": "التنقل السريع بين فصول خزانة الأمان"
 }

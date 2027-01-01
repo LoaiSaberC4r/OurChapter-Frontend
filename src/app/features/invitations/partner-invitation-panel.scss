@@ -1,0 +1,137 @@
+.invite-panel {
+  border-radius: 1.25rem;
+}
+
+.invite-panel.atelier {
+  padding: clamp(1.25rem, 3vw, 1.75rem);
+  background: linear-gradient(155deg, #251e4f 0%, #171336 100%);
+  border: 1px solid rgba(196, 181, 253, 0.28);
+  box-shadow: 0 26px 60px -18px rgba(4, 3, 14, 0.78);
+  color: #f8f7ff;
+}
+
+.atelier-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.atelier-whisper {
+  color: #fef3c7;
+  font-size: 1rem;
+}
+
+.invite-panel.atelier h2 {
+  color: #ffffff;
+  font-family: var(--display);
+}
+
+.invite-panel.atelier .lead {
+  color: #e0e7ff;
+}
+
+.atelier-paper {
+  padding: clamp(1rem, 2.5vw, 1.4rem);
+  border-radius: 1rem;
+  background: #ffffff;
+  color: #111827;
+  border: 1px solid rgba(67, 56, 202, 0.14);
+}
+
+.wax-medallion {
+  inline-size: 3.1rem;
+  block-size: 3.1rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #c4b5fd 0%, #6d28d9 52%, #3b0764 100%);
+  border: 2px solid rgba(233, 213, 255, 0.5);
+  box-shadow:
+    0 8px 20px rgba(8, 5, 24, 0.65),
+    0 0 22px rgba(124, 58, 237, 0.45),
+    inset 0 2px 4px rgba(255, 255, 255, 0.35);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #f5f3ff;
+}
+
+.heading-group {
+  gap: var(--s2);
+}
+
+.lead {
+  color: var(--muted);
+}
+
+.pending-card {
+  padding: var(--s4);
+  border: 1px solid rgba(67, 56, 202, 0.18);
+  border-inline-start: 0.25rem solid #7c3aed;
+  border-radius: var(--r12);
+  background: #f6f4ff;
+  color: #111827;
+  gap: var(--s4);
+}
+
+.pending-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  background: #ede9fe;
+  border: 1px solid rgba(109, 40, 217, 0.35);
+  color: #4c1d95;
+}
+
+.pending-details {
+  display: grid;
+  gap: var(--s2);
+}
+
+.detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  padding-block-end: var(--s2);
+  border-block-end: 1px solid rgba(67, 56, 202, 0.14);
+}
+
+.detail-row:last-child {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.detail-row dt {
+  color: #52525b;
+  font-size: 0.875rem;
+}
+
+.detail-row dd {
+  color: #111827;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wax-medallion.stamped {
+    animation: oc-wax-stamp 560ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+}
+
+@keyframes oc-wax-stamp {
+  0% {
+    transform: scale(1.65) rotate(-14deg);
+    opacity: 0.15;
+  }
+  65% {
+    transform: scale(0.94) rotate(3deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}

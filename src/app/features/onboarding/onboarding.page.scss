@@ -1,0 +1,475 @@
+.onboarding-shell {
+  max-inline-size: 70rem;
+  margin-inline: auto;
+  display: grid;
+  gap: 1.35rem;
+}
+
+.header-bar {
+  --primary: #e0e7ff;
+  --text: #f8f7ff;
+  --muted: #c7d2fe;
+  --surface-alt: rgba(224, 231, 255, 0.14);
+  --border: rgba(224, 231, 255, 0.24);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.heading-group {
+  display: grid;
+  gap: 0.35rem;
+  min-inline-size: 0;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  justify-self: start;
+  padding: 0.22rem 0.78rem;
+  border-radius: 999px;
+  background: rgba(124, 58, 237, 0.22);
+  border: 1px solid rgba(196, 181, 253, 0.34);
+  color: #e0e7ff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.heading-group h1 {
+  margin: 0;
+  color: #ffffff;
+  font-family: var(--display);
+  font-size: clamp(1.45rem, 3vw, 2.15rem);
+  line-height: 1.32;
+}
+
+.poetic-whisper {
+  color: #e0e7ff;
+  font-size: 1.05rem;
+}
+
+.utility-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.utility-links .oc-btn.ghost {
+  color: #e0e7ff;
+}
+
+.utility-links .oc-btn.secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(224, 231, 255, 0.26);
+  color: #f8f7ff;
+}
+
+/* Book-Edge Chapter Tabs */
+.chapter-tabs ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+@media (min-width: 40rem) {
+  .chapter-tabs ol {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.tab-btn {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.75rem;
+  border-start-start-radius: 0.9rem;
+  border-start-end-radius: 0.9rem;
+  border-end-start-radius: 0.45rem;
+  border-end-end-radius: 0.45rem;
+  border: 1px solid rgba(224, 231, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e0e7ff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
+}
+
+.tab-btn.active {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #1e1b4b;
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.65);
+}
+
+.tab-btn.complete {
+  background: rgba(25, 112, 75, 0.24);
+  border-color: rgba(110, 231, 183, 0.45);
+  color: #ecfdf5;
+}
+
+.tab-btn:disabled {
+  cursor: default;
+}
+
+.tab-badge {
+  display: grid;
+  place-items: center;
+  inline-size: 1.55rem;
+  block-size: 1.55rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.75rem;
+  flex-shrink: 0;
+}
+
+.tab-btn.active .tab-badge {
+  background: #4338ca;
+  color: #ffffff;
+}
+
+.tab-btn.complete .tab-badge {
+  background: #19704b;
+  color: #ffffff;
+}
+
+.tab-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Mobile Living Pocket Book Flip Bar */
+.mobile-peek-bar {
+  display: block;
+}
+
+.peek-toggle {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(196, 181, 253, 0.34);
+  background: rgba(34, 28, 76, 0.92);
+  color: #f8f7ff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.peek-pill {
+  padding: 0.18rem 0.6rem;
+  border-radius: 0.55rem;
+  background: rgba(99, 102, 241, 0.34);
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* Open 2-Page Living Book Shell */
+.book-stage {
+  perspective: 1800px;
+}
+
+.open-book-shell {
+  position: relative;
+  border-radius: 1.5rem;
+  padding: 0.65rem;
+  background: linear-gradient(155deg, #322a63 0%, #1d183f 50%, #130f2b 100%);
+  border: 1px solid rgba(224, 231, 255, 0.22);
+  box-shadow:
+    0 36px 80px -22px rgba(3, 2, 12, 0.92),
+    0 0 46px -14px color-mix(in srgb, var(--book-accent, #4338ca) 42%, transparent);
+}
+
+.book-spread {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: 1.05rem;
+  overflow: hidden;
+  background: #ffffff;
+  color: #111827;
+}
+
+.gutter-crease {
+  display: none;
+}
+
+.silk-ribbon {
+  position: absolute;
+  inset-block-start: -3px;
+  inset-inline-end: 1.35rem;
+  inline-size: 1.35rem;
+  block-size: 3.7rem;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--book-accent, #4338ca) 86%, #ffffff 14%) 0%,
+    var(--book-accent, #4338ca) 74%,
+    color-mix(in srgb, var(--book-accent, #4338ca) 72%, #000000) 100%
+  );
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  box-shadow: 0 8px 16px rgba(12, 10, 27, 0.34);
+  transform-origin: top center;
+  z-index: 20;
+  pointer-events: none;
+  transition: background 360ms ease;
+}
+
+.silk-ribbon.swaying {
+  animation: oc-silk-sway 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.author-page {
+  padding: clamp(1.25rem, 3.2vw, 2.2rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.35rem;
+  min-inline-size: 0;
+  background: linear-gradient(180deg, #ffffff 0%, #fcfbff 100%);
+}
+
+.author-page.mobile-hidden {
+  display: none;
+}
+
+.mirror-col.mobile-hidden {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .mobile-peek-bar {
+    display: none;
+  }
+  .book-spread {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    min-block-size: 35rem;
+  }
+  .author-page.mobile-hidden {
+    display: flex;
+  }
+  .mirror-col.mobile-hidden {
+    display: flex;
+  }
+  .gutter-crease {
+    display: block;
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 52.5%;
+    inline-size: 3rem;
+    margin-inline-start: -1.5rem;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(30, 27, 75, 0.04) 24%,
+      rgba(15, 13, 40, 0.14) 50%,
+      rgba(30, 27, 75, 0.05) 76%,
+      transparent 100%
+    );
+    pointer-events: none;
+    z-index: 12;
+  }
+  .silk-ribbon {
+    inset-inline-end: auto;
+    inset-inline-start: 52.5%;
+    margin-inline-start: -0.68rem;
+    block-size: 4.5rem;
+  }
+}
+
+.chapter-header {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.chapter-header h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(1.2rem, 2.2vw, 1.55rem);
+  color: #111827;
+}
+
+.lead {
+  color: #52525b;
+  margin: 0;
+}
+
+.dates-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.85rem;
+}
+
+.date-item {
+  gap: 0.25rem;
+}
+
+.clear-btn {
+  justify-self: start;
+  min-block-size: 2.25rem;
+  padding-inline: 0.5rem;
+}
+
+.color-row {
+  align-items: end;
+}
+
+.swatch {
+  inline-size: var(--target);
+  block-size: var(--target);
+  border: 1px solid var(--control-outline);
+  border-radius: var(--r8);
+  padding: 0.2rem;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.quick-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.quick-swatch {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(17, 24, 39, 0.25);
+  cursor: pointer;
+}
+
+.quick-swatch.selected {
+  box-shadow: 0 0 0 2px #111827;
+  transform: scale(1.08);
+}
+
+.review-list {
+  gap: 0.7rem;
+}
+
+.review-row {
+  display: grid;
+  gap: 0.2rem;
+  padding-block-end: 0.65rem;
+  border-block-end: 1px solid rgba(67, 56, 202, 0.12);
+}
+
+.review-row dt {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #52525b;
+}
+
+.date-summary {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.color-dot {
+  display: inline-block;
+  inline-size: 0.9rem;
+  block-size: 0.9rem;
+  border-radius: 50%;
+  border: 1px solid rgba(17, 24, 39, 0.2);
+  vertical-align: middle;
+  margin-inline-end: 0.45rem;
+}
+
+.step-actions {
+  padding-block-start: 1rem;
+  border-block-start: 1px solid rgba(67, 56, 202, 0.14);
+}
+
+/* Post-Creation 3D Binding Ceremony & Slide-Out Envelope */
+.binding-ceremony {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .binding-ceremony {
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  }
+}
+
+.ceremony-right {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.awakening-card {
+  padding: clamp(1.25rem, 3vw, 1.85rem);
+  border-radius: 1.35rem;
+  background: linear-gradient(155deg, #ffffff 0%, #f6f4ff 100%);
+  color: #111827;
+  border: 1px solid rgba(165, 180, 252, 0.45);
+  box-shadow: 0 24px 56px -18px rgba(4, 3, 14, 0.72);
+  display: grid;
+  gap: 0.85rem;
+}
+
+.awakening-card h2 {
+  margin: 0;
+  font-family: var(--display);
+  color: #1e1b4b;
+}
+
+.invite-slideout {
+  min-inline-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .invite-slideout {
+    animation: oc-envelope-slide 720ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+  }
+}
+
+@keyframes oc-silk-sway {
+  0% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(6deg);
+  }
+  65% {
+    transform: rotate(-3.5deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes oc-envelope-slide {
+  from {
+    opacity: 0.01;
+    transform: translate3d(0, 1.5rem, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}

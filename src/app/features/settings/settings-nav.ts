@@ -8,12 +8,12 @@ import { TranslatePipe } from '@core/i18n/i18n';
   imports: [RouterLink, RouterLinkActive, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav class="settings-nav oc-row" [attr.aria-label]="'settings.navLabel' | t">
+    <nav class="settings-nav" [attr.aria-label]="'settings.navLabel' | t">
       <a
         routerLink="/app/settings/profile"
         routerLinkActive="active"
         ariaCurrentWhenActive="page"
-        class="oc-chip"
+        class="nav-pill"
       >
         {{ 'settings.tabProfile' | t }}
       </a>
@@ -21,7 +21,7 @@ import { TranslatePipe } from '@core/i18n/i18n';
         routerLink="/app/settings/security"
         routerLinkActive="active"
         ariaCurrentWhenActive="page"
-        class="oc-chip"
+        class="nav-pill"
       >
         {{ 'settings.tabSecurity' | t }}
       </a>
@@ -30,7 +30,7 @@ import { TranslatePipe } from '@core/i18n/i18n';
           routerLink="/app/settings/space"
           routerLinkActive="active"
           ariaCurrentWhenActive="page"
-          class="oc-chip"
+          class="nav-pill"
         >
           {{ 'settings.tabSpace' | t }}
         </a>
@@ -39,13 +39,41 @@ import { TranslatePipe } from '@core/i18n/i18n';
   `,
   styles: `
     .settings-nav {
-      padding-block-end: var(--s3);
-      border-block-end: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding-block-end: 0.85rem;
+      border-block-end: 1px solid rgba(67, 56, 202, 0.16);
     }
-    a.active {
-      background: var(--primary);
-      color: var(--on-primary);
-      border-color: var(--primary);
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 2.75rem;
+      padding-inline: 1.05rem;
+      border-radius: 999px;
+      border: 1px solid rgba(67, 56, 202, 0.22);
+      background: #ffffff;
+      color: #312e81;
+      font-size: 0.875rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition:
+        background 180ms ease,
+        border-color 180ms ease,
+        color 180ms ease,
+        transform 180ms ease;
+    }
+    .nav-pill:hover {
+      background: #f5f3ff;
+      border-color: rgba(67, 56, 202, 0.45);
+      transform: translateY(-1px);
+    }
+    .nav-pill.active {
+      background: linear-gradient(135deg, #4338ca 0%, #5b21b6 100%);
+      color: #ffffff;
+      border-color: #4338ca;
+      box-shadow: 0 8px 18px -8px rgba(67, 56, 202, 0.58);
     }
   `,
 })
