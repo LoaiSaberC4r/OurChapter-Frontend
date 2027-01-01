@@ -1,32 +1,37 @@
-import { PrivateRequests } from '@core/operations/private-requests';
-import { MemoriesDomain } from '@domains/memories/index';
-import { LiveResource } from '@core/realtime/live-resource';
-import { untracked } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   OnDestroy,
   OnInit,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
+  LucideBell,
   LucideBookOpen,
-  LucideCalendar,
-  LucideFolderOpen,
+  LucideCompass,
+  LucideHeart,
+  LucideHourglass,
   LucidePlus,
   LucideRefreshCw,
+  LucideRotateCcw,
   LucideSparkles,
+  LucideStar,
 } from '@lucide/angular';
 import { Subscription } from 'rxjs';
 import { Lifecycle } from '@core/auth/lifecycle';
 import { SessionCoordinator } from '@core/auth/session';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
-import { CategoriesDomain, categoryNumeric, type CategoryModel } from '@domains/categories/index';
+import { PrivateRequests } from '@core/operations/private-requests';
+import { LiveResource } from '@core/realtime/live-resource';
+import { CategoriesDomain, type CategoryModel } from '@domains/categories/index';
 import { MediaDomain, type PrivateMediaHandle } from '@domains/media/index';
+import { MemoriesDomain } from '@domains/memories/index';
 import {
   bookCoverMediaId,
   WorkspaceDomain,
@@ -35,34 +40,62 @@ import {
   type MemoryCardModel,
 } from '@domains/workspace/index';
 import { PartnerInvitationPanel } from '@features/invitations/index';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
-import { CoupleHeader, PhotoCard, Stat } from '@shared/ui/cards';
-import { NoticeView, StateView } from '@shared/ui/feedback';
+import { NoticeView, ToastService } from '@shared/ui/feedback';
+import { CategoryFolios } from './category-folios';
+import { JourneyConstellation } from './journey-constellation';
+import { LivingMemoryWall } from './living-memory-wall';
+import { SanctuaryHero, type RecordedDateItem, type UpcomingMilestone } from './sanctuary-hero';
+import { ScrollAwaken } from './scroll-awaken';
+import { TactileBookshelf } from './tactile-bookshelf';
+
+function civilDaysBetween(fromIso: string, toIso: string): number {
+  const fromMs = Date.parse(fromIso + 'T00:00:00Z');
+  const toMs = Date.parse(toIso + 'T00:00:00Z');
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return 0;
+  return Math.max(0, Math.round((toMs - fromMs) / 86_400_000));
+}
 
 @Component({
   selector: 'oc-dashboard-page',
   imports: [
     RouterLink,
     TranslatePipe,
+    LucideBell,
     LucideBookOpen,
-    LucideCalendar,
-    LucideFolderOpen,
+    LucideCompass,
+    LucideHeart,
+    LucideHourglass,
     LucidePlus,
     LucideRefreshCw,
+    LucideRotateCcw,
     LucideSparkles,
+    LucideStar,
     Button,
-    CoupleHeader,
-    PhotoCard,
-    Stat,
     NoticeView,
-    StateView,
+    LivingText,
     PartnerInvitationPanel,
+    SanctuaryHero,
+    LivingMemoryWall,
+    JourneyConstellation,
+    CategoryFolios,
+    TactileBookshelf,
+    ScrollAwaken,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="dashboard oc-stack">
-      <div class="oc-row oc-between">
-        <h1>{{ 'workspace.homeTitle' | t }}</h1>
+    <div class="sanctuary-home">
+      <div class="sanctuary-topbar">
+        <div class="topbar-copy">
+          <h1>{{ 'workspace.homeTitle' | t }}</h1>
+          <oc-living-text
+            class="topbar-whisper"
+            variant="handwritten"
+            reveal="ink"
+            [text]="'workspace.sanctuaryWhisper' | t"
+          />
+        </div>
         <button
           ocButton
           variant="secondary"
@@ -86,392 +119,166 @@ import { NoticeView, StateView } from '@shared/ui/feedback';
       }
 
       @if (space(); as current) {
-        <section
-          class="oc-panel oc-stack couple-hero"
-          [style.border-inline-start-color]="current.color || null"
-          aria-labelledby="couple-overview-heading"
-          data-testid="couple-overview"
-        >
-          <div class="oc-row oc-between hero-top">
-            <oc-couple-header [heading]="current.name" [preview]="couplePhotoUrl()">
-              <span class="badge" [class.active]="current.active" data-testid="membership-badge">
-                {{ (current.active ? 'workspace.statusActive' : 'workspace.statusPending') | t }}
-              </span>
-              <span class="oc-metadata">
-                {{ 'workspace.partnersCount' | t: { count: current.partners.length } }}
-              </span>
-            </oc-couple-header>
-            <div class="oc-row">
-              <a
-                routerLink="/app/memories/new"
-                class="oc-btn"
-                data-testid="dashboard-create-memory"
-              >
-                <svg lucidePlus [size]="16" aria-hidden="true"></svg>
-                {{ 'workspace.createMemory' | t }}
-              </a>
-              <a
-                routerLink="/app/memories"
-                class="oc-btn secondary"
-                data-testid="dashboard-browse-memories"
-              >
-                {{ 'workspace.browseMemories' | t }}
-              </a>
-              <a
-                routerLink="/app/categories"
-                class="oc-btn secondary"
-                data-testid="dashboard-manage-categories"
-              >
-                {{ 'workspace.manageCategories' | t }}
-              </a>
-              <a
-                routerLink="/app/media"
-                class="oc-btn secondary"
-                data-testid="dashboard-open-media"
-              >
-                {{ 'workspace.openMediaLibrary' | t }}
-              </a>
-              <a routerLink="/app/settings/space" class="oc-btn secondary">
-                {{ 'workspace.editSpace' | t }}
-              </a>
-            </div>
-          </div>
-
-          <div class="overview-grid">
-            <div class="oc-stack story-block">
-              <h2 id="couple-overview-heading" class="section-sub">
-                {{ 'workspace.storyHeading' | t }}
-              </h2>
-              @if (current.story) {
-                <p class="story-text">
-                  <bdi>{{ current.story }}</bdi>
-                </p>
-              } @else {
-                <p class="oc-metadata">{{ 'workspace.storyEmpty' | t }}</p>
-              }
-            </div>
-
-            <div class="oc-stack dates-block">
-              <h2 class="section-sub oc-row">
-                <svg lucideCalendar [size]="18" aria-hidden="true"></svg>
-                {{ 'workspace.datesHeading' | t }}
-              </h2>
-              @if (recordedDates().length) {
-                <dl class="dates-list">
-                  @for (item of recordedDates(); track item.label) {
-                    <div class="date-row">
-                      <dt>{{ item.label }}</dt>
-                      <dd>
-                        <bdi>{{ item.formatted }}</bdi>
-                      </dd>
-                    </div>
-                  }
-                </dl>
-              } @else {
-                <p class="oc-metadata">{{ 'workspace.datesEmpty' | t }}</p>
-              }
-            </div>
-          </div>
-        </section>
+        <oc-sanctuary-hero
+          [space]="current"
+          [photoUrl]="couplePhotoUrl()"
+          [recordedDates]="recordedDates()"
+          [nextDate]="nextDate()"
+          [refreshPulse]="refreshPulse()"
+        />
 
         @if (!current.active) {
-          <oc-partner-invitation-panel [active]="false" (membershipChanged)="refreshAll()" />
+          <oc-partner-invitation-panel
+            [active]="false"
+            variant="atelier"
+            (membershipChanged)="refreshAll()"
+          />
         }
       }
 
-      <div class="oc-journey">
-        @if (nextDate(); as next) {
-          <a routerLink="/app/journey" [queryParams]="{ mode: next.mode }" class="sheet">
-            <small>{{ 'memories.upcoming' | t }}</small>
-            <strong>{{ 'memories.' + next.mode | t }} · {{ formatCivil(next.day) }}</strong>
+      <!-- Living Signals Strip: Capsule Wax-Seal Beacon, Recovery Trust Notice & Discovery Dock -->
+      <div class="signals-zone">
+        @if (available()) {
+          <a routerLink="/app/capsules" class="capsule-beacon" data-testid="capsule-ready-beacon">
+            <span class="wax-seal-wrap" aria-hidden="true">
+              <span class="wax-ripple"></span>
+              <svg viewBox="0 0 48 48" class="wax-svg">
+                <circle cx="24" cy="24" r="20" fill="#7c3aed" stroke="#fde68a" stroke-width="1.6" />
+                <circle
+                  cx="24"
+                  cy="24"
+                  r="14.5"
+                  fill="none"
+                  stroke="rgba(253,230,138,0.65)"
+                  stroke-width="1.1"
+                  stroke-dasharray="3 2"
+                />
+                <path
+                  d="M24 17 L26.2 21.4 L31 22.1 L27.5 25.5 L28.4 30.3 L24 28 L19.6 30.3 L20.5 25.5 L17 22.1 L21.8 21.4 Z"
+                  fill="#fde68a"
+                />
+              </svg>
+            </span>
+            <span class="beacon-text">
+              <strong>{{ 'workspace.capsuleReadyTitle' | t }}</strong>
+              <span>{{ 'workspace.capsuleReadyLead' | t }}</span>
+            </span>
+            <span class="beacon-cta">{{ 'workspace.capsuleReadyAction' | t }}</span>
           </a>
         }
-        <nav class="actions" [attr.aria-label]="'memories.journey' | t">
-          <a class="action" routerLink="/app/memories" [queryParams]="{ favorite: 'personal' }">{{
-            'memories.mine' | t
-          }}</a>
-          <a class="action" routerLink="/app/memories" [queryParams]="{ favorite: 'shared' }">{{
-            'memories.shared' | t
-          }}</a>
-          <a class="action accent" routerLink="/app/memories" [queryParams]="{ view: 'book' }">{{
-            'memories.reader' | t
-          }}</a>
-          <a class="action" routerLink="/app/journey">{{ 'memories.journey' | t }}</a>
-          <a class="action" routerLink="/app/notifications">{{ 'memories.inbox' | t }}</a>
-          <a class="action" routerLink="/app/capsules"
-            >{{ 'memories.capsules' | t }}
-            @if (available()) {
-              · {{ 'memories.available' | t }}
-            }
+
+        @if (requested()) {
+          <a
+            routerLink="/app/recovery"
+            class="recovery-beacon"
+            data-testid="recovery-pending-beacon"
+          >
+            <span class="recovery-icon" aria-hidden="true">
+              <svg lucideRotateCcw [size]="20"></svg>
+            </span>
+            <span class="beacon-text">
+              <strong>{{ 'workspace.recoveryPendingTitle' | t }}</strong>
+            </span>
+            <span class="recovery-cta">{{ 'workspace.recoveryPendingAction' | t }}</span>
+          </a>
+        }
+
+        <nav class="discovery-dock" [attr.aria-label]="'workspace.quickLinksLabel' | t">
+          <a class="dock-pill" routerLink="/app/memories" [queryParams]="{ favorite: 'personal' }">
+            <svg lucideStar [size]="15" aria-hidden="true"></svg>
+            <span>{{ 'memories.mine' | t }}</span>
+          </a>
+          <a class="dock-pill" routerLink="/app/memories" [queryParams]="{ favorite: 'shared' }">
+            <svg lucideHeart [size]="15" aria-hidden="true"></svg>
+            <span>{{ 'memories.shared' | t }}</span>
+          </a>
+          <a class="dock-pill accent" routerLink="/app/memories" [queryParams]="{ view: 'book' }">
+            <svg lucideBookOpen [size]="15" aria-hidden="true"></svg>
+            <span>{{ 'memories.reader' | t }}</span>
+          </a>
+          <a class="dock-pill" routerLink="/app/journey">
+            <svg lucideCompass [size]="15" aria-hidden="true"></svg>
+            <span>{{ 'memories.journey' | t }}</span>
+          </a>
+          <a class="dock-pill" routerLink="/app/notifications">
+            <svg lucideBell [size]="15" aria-hidden="true"></svg>
+            <span>{{ 'memories.inbox' | t }}</span>
+          </a>
+          <a class="dock-pill" routerLink="/app/capsules">
+            <svg lucideHourglass [size]="15" aria-hidden="true"></svg>
+            <span>
+              {{ 'memories.capsules' | t }}
+              @if (available()) {
+                · {{ 'memories.available' | t }}
+              }
+            </span>
           </a>
           @if (space()?.active) {
-            <a class="action" routerLink="/app/capsules/new">{{ 'memories.newCapsule' | t }}</a>
+            <a class="dock-pill" routerLink="/app/capsules/new">
+              <svg lucidePlus [size]="15" aria-hidden="true"></svg>
+              <span>{{ 'memories.newCapsule' | t }}</span>
+            </a>
           }
-          <a class="action" routerLink="/app/recovery"
-            >{{ 'memories.recovery' | t }}
-            @if (requested()) {
-              · {{ 'memories.approval' | t }}
-            }
+          <a class="dock-pill" routerLink="/app/recovery">
+            <svg lucideSparkles [size]="15" aria-hidden="true"></svg>
+            <span>
+              {{ 'memories.recovery' | t }}
+              @if (requested()) {
+                · {{ 'memories.approval' | t }}
+              }
+            </span>
           </a>
         </nav>
       </div>
-      <section class="oc-stack" aria-labelledby="journey-heading" data-testid="journey-section">
-        <h2 id="journey-heading" class="oc-row">
-          <svg lucideSparkles [size]="20" aria-hidden="true"></svg>
-          {{ 'workspace.journeyTitle' | t }}
-        </h2>
 
-        @if (journeyLoading()) {
-          <oc-state state="loading" [label]="'common.loading' | t" />
-        } @else if (journeyError()) {
-          <oc-state
-            state="error"
-            [label]="'workspace.journeyUnavailable' | t"
-            [actionLabel]="'workspace.retrySection' | t"
-            (action)="loadJourney()"
-          />
-        } @else if (stats(); as s) {
-          <div class="stats-grid">
-            @if (s.days !== null && s.days !== undefined) {
-              <oc-stat [label]="'workspace.statDays' | t" [value]="formatNumber(s.days)" />
-            }
-            <oc-stat [label]="'workspace.statMemories' | t" [value]="formatNumber(s.memories)" />
-            <oc-stat
-              [label]="'workspace.statCategories' | t"
-              [value]="formatNumber(visibleCategoriesCount())"
-            />
-            <oc-stat [label]="'workspace.statPhotos' | t" [value]="formatNumber(s.photos)" />
-            <oc-stat [label]="'workspace.statBooks' | t" [value]="formatNumber(s.books)" />
-            <oc-stat [label]="'workspace.statLocations' | t" [value]="formatNumber(s.locations)" />
-            <oc-stat
-              [label]="'workspace.statSpecialDates' | t"
-              [value]="formatNumber(s.specialDates)"
-            />
-          </div>
+      <!-- Photo-First Interactive Living Memory Spotlight & Prints -->
+      <oc-living-memory-wall
+        ocScrollAwaken
+        [memories]="memories()"
+        [loading]="memoriesLoading()"
+        [error]="memoriesError()"
+        [photoUrls]="photoUrls()"
+        (openMemory)="openMemory($event)"
+        (retry)="loadMemories()"
+      />
 
-          <div class="oc-panel oc-stack">
-            <h3>{{ 'workspace.onThisDayTitle' | t }}</h3>
-            @if (onThisDay().length) {
-              <div class="oc-cluster">
-                @for (item of onThisDay(); track item.id) {
-                  <oc-card
-                    kind="memory"
-                    [title]="item.title"
-                    [meta]="memoryMeta(item)"
-                    [alt]="memoryAlt(item)"
-                    [preview]="previewFor(item.primary)"
-                    [lockedLabel]="'workspace.recentMemoriesLocked' | t"
-                    (choose)="openMemory(item.id)"
-                  />
-                }
-              </div>
-            } @else {
-              <p class="oc-metadata">{{ 'workspace.onThisDayEmpty' | t }}</p>
-            }
-          </div>
-        }
-      </section>
+      <!-- Interactive Journey Constellation & On This Day Time-Echo -->
+      <oc-journey-constellation
+        ocScrollAwaken
+        [stats]="stats()"
+        [visibleCategoriesCount]="visibleCategoriesCount()"
+        [onThisDay]="onThisDay()"
+        [loading]="journeyLoading()"
+        [error]="journeyError()"
+        [photoUrls]="photoUrls()"
+        (openMemory)="openMemory($event)"
+        (retry)="loadJourney()"
+      />
 
-      <section
-        class="oc-stack"
-        aria-labelledby="recent-memories-heading"
-        data-testid="memories-section"
-      >
-        <div class="oc-row oc-between">
-          <h2 id="recent-memories-heading">{{ 'workspace.recentMemoriesTitle' | t }}</h2>
-          <a routerLink="/app/memories" class="oc-btn ghost">
-            {{ 'workspace.recentMemoriesViewAll' | t }}
-          </a>
-        </div>
-        @if (memoriesLoading()) {
-          <oc-state state="loading" [label]="'common.loading' | t" />
-        } @else if (memoriesError()) {
-          <oc-state
-            state="error"
-            [label]="'workspace.recentMemoriesUnavailable' | t"
-            [actionLabel]="'workspace.retrySection' | t"
-            (action)="loadMemories()"
-          />
-        } @else if (memories().length) {
-          <div class="oc-cluster">
-            @for (item of memories(); track item.id) {
-              <oc-card
-                kind="memory"
-                [title]="item.title"
-                [meta]="memoryMeta(item)"
-                [alt]="memoryAlt(item)"
-                [preview]="previewFor(item.primary)"
-                [lockedLabel]="'workspace.recentMemoriesLocked' | t"
-                (choose)="openMemory(item.id)"
-              />
-            }
-          </div>
-        } @else {
-          <oc-state state="empty" [label]="'workspace.recentMemoriesEmpty' | t" />
-        }
-      </section>
+      <!-- Archival Category Folios -->
+      <oc-category-folios
+        ocScrollAwaken
+        [categories]="featuredCategories()"
+        [loading]="categoriesLoading()"
+        [error]="categoriesError()"
+        [previews]="categoryPreviews()"
+        (openCategory)="openCategory($event)"
+        (retry)="loadCategories()"
+      />
 
-      <section
-        class="oc-stack"
-        aria-labelledby="categories-overview-heading"
-        data-testid="categories-section"
-      >
-        <div class="oc-row oc-between">
-          <h2 id="categories-overview-heading" class="oc-row">
-            <svg lucideFolderOpen [size]="20" aria-hidden="true"></svg>
-            {{ 'workspace.categoriesOverviewTitle' | t }}
-          </h2>
-          <a routerLink="/app/categories" class="oc-btn ghost">
-            {{ 'workspace.categoriesViewAll' | t }}
-          </a>
-        </div>
-        @if (categoriesLoading()) {
-          <oc-state state="loading" [label]="'common.loading' | t" />
-        } @else if (categoriesError()) {
-          <oc-state
-            state="error"
-            [label]="'workspace.categoriesOverviewUnavailable' | t"
-            [actionLabel]="'workspace.retrySection' | t"
-            (action)="loadCategories()"
-          />
-        } @else if (featuredCategories().length) {
-          <div class="oc-cluster">
-            @for (cat of featuredCategories(); track cat.id) {
-              <oc-card
-                kind="category"
-                [title]="cat.name"
-                [meta]="categoryMeta(cat)"
-                [alt]="cat.name"
-                [preview]="categoryPreview(cat)"
-                [lockedLabel]="'common.unavailable' | t"
-                (choose)="openCategory(cat.id)"
-              />
-            }
-          </div>
-        } @else {
-          <oc-state state="empty" [label]="'workspace.categoriesOverviewEmpty' | t" />
-        }
-      </section>
-
-      <section class="oc-stack" aria-labelledby="recent-books-heading" data-testid="books-section">
-        <h2 id="recent-books-heading" class="oc-row">
-          <svg lucideBookOpen [size]="20" aria-hidden="true"></svg>
-          <a routerLink="/app/books">{{ 'books.library' | t }}</a>
-        </h2>
-        @if (booksLoading()) {
-          <oc-state state="loading" [label]="'common.loading' | t" />
-        } @else if (booksError()) {
-          <oc-state
-            state="error"
-            [label]="'workspace.recentBooksUnavailable' | t"
-            [actionLabel]="'workspace.retrySection' | t"
-            (action)="loadBooks()"
-          />
-        } @else if (books().length) {
-          <div class="oc-cluster">
-            @for (book of books(); track book.id) {
-              <oc-card
-                kind="book"
-                [title]="book.title"
-                [meta]="bookMeta(book)"
-                [alt]="bookCoverAlt(book)"
-                [preview]="previewFor(bookCoverId(book))"
-                [lockedLabel]="'workspace.recentBooksLocked' | t"
-                (choose)="openBook(book.id)"
-              >
-                <div class="book-meta-row">
-                  <span class="badge" [class.active]="book.final">
-                    {{
-                      (book.final ? 'workspace.bookStatusFinal' : 'workspace.bookStatusDraft') | t
-                    }}
-                  </span>
-                  <small class="oc-metadata">
-                    {{ 'workspace.bookVersion' | t: { version: numberOf(book.version) } }}
-                  </small>
-                </div>
-              </oc-card>
-            }
-          </div>
-        } @else {
-          <oc-state state="empty" [label]="'workspace.recentBooksEmpty' | t" />
-        }
-      </section>
-
-      <aside class="oc-panel phase-note oc-stack">
-        <h3>{{ 'workspace.phaseInfoTitle' | t }}</h3>
-        <p class="oc-metadata">{{ 'workspace.phaseInfoBody' | t }}</p>
-      </aside>
+      <!-- Tactile 3D Velvet Bookshelf -->
+      <oc-tactile-bookshelf
+        ocScrollAwaken
+        [books]="books()"
+        [loading]="booksLoading()"
+        [error]="booksError()"
+        [photoUrls]="photoUrls()"
+        (openBook)="openBook($event)"
+        (retry)="loadBooks()"
+      />
     </div>
   `,
-  styles: `
-    .couple-hero {
-      border-inline-start-width: 0.35rem;
-    }
-    .overview-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-      gap: var(--s6);
-      padding-block-start: var(--s3);
-      border-block-start: 1px solid var(--border);
-    }
-    .section-sub {
-      font-size: 1.125rem;
-    }
-    .story-text {
-      white-space: pre-wrap;
-    }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.15rem 0.65rem;
-      border-radius: 2rem;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      background: var(--surface);
-      border: 1px solid var(--warning);
-      color: var(--warning);
-      margin-inline-end: var(--s2);
-    }
-    .badge.active {
-      border-color: var(--success);
-      color: var(--success);
-    }
-    .dates-list {
-      display: grid;
-      gap: var(--s2);
-    }
-    .date-row {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--s3);
-      flex-wrap: wrap;
-      padding-block-end: var(--s2);
-      border-block-end: 1px solid var(--border);
-    }
-    .date-row dt {
-      color: var(--muted);
-      font-size: 0.875rem;
-    }
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
-      gap: var(--s3);
-    }
-    .book-meta-row {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: var(--s2);
-      padding-block-start: var(--s1);
-    }
-    .phase-note {
-      background: var(--surface-alt);
-      gap: var(--s2);
-    }
-    .phase-note p {
-      color: var(--text);
-    }
-  `,
+  styleUrl: './dashboard.page.scss',
 })
 export class DashboardPage implements OnInit, OnDestroy {
   private readonly session = inject(SessionCoordinator);
@@ -480,14 +287,16 @@ export class DashboardPage implements OnInit, OnDestroy {
   private readonly media = inject(MediaDomain);
   private readonly lifecycle = inject(Lifecycle);
   private readonly router = inject(Router);
-  protected openBook(id: string) {
-    void this.router.navigate(['/app/books', id]);
-  }
   private readonly i18n = inject(I18n);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly library = inject(MemoriesDomain);
+  private readonly live = inject(LiveResource);
 
   protected readonly space = this.session.space;
   protected readonly welcomeBanner = signal(this.consumeWelcomeBanner());
   protected readonly refreshing = signal(false);
+  protected readonly refreshPulse = signal(false);
 
   protected readonly couplePhotoUrl = signal('');
   protected readonly journeyLoading = signal(true);
@@ -508,6 +317,9 @@ export class DashboardPage implements OnInit, OnDestroy {
   protected readonly booksError = signal(false);
   protected readonly books = signal<readonly BookSummaryModel[]>([]);
 
+  protected readonly available = signal(false);
+  protected readonly requested = signal(false);
+
   protected readonly visibleCategoriesCount = computed(
     () => this.categories().filter((c) => !c.hidden).length,
   );
@@ -517,7 +329,29 @@ export class DashboardPage implements OnInit, OnDestroy {
       .slice(0, 6),
   );
 
-  private readonly photoUrls = signal<Readonly<Record<string, string>>>({});
+  protected readonly photoUrls = signal<Readonly<Record<string, string>>>({});
+  protected readonly categoryPreviews = computed<Readonly<Record<string, string>>>(() => {
+    const map: Record<string, string> = {};
+    const urls = this.photoUrls();
+    const fallback = this.defaultCategoryImageUrl();
+    for (const cat of this.featuredCategories()) {
+      const direct = cat.image ? urls[cat.image] : undefined;
+      if (direct) {
+        map[cat.id] = direct;
+        continue;
+      }
+      if (cat.representative && cat.representative.startsWith('data:image/png;base64,')) {
+        const artwork = this.categoriesDomain.resolveInlineArtwork(cat.representative);
+        if (artwork) {
+          map[cat.id] = artwork;
+          continue;
+        }
+      }
+      if (fallback) map[cat.id] = fallback;
+    }
+    return map;
+  });
+
   private readonly mediaHandles = new Map<string, PrivateMediaHandle>();
   private readonly pendingMediaIds = new Set<string>();
   private readonly subs = new Set<Subscription>();
@@ -526,26 +360,74 @@ export class DashboardPage implements OnInit, OnDestroy {
   private couplePhotoSub?: Subscription;
   private loadedCouplePhotoId = '';
   private unregisterLifecycle?: () => void;
+  private pulseTimer?: ReturnType<typeof setTimeout>;
 
-  protected readonly recordedDates = computed(() => {
+  private readonly snapshots = new PrivateRequests(() => {
+    this.available.set(false);
+    this.requested.set(false);
+  });
+
+  protected readonly recordedDates = computed<readonly RecordedDateItem[]>(() => {
     const current = this.space();
     if (!current) return [];
-    const pairs: readonly [string, string | null][] = [
-      [this.i18n.t('workspace.sinceLabel'), current.since],
-      [this.i18n.t('workspace.engagementLabel'), current.engagement],
-      [this.i18n.t('workspace.weddingLabel'), current.wedding],
-      [this.i18n.t('workspace.specialDateLabel'), current.specialDate],
+    const entries: readonly [string, string, string | null][] = [
+      ['since', this.i18n.t('workspace.sinceLabel'), current.since],
+      ['engagement', this.i18n.t('workspace.engagementLabel'), current.engagement],
+      ['wedding', this.i18n.t('workspace.weddingLabel'), current.wedding],
+      ['special', this.i18n.t('workspace.specialDateLabel'), current.specialDate],
     ];
-    return pairs
-      .filter((entry): entry is [string, string] => !!entry[1])
-      .map(([label, value]) => ({
+    return entries
+      .filter((entry): entry is [string, string, string] => !!entry[2])
+      .map(([id, label, value]) => ({
+        id,
         label,
         formatted: this.formatCivil(value),
       }));
   });
 
+  protected readonly nextDate = computed<UpcomingMilestone | null>(() => {
+    const s = this.space();
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: this.i18n.zone(),
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const part = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+    const today = part('year') + '-' + part('month') + '-' + part('day');
+    const dates: { mode: UpcomingMilestone['mode']; day: string }[] = [];
+    for (const [mode, date] of [
+      ['anniversary', s?.since],
+      ['wedding', s?.wedding],
+      ['special', s?.specialDate],
+      ['engagement', s?.engagement],
+    ] as const) {
+      if (!date) continue;
+      const start = Math.max(+part('year'), +date.slice(0, 4));
+      for (let year = start; year <= start + 8 && year <= 9999; year++) {
+        const day = year + date.slice(4);
+        if (day >= today && new Date(day + 'T00:00Z').toISOString().slice(0, 10) === day) {
+          dates.push({ mode, day });
+          break;
+        }
+      }
+    }
+    const chosen = dates.sort((a, b) => a.day.localeCompare(b.day))[0];
+    if (!chosen) return null;
+    return {
+      mode: chosen.mode,
+      day: chosen.day,
+      formatted: this.formatCivil(chosen.day),
+      daysUntil: civilDaysBetween(today, chosen.day),
+    };
+  });
+
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.pulseTimer) clearTimeout(this.pulseTimer);
+    });
     this.unregisterLifecycle = this.lifecycle.register(() => this.clearAllMedia());
+
     effect(() => {
       const current = this.space();
       const targetId = current?.photoId ?? '';
@@ -566,50 +448,26 @@ export class DashboardPage implements OnInit, OnDestroy {
         },
       });
     });
+
+    effect(() => {
+      if (this.live.revision()) untracked(() => this.loadSections());
+    });
   }
 
-  protected readonly nextDate = computed(() => {
-    const s = this.space();
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: this.i18n.zone(),
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(new Date());
-    const part = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
-    const today = part('year') + '-' + part('month') + '-' + part('day');
-    const dates: { mode: string; day: string }[] = [];
-    for (const [mode, date] of [
-      ['anniversary', s?.since],
-      ['wedding', s?.wedding],
-      ['special', s?.specialDate],
-      ['engagement', s?.engagement],
-    ] as const) {
-      if (!date) continue;
-      const start = Math.max(+part('year'), +date.slice(0, 4));
-      for (let year = start; year <= start + 8 && year <= 9999; year++) {
-        const day = year + date.slice(4);
-        if (day >= today && new Date(day + 'T00:00Z').toISOString().slice(0, 10) === day) {
-          dates.push({ mode, day });
-          break;
-        }
-      }
-    }
-    return dates.sort((a, b) => a.day.localeCompare(b.day))[0];
-  });
-  protected readonly available = signal(false);
-  protected readonly requested = signal(false);
-  private readonly library = inject(MemoriesDomain);
-  private readonly snapshots = new PrivateRequests(() => {
-    this.available.set(false);
-    this.requested.set(false);
-  });
-  private readonly live = inject(LiveResource);
-  private readonly updates = effect(() => {
-    if (this.live.revision()) untracked(() => this.loadSections());
-  });
   ngOnInit() {
     this.loadSections();
+  }
+
+  protected openBook(id: string) {
+    void this.router.navigate(['/app/books', id]);
+  }
+
+  protected openMemory(id: string): void {
+    void this.router.navigate(['/app/memories', id]);
+  }
+
+  protected openCategory(id: string): void {
+    void this.router.navigate(['/app/memories'], { queryParams: { category: id } });
   }
 
   protected async refreshAll() {
@@ -618,9 +476,27 @@ export class DashboardPage implements OnInit, OnDestroy {
     try {
       await this.session.revalidate();
       this.loadSections();
+      if (this.space()) {
+        this.triggerRefreshPulse();
+        this.toast.show({
+          key: 'workspace-refresh',
+          kind: 'info',
+          text: this.i18n.t('workspace.refreshedNotice'),
+          durationMs: 2800,
+        });
+      }
     } finally {
       this.refreshing.set(false);
     }
+  }
+
+  private triggerRefreshPulse() {
+    this.refreshPulse.set(false);
+    if (this.pulseTimer) clearTimeout(this.pulseTimer);
+    queueMicrotask(() => {
+      this.refreshPulse.set(true);
+      this.pulseTimer = setTimeout(() => this.refreshPulse.set(false), 820);
+    });
   }
 
   private loadSections() {
@@ -678,30 +554,6 @@ export class DashboardPage implements OnInit, OnDestroy {
       },
     });
     this.track(sub);
-  }
-
-  protected openMemory(id: string): void {
-    void this.router.navigate(['/app/memories', id]);
-  }
-
-  protected openCategory(id: string): void {
-    void this.router.navigate(['/app/memories'], { queryParams: { category: id } });
-  }
-
-  protected categoryMeta(cat: CategoryModel): string {
-    return this.i18n.t('categories.memoryCount', { count: categoryNumeric(cat.memoryCount) });
-  }
-
-  protected categoryPreview(cat: CategoryModel): string {
-    if (cat.image) {
-      const url = this.previewFor(cat.image);
-      if (url) return url;
-    }
-    if (cat.representative && cat.representative.startsWith('data:image/png;base64,')) {
-      const artwork = this.categoriesDomain.resolveInlineArtwork(cat.representative);
-      if (artwork) return artwork;
-    }
-    return this.defaultCategoryImageUrl();
   }
 
   protected loadJourney() {
@@ -780,52 +632,6 @@ export class DashboardPage implements OnInit, OnDestroy {
     this.track(sub);
   }
 
-  protected formatNumber(value: number | string): string {
-    const n = Number(value);
-    return Number.isFinite(n) ? this.i18n.number(n) : String(value);
-  }
-
-  protected numberOf(value: number | string): number {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  protected memoryMeta(item: MemoryCardModel): string {
-    const date = this.formatCivil(item.date);
-    return item.location ? `${date} · ${item.location}` : date;
-  }
-
-  protected memoryAlt(item: MemoryCardModel): string {
-    return this.i18n.t('workspace.recentMemoriesPhotoAlt', { title: item.title });
-  }
-
-  protected previewFor(assetId: string | null | undefined): string {
-    return assetId ? (this.photoUrls()[assetId] ?? '') : '';
-  }
-
-  protected bookCoverId(book: BookSummaryModel): string | null {
-    return bookCoverMediaId(book);
-  }
-
-  protected bookCoverAlt(book: BookSummaryModel): string {
-    return this.i18n.t('workspace.recentBooksCoverAlt', { title: book.title });
-  }
-
-  protected bookMeta(book: BookSummaryModel): string {
-    const stamp = this.bookTimestamp(book);
-    return stamp ? this.i18n.t('workspace.bookUpdated', { date: stamp }) : '';
-  }
-
-  protected bookTimestamp(book: BookSummaryModel): string {
-    const raw = book.updated ?? book.created;
-    if (!raw) return '';
-    try {
-      return this.i18n.instant(raw);
-    } catch {
-      return '';
-    }
-  }
-
   private formatCivil(value: string): string {
     try {
       return this.i18n.civil(value);
@@ -858,7 +664,6 @@ export class DashboardPage implements OnInit, OnDestroy {
         },
         error: () => {
           this.pendingMediaIds.delete(assetId);
-          /* Card displays neutral fallback icon when media is unavailable. */
         },
       });
       this.track(sub);

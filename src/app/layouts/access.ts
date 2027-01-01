@@ -37,12 +37,28 @@ export type ShellAccess =
     }
   | { readonly kind: 'admin'; readonly grants: readonly string[] };
 
+export type WorkspaceNavIcon =
+  | 'home'
+  | 'memories'
+  | 'categories'
+  | 'media'
+  | 'books'
+  | 'journey'
+  | 'inbox'
+  | 'capsules'
+  | 'recovery'
+  | 'space'
+  | 'profile'
+  | 'security'
+  | 'onboarding';
+
 export interface NavigationItem {
   readonly path: string;
   readonly label: MessageKey;
   readonly scope: 'member' | 'account' | 'admin';
   readonly grant?: string;
   readonly primary?: boolean;
+  readonly icon?: WorkspaceNavIcon;
 }
 
 export function visibleItems(access: ShellAccess, items: readonly NavigationItem[]) {

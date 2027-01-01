@@ -1,0 +1,113 @@
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { LucideFolderOpen, LucideImage } from '@lucide/angular';
+import { I18n, TranslatePipe } from '@core/i18n/i18n';
+import { categoryNumeric, type CategoryModel } from '@domains/categories/index';
+import { localPreview } from '@shared/ui/cards';
+import { StateView } from '@shared/ui/feedback';
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+@Component({
+  selector: 'oc-category-folios',
+  imports: [RouterLink, TranslatePipe, StateView, LucideFolderOpen, LucideImage],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section
+      class="folios-section oc-stack"
+      aria-labelledby="categories-overview-heading"
+      data-testid="categories-section"
+    >
+      <div class="section-head">
+        <div class="head-copy">
+          <h2 id="categories-overview-heading" class="oc-row">
+            <svg lucideFolderOpen [size]="20" aria-hidden="true"></svg>
+            <span>{{ 'workspace.categoriesOverviewTitle' | t }}</span>
+          </h2>
+          <p class="section-sub">{{ 'workspace.categoriesWhisper' | t }}</p>
+        </div>
+        <a routerLink="/app/categories" class="oc-btn ghost">
+          {{ 'workspace.categoriesViewAll' | t }}
+        </a>
+      </div>
+
+      @if (loading()) {
+        <oc-state state="loading" [label]="'common.loading' | t" />
+      } @else if (error()) {
+        <oc-state
+          state="error"
+          [label]="'workspace.categoriesOverviewUnavailable' | t"
+          [actionLabel]="'workspace.retrySection' | t"
+          (action)="retry.emit()"
+        />
+      } @else if (categories().length) {
+        <div class="folios-grid">
+          @for (cat of categories(); track cat.id) {
+            <button
+              type="button"
+              class="folio-card"
+              [style.--folio-accent]="safeAccent(cat.color)"
+              (click)="openCategory.emit(cat.id)"
+            >
+              <span class="folio-tab" aria-hidden="true"></span>
+              <span class="folio-body">
+                <span class="folio-sheet">
+                  @if (previewOf(cat.id); as src) {
+                    <img [src]="src" [alt]="cat.name" loading="lazy" (error)="markFailed(src)" />
+                  } @else {
+                    <span class="folio-placeholder" aria-hidden="true">
+                      <svg lucideImage [size]="24"></svg>
+                    </span>
+                  }
+                </span>
+                <span class="folio-meta">
+                  <bdi class="folio-name">{{ cat.name }}</bdi>
+                  <small class="folio-count">{{ categoryMeta(cat) }}</small>
+                </span>
+              </span>
+            </button>
+          }
+        </div>
+      } @else {
+        <oc-state state="empty" [label]="'workspace.categoriesOverviewEmpty' | t" />
+      }
+    </section>
+  `,
+  styleUrl: './category-folios.scss',
+})
+export class CategoryFolios {
+  private readonly i18n = inject(I18n);
+
+  readonly categories = input.required<readonly CategoryModel[]>();
+  readonly loading = input(false);
+  readonly error = input(false);
+  readonly previews = input<Readonly<Record<string, string>>>({});
+
+  readonly openCategory = output<string>();
+  readonly retry = output<void>();
+
+  private readonly failedUrls = signal<ReadonlySet<string>>(new Set());
+
+  protected safeAccent(color: string | null | undefined): string {
+    const clean = color?.trim() ?? '';
+    return HEX_COLOR.test(clean) ? clean : '#4338ca';
+  }
+
+  protected previewOf(categoryId: string): string | null {
+    const raw = this.previews()[categoryId] ?? '';
+    if (!raw || this.failedUrls().has(raw)) return null;
+    return localPreview(raw);
+  }
+
+  protected markFailed(url: string) {
+    this.failedUrls.update((set) => {
+      const next = new Set(set);
+      next.add(url);
+      return next;
+    });
+  }
+
+  protected categoryMeta(cat: CategoryModel): string {
+    return this.i18n.t('categories.memoryCount', { count: categoryNumeric(cat.memoryCount) });
+  }
+}

@@ -1,0 +1,220 @@
+.sanctuary-home {
+  display: grid;
+  gap: clamp(1.4rem, 3vw, 2.25rem);
+  min-inline-size: 0;
+}
+
+.sanctuary-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.topbar-copy {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.topbar-copy h1 {
+  margin: 0;
+  font-family: var(--display);
+  color: #181436;
+}
+
+.topbar-whisper {
+  color: #4338ca;
+  font-size: 1.12rem;
+}
+
+.signals-zone {
+  display: grid;
+  gap: 0.9rem;
+}
+
+/* Living Wax-Seal Time Capsule Beacon */
+.capsule-beacon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.95rem;
+  padding: 0.95rem 1.2rem;
+  border-radius: 1.25rem;
+  background: linear-gradient(135deg, #1d1646 0%, #34216e 56%, #1c1542 100%);
+  border: 1px solid rgba(253, 230, 138, 0.45);
+  box-shadow: 0 20px 40px -24px rgba(24, 16, 70, 0.72);
+  color: #ffffff;
+  text-decoration: none;
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease;
+}
+
+.capsule-beacon:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: #fde68a;
+}
+
+.wax-seal-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  flex-shrink: 0;
+}
+
+.wax-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(253, 230, 138, 0.55);
+}
+
+.wax-svg {
+  position: relative;
+  z-index: 1;
+  inline-size: 2.85rem;
+  block-size: 2.85rem;
+}
+
+.beacon-text {
+  display: grid;
+  gap: 0.15rem;
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.capsule-beacon .beacon-text strong {
+  font-family: var(--display);
+  font-size: 1.05rem;
+  color: #fef3c7;
+}
+
+.capsule-beacon .beacon-text span {
+  font-size: 0.88rem;
+  color: #e0e7ff;
+}
+
+.beacon-cta {
+  padding: 0.45rem 0.95rem;
+  min-block-size: var(--target);
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.85rem;
+  background: #fde68a;
+  color: #181436;
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+/* Dignified Recovery Trust Notice */
+.recovery-beacon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: 1.1rem;
+  background: #fffbeb;
+  border: 1px solid rgba(146, 91, 8, 0.35);
+  border-inline-start: 4px solid #925b08;
+  color: #181436;
+  text-decoration: none;
+}
+
+.recovery-icon {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 50%;
+  background: #fef3c7;
+  color: #925b08;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.recovery-cta {
+  padding: 0.42rem 0.9rem;
+  min-block-size: var(--target);
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.8rem;
+  background: #925b08;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+/* Compact Glass Discovery Dock */
+.discovery-dock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.65rem;
+  border-radius: 1.15rem;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(67, 56, 202, 0.14);
+  box-shadow: 0 10px 28px -24px rgba(24, 20, 62, 0.36);
+}
+
+.dock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: var(--target);
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(67, 56, 202, 0.18);
+  background: #ffffff;
+  color: #312e81;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.dock-pill:hover {
+  background: #f3f0ff;
+  border-color: #4338ca;
+  transform: translate3d(0, -1px, 0);
+}
+
+.dock-pill.accent {
+  background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+  border-color: #4338ca;
+  color: #ffffff;
+}
+
+.dock-pill.accent:hover {
+  background: linear-gradient(135deg, #3730a3 0%, #5b21b6 100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wax-ripple {
+    animation: oc-wax-ripple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .oc-awaken-host {
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translate3d(0, 14px, 0) scale(0.992);
+  }
+  .oc-awaken-host.is-awake {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes oc-wax-ripple {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}

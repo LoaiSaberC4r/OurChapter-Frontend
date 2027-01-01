@@ -1,0 +1,131 @@
+.folios-section {
+  gap: 1.1rem;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.head-copy {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.head-copy h2 {
+  margin: 0;
+  font-family: var(--display);
+  color: #181436;
+}
+
+.section-sub {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #52525b;
+}
+
+.folios-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.25rem), 1fr));
+  gap: 1rem;
+}
+
+.folio-card {
+  position: relative;
+  display: grid;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+  min-inline-size: 0;
+}
+
+.folio-tab {
+  inline-size: 42%;
+  block-size: 0.72rem;
+  margin-inline-start: 0.75rem;
+  border-start-start-radius: 0.55rem;
+  border-start-end-radius: 0.55rem;
+  background: color-mix(in srgb, var(--folio-accent, #4338ca) 78%, #312e81);
+  transition: inline-size 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-body {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.55rem 0.55rem 0.85rem;
+  border-radius: 1.05rem;
+  background: #ffffff;
+  border: 1px solid rgba(67, 56, 202, 0.16);
+  border-block-start: 3px solid color-mix(in srgb, var(--folio-accent, #4338ca) 82%, #312e81);
+  box-shadow: 0 12px 26px -22px rgba(24, 20, 62, 0.38);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    border-color 180ms ease;
+}
+
+.folio-sheet {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  aspect-ratio: 5 / 3;
+  border-radius: 0.72rem;
+  overflow: hidden;
+  background: #f3f0ff;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-sheet img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.folio-placeholder {
+  color: #4338ca;
+}
+
+.folio-meta {
+  display: grid;
+  gap: 0.15rem;
+  padding-inline: 0.25rem;
+  min-inline-size: 0;
+}
+
+.folio-name {
+  font-family: var(--display);
+  font-size: 1rem;
+  font-weight: 600;
+  color: #181436;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folio-count {
+  font-size: 0.8rem;
+  color: #52525b;
+}
+
+.folio-card:hover .folio-tab,
+.folio-card:focus-visible .folio-tab {
+  inline-size: 58%;
+}
+
+.folio-card:hover .folio-body,
+.folio-card:focus-visible .folio-body {
+  transform: translate3d(0, -3px, 0);
+  border-color: rgba(67, 56, 202, 0.45);
+  box-shadow: 0 20px 36px -22px rgba(67, 56, 202, 0.42);
+}
+
+.folio-card:hover .folio-sheet,
+.folio-card:focus-visible .folio-sheet {
+  transform: translate3d(0, -4px, 0);
+}
