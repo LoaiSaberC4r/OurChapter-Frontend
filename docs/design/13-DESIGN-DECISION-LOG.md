@@ -115,7 +115,7 @@ Every significant design decision **MUST** be recorded here using the standard s
 
 ### DD-007 — Authentication Experience Concept: The Opening Chapter (The Living Book)
 - **Date:** 2026-12-31
-- **Status:** `Approved` *(conceptual direction approved in `OC-DESIGN-002`; visual implementation pending final PO visual review)*
+- **Status:** `Approved` *(conceptual direction and rendered browser implementation approved by Product Owner on 2026-12-31)*
 - **Context:** Authentication is the first practical Mode A expression of the Living Memories Experience constitution.
 - **Decision:** Adopt *The Opening Chapter* (*The Living Book*) across `/auth/*` (`LivingBookShell`, curved Canvas 2D `PageCurlCanvas`, bespoke silver-foil SVG objects, original synthetic photography under `public/assets/auth/`, Mobile Pocket Journal adaptation, and destination-aware *Enter Your World* / Admin transitions) plus shared `MotionPreferencesService`, `LivingText`, and centralized `ToastService` / `ToastHost`.
 - **Rationale:** Establishes a tangible, emotionally resonant benchmark while keeping forms 100% semantic HTML, preserving all existing auth contracts/security (`ADR 003`), and avoiding heavy third-party animation dependencies.
@@ -138,6 +138,62 @@ Every significant design decision **MUST** be recorded here using the standard s
 - **Approval Source:** Product Owner `OC-DESIGN-002` Task Specification (§27) & execution authorization (`2026-12-31`).
 - **Related References:** [docs/adr/004-localization.md](../adr/004-localization.md), `CONFLICT-01`, `DD-P04`.
 - **Superseded Decision:** Supersedes `DD-P04` and the English fallback clause of `ADR 004`.
+
+### DD-009 — Global Nostalgic Dreamscape Color System (`DD-P01` Resolution)
+- **Date:** 2026-12-31
+- **Status:** `Approved`
+- **Context:** Following visual review of `OC-DESIGN-002` (*The Opening Chapter*), the Product Owner reviewed and approved promoting the Midnight Indigo / Deep Indigo / Royal Violet / Dream Lavender / Pure Paper palette from Authentication-scoped candidate tokens (`DD-PR03`) to the approved global Nostalgic Dreamscape visual palette direction.
+- **Decision:** Adopt the validated Nostalgic Dreamscape palette as OurChapter's approved global color direction: Midnight Indigo (`#292449` / deep backdrop `#141129`–`#0C0A1B`), Deep Indigo (`#4338CA` primary, `8.04:1` on white), Royal Violet (`#7C3AED`), Dream Lavender (`#A5B4FC`), Silver Mist (`#E0E7FF`), Pure Paper surfaces (`#FFFFFF` / `#F4F2FC`), Primary Ink (`#111827`), Muted Ink (`#52525B`), and WCAG 2.2 AA semantic status tones (`#19704B` success, `#B42318` danger, `#925B08` warning). Roll out tokens progressively across newly redesigned surfaces (starting with `OC-DESIGN-002` Auth and `OC-DESIGN-003` Public Landing/Shell) without silently altering unreviewed legacy workspace/admin screens out of scope.
+- **Rationale:** Delivers Modern Nostalgia with high photographic compatibility and verified WCAG 2.2 AA contrast while permanently moving away from the rejected brown-and-beige palette (`DD-R01`).
+- **Alternatives Considered:** Keeping legacy Phase 0–05 brown/beige tokens (`#725448` / `#FAF7F2`, rejected under `DD-R01`); initiating a separate palette exploration before Landing Page work.
+- **Scope:** Global visual identity direction (`docs/design/`, newly designed Mode A surfaces, and future global `src/styles/tokens.scss` migration).
+- **Impact:** Resolves `DD-P01` and establishes visual continuity across Public Landing (`OC-DESIGN-003`), Authentication (`OC-DESIGN-002`), and all upcoming Mode A redesigns.
+- **Approval Source:** Product Owner explicit approval on `2026-12-31` after reviewing rendered `/auth/login`.
+- **Related References:** [04-VISUAL-DESIGN-SYSTEM.md](./04-VISUAL-DESIGN-SYSTEM.md), [01-AUTHENTICATION-EXPERIENCE.md](./experiences/01-AUTHENTICATION-EXPERIENCE.md), `DD-R01`, `DD-PR03`, `DD-P01`, `CONFLICT-02`.
+- **Superseded Decision:** Supersedes `DD-P01`; scheduled to supersede legacy Phase 0–05 palette in `docs/ui-ux/design-system.md` and `docs/adr/editorial-ui.md` as surfaces migrate.
+
+### DD-010 — Global Typography Pairing & Self-Hosted Font Stack (`DD-P02` Resolution)
+- **Date:** 2026-12-31
+- **Status:** `Superseded` *(Arabic display/body families superseded by `DD-011` on `2027-01-01` after Product Owner typography review)*
+- **Context:** Following review of `OC-DESIGN-002`, the Product Owner approved promoting the validated bilingual self-hosted font stack (`DD-PR03`) as OurChapter's global typography pairing.
+- **Decision:** Adopt the self-hosted bilingual font stack across all 11 governed typography roles in [06-LIVING-TYPOGRAPHY.md](./06-LIVING-TYPOGRAPHY.md): `Inter Variable` + `Noto Sans Arabic Variable` (`--body` functional UI/forms/buttons/validation), `Lora Variable` + `Noto Naskh Arabic Variable` + `Amiri` (`--display` / `--editorial` cinematic headings & storytelling), and `Aref Ruqaa` + `Caveat` (`--handwritten` strictly selective emotional quotes & memory captions — never for functional form labels or errors). All fonts remain 100% self-hosted via Fontsource with preserved licenses in `public/licenses/` per `ADR 003` CSP (`font-src 'self'`).
+- **Rationale:** Preserves flawless Arabic connected shaping and generous vertical rhythm while balancing operational clarity with intimate keepsake voice inside `angular.json` budgets.
+- **Alternatives Considered:** External font CDNs (prohibited by `ADR 003`); restricting handwritten accents solely to Authentication.
+- **Scope:** Global typography baseline (`src/styles/typography.scss`, `docs/design/`).
+- **Impact:** Resolves `DD-P02` and enables consistent living typography across Public Landing (`OC-DESIGN-003`) and all future Mode A experiences.
+- **Approval Source:** Product Owner explicit approval on `2026-12-31`.
+- **Related References:** [06-LIVING-TYPOGRAPHY.md](./06-LIVING-TYPOGRAPHY.md), [src/styles/typography.scss](../../src/styles/typography.scss), `DD-PR03`, `DD-P02`.
+- **Superseded Decision:** Supersedes `DD-P02`.
+
+### DD-011 — Upgraded Creative Arabic Typography Pairing: «أناقة شاعرية حالمة» (`El Messiri` + `Tajawal` + `Aref Ruqaa`)
+- **Date:** 2027-01-01
+- **Status:** `Approved` *(font selection approved by Product Owner on `2027-01-01`; npm package installation & global `src/styles/typography.scss` rollout scheduled with `OC-DESIGN-003` implementation)*
+- **Context:** During visual review of both `/auth/login` (`OC-DESIGN-002`) and the live `OC-DESIGN-003` UX prototype, the Product Owner identified that `Noto Sans Arabic` felt overly stiff and utilitarian for OurChapter's creative nostalgic identity, and evaluated 6 curated self-hosted `OFL-1.1` Arabic pairings in a live Typography Tasting Room.
+- **Decision:** Adopt **«أناقة شاعرية حالمة»** as OurChapter's approved global bilingual typography pairing across all 11 roles in [06-LIVING-TYPOGRAPHY.md](./06-LIVING-TYPOGRAPHY.md):
+  - **Cinematic Headings & Editorial (`--display`, `--editorial`):** `Lora Variable` (English) + **`El Messiri Variable`** (`@fontsource-variable/el-messiri`, Arabic) + `Amiri` fallback.
+  - **Functional UI, Body, Forms & Buttons (`--body`):** `Inter Variable` (English) + **`Tajawal`** (`@fontsource/tajawal` weights `400`, `500`, `700`, Arabic) with `Noto Sans Arabic Variable` fallback.
+  - **Selective Handwritten Emotional Accents (`--handwritten`):** `Aref Ruqaa` (Arabic) + `Caveat` (English) — strictly selective, never for form labels or validation messages.
+  All fonts remain 100% self-hosted via Fontsource (`OFL-1.1`) with preserved license notices in `public/licenses/` per `ADR 003` CSP (`font-src 'self'`).
+- **Rationale:** Combines `El Messiri`'s poetic semi-calligraphic modern-nostalgic elegance with `Tajawal`'s warm, smooth, highly legible human proportions — fixing the dry visual tone on both Authentication (`/auth/*`) and Public Landing (`/`), while adding only `~46 KB` of lazy `.woff2` font files (`0 B` added to initial JS bundle).
+- **Alternatives Considered:** Retaining `Noto Sans Arabic` + `Noto Naskh Arabic` (`DD-010`, rejected by PO as too rigid); `Zain` + `Alexandria`; `El Messiri` + `Zain`; `Alexandria` + `Readex Pro`; `Marhey` + `Tajawal`; `Cairo` + `IBM Plex Sans Arabic`.
+- **Scope:** Global `src/styles/typography.scss`, `package.json` (`@fontsource-variable/el-messiri`, `@fontsource/tajawal`), `public/licenses/`, immediately uplifting both `OC-DESIGN-002` (`/auth/*`) and `OC-DESIGN-003` (`/`).
+- **Impact:** Upgrades Arabic visual warmth and typographic craftsmanship across the entire application while preserving WCAG 2.2 AA legibility, intact Arabic ligatures, and `angular.json` budgets.
+- **Approval Source:** Product Owner explicit selection (*«أناقة شاعرية حالمة»*) on `2027-01-01`.
+- **Related References:** [06-LIVING-TYPOGRAPHY.md](./06-LIVING-TYPOGRAPHY.md), [src/styles/typography.scss](../../src/styles/typography.scss), [01-AUTHENTICATION-EXPERIENCE.md](./experiences/01-AUTHENTICATION-EXPERIENCE.md), [02-LANDING-EXPERIENCE.md](./experiences/02-LANDING-EXPERIENCE.md), `DD-010`.
+- **Superseded Decision:** Supersedes `DD-010` Arabic display & body font families.
+
+### DD-012 — Public Landing Experience: The Living Sanctuary Prologue (`OC-DESIGN-003`) & Auth Living Motion Polish
+- **Date:** 2027-01-01
+- **Status:** `Approved` *(conceptual direction, scroll-driven choreography, and interactive sections approved by Product Owner on `2027-01-01`; rendered Angular implementation ready for PO live browser review)*
+- **Context:** The legacy Phase 00 brown/beige landing page (`/`) clashed visually with *The Opening Chapter* (`/auth/*`) and lacked living interactive storytelling connecting visitors to real OurChapter experiences; additionally, the Product Owner requested richer living ambient motion inside `/auth/*`.
+- **Decision:** Implement **Concept A — The Living Sanctuary Prologue (*غرفة الذكريات المضيئة*)** across `PublicShell`, `S01 /` (`LandingPage` + 4 modular interactive sections: Living Timeline, Interactive Memory Book Creator & Curved Page-Turn Reader, Wax-Seal Time Capsule, and Private Sanctuary + Bridge to `/auth/*`), and dignified neutral `S02 /unavailable`. Extract pure Canvas 2D cylindrical `PageCurlOverlay` into `src/app/shared/motion/page-curl.ts` for reuse across Landing and Auth, and enrich `/auth/*` (`LivingBookShell` / `_auth-book.scss`) with subtle pointer-reactive paper candlelight sheen, gentle continuous photo-print breathing & hover elevation, breathing outer page corner, button hover shimmer, and expanded twinkling silver/warm-gold motes.
+- **Rationale:** Creates seamless emotional and visual continuity from `/` into `/auth/*`, respects `ADR 003` (zero anonymous API calls, zero new storage keys), keeps Landing lazy-loaded (`0 B` added to initial JS bundle), and passes WCAG 2.2 AA and `prefers-reduced-motion` gates.
+- **Alternatives Considered:** Concept B (*Interactive Keepsake Desk*, rejected for mobile/zoom clutter); Concept C (*Closed Book Cover Prologue*, rejected for insufficient sensory immersion).
+- **Scope:** `src/app/shared/motion/page-curl.ts`, `src/app/features/auth/{page-curl.ts,living-book-shell.ts}`, `src/styles/{typography.scss,_auth-book.scss}`, `src/app/layouts/public-shell/*`, `public/i18n/{ar,en}/common.json`, `public/licenses/{el-messiri,tajawal}.txt`, `tests/e2e/public.spec.ts`.
+- **Impact:** Upgrades Public entry and Authentication experiences cohesively while leaving `/onboarding`, `/invite`, `/app/*`, and `/admin/*` behavior untouched (benefiting automatically from improved Arabic typography `DD-011`).
+- **Approval Source:** Product Owner iterative review & explicit execution approval on `2027-01-01`.
+- **Related References:** [02-LANDING-EXPERIENCE.md](./experiences/02-LANDING-EXPERIENCE.md), [01-AUTHENTICATION-EXPERIENCE.md](./experiences/01-AUTHENTICATION-EXPERIENCE.md), `DD-009`, `DD-011`.
+- **Superseded Decision:** Supersedes Phase 00 static brown/beige `LandingPage`, `PublicShell`, and `UnavailablePage` presentation.
 
 ---
 
@@ -217,7 +273,7 @@ Every significant design decision **MUST** be recorded here using the standard s
 
 ### DD-PR03 — Authentication Candidate Visual Tokens & Self-Hosted Handwritten Fonts
 - **Date:** 2026-12-31
-- **Status:** `Proposed` *(implemented scoped to `/auth/*` in `OC-DESIGN-002`, pending PO visual review before any global promotion)*
+- **Status:** `Approved` *(visually approved on 2026-12-31 and promoted to global direction via `DD-009` and `DD-010`)*
 - **Context:** `OC-DESIGN-002` (§20–§21) proposes Midnight Indigo (`#292449`), Deep Indigo (`#4338CA`), Royal Violet (`#7C3AED`), and soft white paper (`#FFFFFF`) alongside handwritten fonts (`Aref Ruqaa` for Arabic, `Caveat` for English, plus existing `Amiri`) for The Opening Chapter.
 - **Decision:** Scope the candidate color tokens strictly to `.oc-book-stage` (`src/styles/_auth-book.scss`) and install self-hosted `@fontsource/aref-ruqaa@6.0.0` + `@fontsource/caveat@6.0.2` (SIL OFL licenses archived in `public/licenses/`) for selective handwritten emotional copy without altering global `tokens.scss` or unrelated pages.
 - **Rationale:** Achieves museum-grade Living Book craftsmanship and WCAG 2.2 AA contrast while respecting `DD-P01`/`DD-P02` boundaries until PO reviews the rendered browser experience.
@@ -234,7 +290,7 @@ Every significant design decision **MUST** be recorded here using the standard s
 
 ### DD-P01 — Final Emotional Color System & Palette Tokens
 - **Date:** 2026-12-31
-- **Status:** `Pending`
+- **Status:** `Superseded` *(resolved and superseded by `DD-009` on 2026-12-31)*
 - **Context:** `OC-DESIGN-001` (§8.2, §23) explicitly prohibits establishing final color tokens during this governance task.
 - **Decision:** Deferred to a dedicated future visual identity/token task subject to Product Owner approval.
 - **Rationale:** Requires multi-concept palette exploration, photography compatibility testing, and WCAG 2.2 AA contrast verification in light/dark contexts.
@@ -247,7 +303,7 @@ Every significant design decision **MUST** be recorded here using the standard s
 
 ### DD-P02 — Final Typography Pairing & Font Families
 - **Date:** 2026-12-31
-- **Status:** `Pending`
+- **Status:** `Superseded` *(resolved and superseded by `DD-010` on 2026-12-31)*
 - **Context:** `OC-DESIGN-001` (§8.3, §23) explicitly prohibits approving final font families or installing font packages during this task.
 - **Decision:** Deferred to a dedicated future typography selection task covering all 11 typography roles in Arabic and English, with self-hosted license verification (`ADR 003` CSP `font-src 'self'`).
 - **Rationale:** Ensures Arabic & Latin font pairing is validated together in browser across shaping, diacritics, weights, and bundle budgets.
@@ -327,7 +383,12 @@ Every significant design decision **MUST** be recorded here using the standard s
 
 ## 6. Superseded Decisions
 
-*None yet.* Once future Product Owner approvals establish replacement visual tokens (`DD-P01`), typography (`DD-P02`), or updated runtime localization defaults (`DD-P04`), superseded records and cross-links to historical Phase 0–05 decisions (`docs/adr/editorial-ui.md`, `docs/ui-ux/design-system.md`, `docs/adr/004-localization.md`) **MUST** be recorded here without deleting historical context.
+| Superseded ID / Historical Record | Replaced By | Date | Notes |
+| --- | --- | --- | --- |
+| `DD-P04` & English anonymous fallback clause of [docs/adr/004-localization.md](../adr/004-localization.md) | `DD-008` | 2026-12-31 | Anonymous default language switched to Arabic (`ar`, RTL). |
+| `DD-P01` (Deferred Color Tokens) | `DD-009` | 2026-12-31 | Midnight Indigo / Deep Indigo / Royal Violet / Pure Paper palette approved globally; phased rollout replaces legacy Phase 0–05 brown/beige baseline (`docs/ui-ux/design-system.md`, `docs/adr/editorial-ui.md`) per authorized surface. |
+| `DD-P02` (Deferred Typography Pairing) | `DD-010` → `DD-011` | 2027-01-01 | Upgraded to self-hosted `El Messiri Variable` (Arabic headings/editorial) + `Tajawal` (Arabic body/UI) + `Aref Ruqaa` (handwritten) paired with `Lora Variable` + `Inter Variable` + `Caveat`. |
+| `DD-010` (`Noto Sans Arabic` / `Noto Naskh Arabic` primary Arabic roles) | `DD-011` | 2027-01-01 | Replaced by poetic `El Messiri Variable` + warm `Tajawal` after Product Owner review of `/auth/login` and live Typography Tasting Room. |
 
 ---
 
@@ -337,8 +398,8 @@ Per §5 and §20, no business, security, or architectural contradiction has been
 
 | Conflict ID | Conflicting Sources | Concrete Impact | Safe Current Posture (`OC-DESIGN-001`) | Decision Needed |
 | --- | --- | --- | --- | --- |
-| **CONFLICT-01** | `OC-DESIGN-001` §6.11 (*Arabic is the default application language*) vs. [docs/adr/004-localization.md](../adr/004-localization.md) & [src/app/core/i18n/i18n.ts](../../src/app/core/i18n/i18n.ts) (anonymous fallback to `'en'`) | Anonymous first-time visitors on non-Arabic browsers currently land in English; changing fallback affects runtime behavior and E2E tests | Design constitution sets Arabic First; runtime code & `ADR 004` preserved untouched | PO decision on `DD-P04` |
-| **CONFLICT-02** | `OC-DESIGN-001` §6.4/§8.2 (rejects generic brown-and-beige aesthetic) vs. [docs/ui-ux/design-system.md](../ui-ux/design-system.md), [docs/adr/editorial-ui.md](../adr/editorial-ui.md) & [src/styles/tokens.scss](../../src/styles/tokens.scss) (active brown/paper palette `#725448`/`#FAF7F2`) | Existing implemented screens still use the Phase 0–05 Modern Editorial brown/paper palette while future redesigns reject it | Preserve `docs/ui-ux/design-system.md` & `tokens.scss` untouched as Tier 9 Current Implemented Baseline until replacement tokens are approved | PO approval of future `DD-P01` & `DD-P02` |
+| **CONFLICT-01** | `OC-DESIGN-001` §6.11 (*Arabic is the default application language*) vs. [docs/adr/004-localization.md](../adr/004-localization.md) & [src/app/core/i18n/i18n.ts](../../src/app/core/i18n/i18n.ts) (anonymous fallback to `'en'`) | Anonymous first-time visitors on non-Arabic browsers previously landed in English | **Resolved via `DD-008`** (`preferred()` defaults to `'ar'`, `ADR 004` updated) | Closed |
+| **CONFLICT-02** | `OC-DESIGN-001` §6.4/§8.2 (rejects generic brown-and-beige aesthetic) vs. [docs/ui-ux/design-system.md](../ui-ux/design-system.md), [docs/adr/editorial-ui.md](../adr/editorial-ui.md) & [src/styles/tokens.scss](../../src/styles/tokens.scss) (active brown/paper palette `#725448`/`#FAF7F2`) | Legacy un-redesigned workspace/admin screens still reference Phase 0–05 `tokens.scss` while new Mode A surfaces use the approved Nostalgic Dreamscape palette | **Direction resolved via `DD-009` & `DD-010`**; roll out progressively per authorized surface (`OC-DESIGN-002` Auth, `OC-DESIGN-003` Public Landing/Shell) until global `tokens.scss` migration is scheduled | Phased rollout tracked |
 | **CONFLICT-03** | `OC-DESIGN-001` §8.12 (respect user sound preferences if ever added) vs. [docs/security/session-and-data-lifecycle.md](../security/session-and-data-lifecycle.md) (`ADR 003`: `oc.locale` is the sole persistent browser preference) | Storing new UI preferences in `localStorage` would violate `ADR 003` | Subordinate sound philosophy to `ADR 003`; authorize zero new audio features or storage keys | PO + security review (`DD-P05`) only if sound is ever scoped |
 | **CONFLICT-04** | `OC-DESIGN-001` §8.3–§8.6 (cinematic motion, living typography, atmosphere) vs. [docs/adr/001-stack-and-boundaries.md](../adr/001-stack-and-boundaries.md) & [angular.json](../../angular.json) (`750 kB`/`1 MB` initial & `10 kB`/`18 kB` component style budgets; self-hosted CSP `font-src 'self'`) | Heavy motion libraries, extra font weights, or verbose component SCSS could fail CI budgets or CSP | Embed `angular.json` budgets, CSP self-hosting, and POC gate directly into `04`, `05`, `06`, `10`, `11` | Ongoing enforcement in Step 10 & `DD-P02`/`DD-P03` |
 | **CONFLICT-05** | `OC-DESIGN-001` §14/§25 (essential, proportional tests; no app tests for docs-only tasks) vs. root [AGENTS.md](../../AGENTS.md) baseline (`npm ci`, `npm run verify`, audits, live tests before changing behavior) | Risk of ambiguity on when full `npm run verify` applies vs. docs-only or proportional new test authoring | Preserved all existing `AGENTS.md` engineering rules verbatim; clarified that docs-only tasks run doc verification while behavior changes keep `npm run verify` + essential (non-bloated) new tests | PO confirmation during `OC-DESIGN-001` review |

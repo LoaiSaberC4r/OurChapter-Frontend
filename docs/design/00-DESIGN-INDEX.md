@@ -121,7 +121,8 @@ If an agent discovers a contradiction between any layers (for example, between t
 | Area | Status | Notes |
 | --- | --- | --- |
 | Design Constitution & Governance (`docs/design/00`–`14`, templates) | `Approved` (`DD-P06`, PR #11 merged on `main`) | Approved baseline governing all Mode A/B/C frontend experience work. |
-| Authentication Experience (`01-AUTHENTICATION-EXPERIENCE.md`) | `Implemented — Ready for Product Owner Visual Review` | First practical Mode A expression (*The Opening Chapter — The Living Book*) under `OC-DESIGN-002`. |
-| Final Global Color Tokens & Font Families | `Pending` (`DD-P01`, `DD-P02`) | Candidate Midnight Indigo / Royal Violet palette and `Aref Ruqaa`/`Caveat` handwritten fonts are scoped to Authentication pending global promotion approval. |
+| Authentication Experience (`01-AUTHENTICATION-EXPERIENCE.md`) | `Approved & Implemented` (`DD-007`, PR #12 merged on `main`) | First practical Mode A expression (*The Opening Chapter — The Living Book*) visually approved by Product Owner on `2026-12-31`. |
+| Public Landing Experience (`02-LANDING-EXPERIENCE.md`) | `Implemented — Ready for Product Owner Live Review` (`OC-DESIGN-003`, `DD-012`) | Mode A *The Living Sanctuary Prologue* across `S01 /`, `PublicShell`, and `S02 /unavailable` + global `El Messiri`/`Tajawal` typography (`DD-011`) + Auth living motion polish. |
+| Global Color Tokens & Font Families | `Approved` (`DD-009`, `DD-011`) | Midnight Indigo / Deep Indigo / Royal Violet / Pure Paper palette (`DD-009`) and creative bilingual font stack `El Messiri Variable` + `Tajawal` + `Aref Ruqaa` / `Lora Variable` + `Inter Variable` + `Caveat` (`DD-011`) approved globally. |
 | Motion Engine / Animation Libraries | `Approved (Native-First)` (`DD-P03`) | Native CSS 3D + WAAPI + Canvas 2D curved page curl validated with zero external animation libraries. |
-| Active Conflicts Requiring PO Decision | `Resolved: CONFLICT-01 (DD-P04)` / `Open: CONFLICT-02..05` | Arabic-first default approved under `OC-DESIGN-002`; remaining items tracked in [13-DESIGN-DECISION-LOG.md](./13-DESIGN-DECISION-LOG.md). |
+| Active Conflicts Requiring PO Decision | `Resolved: CONFLICT-01 (DD-008), CONFLICT-02 direction (DD-009/DD-010)` / `Open: CONFLICT-03..06` | Remaining items tracked in [13-DESIGN-DECISION-LOG.md](./13-DESIGN-DECISION-LOG.md). |

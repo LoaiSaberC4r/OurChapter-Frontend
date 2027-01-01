@@ -1,0 +1,306 @@
+.sanc-inner {
+  inline-size: min(72rem, 100%);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+  display: grid;
+  gap: clamp(2.25rem, 5vw, 3.5rem);
+}
+
+.sanc-card {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(1.5rem, 3.2vw, 2.75rem);
+  padding: clamp(1.5rem, 3.5vw, 2.65rem);
+  border-radius: 1.75rem;
+  background: rgb(255 255 255 / 4.5%);
+  border: 1px solid rgb(224 231 255 / 18%);
+  align-items: start;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sanc-reveal {
+    transform: translate3d(0, 24px, 0) scale(0.98);
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sanc-d1 {
+    transition-delay: 0ms;
+  }
+  .sanc-d2 {
+    transition-delay: 65ms;
+  }
+  .sanc-inner.is-inview .sanc-reveal {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  .sanc-wave {
+    transform: translate3d(0, 28px, 0) scale(0.97);
+    transition:
+      transform 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--w-delay, 0ms),
+      background-color 220ms ease,
+      border-color 220ms ease,
+      box-shadow 220ms ease;
+  }
+  .sanc-inner.is-inview .sanc-wave {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.sanc-intro {
+  display: grid;
+  gap: 1rem;
+}
+
+.sanc-crest {
+  inline-size: 3.15rem;
+  block-size: 3.15rem;
+  border-radius: 1rem;
+  background: rgb(99 102 241 / 22%);
+  border: 1px solid rgb(165 180 252 / 38%);
+  display: grid;
+  place-items: center;
+}
+
+.sanc-intro h2 {
+  margin: 0;
+  font-family: var(--editorial);
+  font-size: clamp(1.55rem, 2.8vw, 2.15rem);
+  color: #ffffff;
+}
+
+.sanc-desc {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.85;
+  color: #d5d2ee;
+}
+
+.sanc-privacy {
+  border-radius: 1rem;
+  background: rgb(20 17 41 / 72%);
+  border: 1px solid rgb(165 180 252 / 30%);
+  padding: 0.75rem 1rem;
+}
+
+.sanc-privacy summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-block-size: 2.75rem;
+  color: #e0e7ff;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.sanc-privacy summary::-webkit-details-marker {
+  display: none;
+}
+
+.sanc-summary-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.sanc-chevron {
+  transition: transform 200ms ease;
+}
+
+.sanc-privacy[open] .sanc-chevron {
+  transform: rotate(180deg);
+}
+
+.sanc-privacy p {
+  margin: 0.55rem 0 0.2rem;
+  font-size: 0.9rem;
+  line-height: 1.85;
+  color: #e0e7ff;
+}
+
+.sanc-pillars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.sanc-pillar {
+  padding: 1.25rem;
+  border-radius: 1.15rem;
+  background: rgb(255 255 255 / 4%);
+  border: 1px solid rgb(224 231 255 / 15%);
+  display: grid;
+  gap: 0.45rem;
+}
+
+.sanc-pillar:hover {
+  background: rgb(129 140 248 / 12%);
+  border-color: rgb(165 180 252 / 42%);
+  box-shadow: 0 14px 30px rgb(5 4 15 / 42%);
+}
+
+.sanc-pillar h3 {
+  margin: 0;
+  font-family: var(--editorial);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.sanc-pillar p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.8;
+  color: #d5d2ee;
+}
+
+.sanc-bridge {
+  position: relative;
+  border-radius: 1.85rem;
+  padding: clamp(2.25rem, 5vw, 3.75rem) clamp(1.25rem, 4vw, 2.5rem);
+  text-align: center;
+  background: linear-gradient(
+    145deg,
+    rgb(41 36 73 / 95%) 0%,
+    rgb(28 23 59 / 95%) 52%,
+    rgb(18 15 38 / 96%) 100%
+  );
+  border: 1px solid rgb(224 231 255 / 26%);
+  box-shadow: 0 28px 60px rgb(5 4 15 / 65%);
+  overflow: hidden;
+  will-change: transform;
+}
+
+.sanc-bridge-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 0%, rgb(165 180 252 / 24%), transparent 66%);
+  pointer-events: none;
+}
+
+.sanc-bridge-inner {
+  position: relative;
+  z-index: 2;
+  max-inline-size: 36rem;
+  margin-inline: auto;
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+}
+
+.sanc-closing-book {
+  display: inline-flex;
+  filter: drop-shadow(0 16px 26px rgb(6 5 18 / 55%));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sanc-closing-book {
+    animation: sanc-levitate 5.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes sanc-levitate {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-7px);
+  }
+}
+
+.sanc-bridge-inner h2 {
+  margin: 0;
+  font-family: var(--editorial);
+  font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+  color: #ffffff;
+}
+
+.sanc-bridge-whisper {
+  margin: 0;
+  font-family: var(--handwritten);
+  font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+  color: #e0e7ff;
+  line-height: 1.7;
+}
+
+.sanc-bridge-cta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.85rem;
+  padding-block-start: 0.5rem;
+}
+
+.sanc-btn-primary,
+.sanc-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 3rem;
+  padding: 0.7rem 1.65rem;
+  border-radius: 0.85rem;
+  text-decoration: none;
+  font-size: 1rem;
+  font-weight: 700;
+  transition:
+    transform 180ms ease,
+    box-shadow 220ms ease,
+    background-color 180ms ease;
+}
+
+.sanc-btn-primary {
+  background: linear-gradient(135deg, #4338ca 0%, #7c3aed 100%);
+  color: #ffffff;
+  box-shadow: 0 12px 28px rgb(67 56 202 / 46%);
+}
+
+.sanc-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgb(124 58 237 / 54%);
+}
+
+.sanc-btn-ghost {
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(224 231 255 / 32%);
+  color: #f8f7ff;
+}
+
+.sanc-btn-ghost:hover {
+  background: rgb(165 180 252 / 18%);
+  border-color: rgb(165 180 252 / 60%);
+}
+
+.sanc-privacy summary:focus-visible,
+.sanc-btn-primary:focus-visible,
+.sanc-btn-ghost:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 3px;
+}
+
+@media (max-width: 960px) {
+  .sanc-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 639px) {
+  .sanc-pillars {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sanc-card,
+  .sanc-bridge,
+  .sanc-bridge-glow,
+  .sanc-closing-book,
+  .sanc-reveal,
+  .sanc-wave {
+    transform: none;
+    clip-path: none;
+    animation: none;
+    transition: none;
+  }
+}

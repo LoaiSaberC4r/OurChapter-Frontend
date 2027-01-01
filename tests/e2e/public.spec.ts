@@ -61,3 +61,30 @@ for (const lang of ['en', 'ar'])
       .analyze();
     expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
   });
+test('living landing interactive timeline, memory book, time capsule and auth bridge', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('landing-tl-1').click();
+  await expect(page.getByTestId('landing-tl-1')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('landing-tl-fav').click();
+  await expect(page.getByTestId('landing-tl-fav')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByTestId('landing-book-theme-print').click();
+  await expect(page.getByTestId('landing-book-theme-print')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByTestId('landing-book-next').click();
+  await page.getByTestId('landing-book-corner').click();
+
+  await page.getByTestId('landing-capsule-opt-1').click();
+  await page.getByTestId('landing-capsule-seal').click();
+  await expect(page.getByTestId('landing-capsule-reset')).toBeVisible();
+  await page.getByTestId('landing-capsule-reset').click();
+  await expect(page.getByTestId('landing-capsule-seal')).toBeVisible();
+
+  await page.locator('oc-landing a[href="/auth/login"]').first().click();
+  await expect(page).toHaveURL(/\/auth\/login$/);
+  await expect(page.locator('oc-login-page h1')).toBeVisible();
+});

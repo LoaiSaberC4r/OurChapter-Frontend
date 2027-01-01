@@ -54,4 +54,5 @@ Every experience specification **MUST** display an explicit status at the top of
 
 | Experience Spec | Screen IDs | Surface Tier | Status | Decision Log ID |
 | --- | --- | --- | --- | --- |
-| [01-AUTHENTICATION-EXPERIENCE.md](./01-AUTHENTICATION-EXPERIENCE.md) — *The Opening Chapter (The Living Book)* | `S03`–`S06` (`/auth/*`) | Tier 1 — Signature | `Implemented — Pending PO Visual Review` | `DD-007`, `DD-PR03` |
+| [01-AUTHENTICATION-EXPERIENCE.md](./01-AUTHENTICATION-EXPERIENCE.md) — *The Opening Chapter (The Living Book)* | `S03`–`S06` (`/auth/*`) | Tier 1 — Signature | `Approved & Implemented` | `DD-007`, `DD-009`, `DD-010` |
+| [02-LANDING-EXPERIENCE.md](./02-LANDING-EXPERIENCE.md) — *The Living Sanctuary Prologue (غرفة الذكريات المضيئة)* | `S01` (`/`), `S02` (`/unavailable`), `PublicShell` | Tier 1 — Signature (`S01`) / Tier 3 — Utility (`S02`) | `Implemented — Ready for Product Owner Live Review` | `DD-011`, `DD-012` |

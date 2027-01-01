@@ -1,0 +1,141 @@
+:host {
+  /* Approved Nostalgic Dreamscape dark sanctuary tokens (DD-009) scoped to PublicShell */
+  --bg: #0c0a1b;
+  --surface: #1d183b;
+  --surface-alt: rgb(255 255 255 / 10%);
+  --text: #f8f7ff;
+  --muted: #d5d2ee;
+  --primary: #e0e7ff;
+  --on-primary: #141129;
+  --border: rgb(224 231 255 / 18%);
+  --focus: #a5b4fc;
+
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100svh;
+  background: #0c0a1b;
+  color: #f8f7ff;
+}
+
+.pub-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 40;
+  background: rgb(16 13 36 / 82%);
+  backdrop-filter: blur(14px);
+  border-block-end: 1px solid rgb(224 231 255 / 16%);
+}
+
+.pub-header-inner {
+  inline-size: min(72rem, 100%);
+  margin-inline: auto;
+  padding: 0.75rem var(--gutter);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.pub-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-block-size: var(--target);
+  text-decoration: none;
+  color: #ffffff;
+  font-family: var(--editorial);
+  font-size: clamp(1.2rem, 2.4vw, 1.45rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.pub-nav {
+  display: flex;
+  align-items: center;
+  gap: 1.35rem;
+}
+
+.pub-nav a {
+  color: #d5d2ee;
+  text-decoration: none;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  min-block-size: var(--target);
+  display: inline-flex;
+  align-items: center;
+  transition: color 180ms ease;
+}
+
+.pub-nav a:hover {
+  color: #ffffff;
+}
+
+.pub-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.pub-btn-ghost,
+.pub-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--target);
+  padding: 0.5rem 1.05rem;
+  border-radius: 0.75rem;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 700;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+
+.pub-btn-ghost {
+  background: rgb(255 255 255 / 7%);
+  border: 1px solid rgb(224 231 255 / 26%);
+  color: #f8f7ff;
+}
+
+.pub-btn-ghost:hover {
+  background: rgb(165 180 252 / 18%);
+  border-color: rgb(165 180 252 / 56%);
+}
+
+.pub-btn-primary {
+  background: linear-gradient(135deg, #4338ca 0%, #7c3aed 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgb(67 56 202 / 40%);
+}
+
+.pub-btn-primary:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.pub-brand:focus-visible,
+.pub-nav a:focus-visible,
+.pub-btn-ghost:focus-visible,
+.pub-btn-primary:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 3px;
+}
+
+.pub-main {
+  flex: 1;
+}
+
+@media (max-width: 960px) {
+  .pub-nav {
+    display: none;
+  }
+}
+
+@media (max-width: 540px) {
+  .pub-hide-xs {
+    display: none;
+  }
+}

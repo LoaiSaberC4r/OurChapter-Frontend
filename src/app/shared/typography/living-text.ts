@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { MotionPreferencesService } from '../motion/motion';
 
 /**
@@ -15,20 +15,22 @@ import { MotionPreferencesService } from '../motion/motion';
   host: {
     class: 'oc-living-text',
     '[attr.data-variant]': 'variant()',
-    '[attr.data-reveal]': 'motion.reduced() ? "none" : reveal()',
+    '[attr.data-reveal]': 'effectiveReveal()',
     '[attr.data-dir]': 'motion.isRtl() ? "rtl" : "ltr"',
     '[style.--oc-ink-delay]': 'delayMs() + "ms"',
   },
   template: `
-    @switch (tag()) {
-      @case ('blockquote') {
-        <blockquote class="oc-living-inner">{{ text() }}</blockquote>
-      }
-      @case ('span') {
-        <span class="oc-living-inner">{{ text() }}</span>
-      }
-      @default {
-        <p class="oc-living-inner">{{ text() }}</p>
+    @for (token of renderToken(); track token) {
+      @switch (tag()) {
+        @case ('blockquote') {
+          <blockquote class="oc-living-inner">{{ text() }}</blockquote>
+        }
+        @case ('span') {
+          <span class="oc-living-inner">{{ text() }}</span>
+        }
+        @default {
+          <p class="oc-living-inner">{{ text() }}</p>
+        }
       }
     }
   `,
@@ -63,45 +65,44 @@ import { MotionPreferencesService } from '../motion/motion';
     }
     @media (prefers-reduced-motion: no-preference) {
       :host([data-reveal='ink']) .oc-living-inner {
-        animation: oc-ink-reveal-ltr 580ms cubic-bezier(0.22, 1, 0.36, 1) var(--oc-ink-delay, 0ms)
-          forwards;
+        animation: oc-ink-reveal-ltr 760ms cubic-bezier(0.22, 1, 0.36, 1) var(--oc-ink-delay, 0ms)
+          both;
       }
       :host([data-reveal='ink'][data-dir='rtl']) .oc-living-inner {
         animation-name: oc-ink-reveal-rtl;
       }
       :host([data-reveal='rise']) .oc-living-inner {
-        animation: oc-living-rise 480ms cubic-bezier(0.22, 1, 0.36, 1) var(--oc-ink-delay, 0ms)
-          forwards;
+        animation: oc-living-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) var(--oc-ink-delay, 0ms) both;
       }
     }
     @keyframes oc-ink-reveal-rtl {
       0% {
         clip-path: inset(0 0 0 100%);
-        opacity: 0.2;
+        transform: translate3d(14px, 0, 0);
       }
       100% {
         clip-path: inset(0 0 0 0);
-        opacity: 1;
+        transform: translate3d(0, 0, 0);
       }
     }
     @keyframes oc-ink-reveal-ltr {
       0% {
         clip-path: inset(0 100% 0 0);
-        opacity: 0.2;
+        transform: translate3d(-14px, 0, 0);
       }
       100% {
         clip-path: inset(0 0 0 0);
-        opacity: 1;
+        transform: translate3d(0, 0, 0);
       }
     }
     @keyframes oc-living-rise {
       0% {
-        opacity: 0;
-        transform: translateY(10px);
+        clip-path: inset(100% 0 0 0);
+        transform: translate3d(0, 18px, 0);
       }
       100% {
-        opacity: 1;
-        transform: translateY(0);
+        clip-path: inset(0 0 0 0);
+        transform: translate3d(0, 0, 0);
       }
     }
   `,
@@ -113,4 +114,11 @@ export class LivingText {
   readonly reveal = input<'ink' | 'rise' | 'none'>('ink');
   readonly delayMs = input(0);
   readonly tag = input<'p' | 'span' | 'blockquote'>('p');
+  readonly replayKey = input(0);
+
+  protected readonly effectiveReveal = computed(() =>
+    this.motion.reduced() ? 'none' : this.reveal(),
+  );
+
+  protected readonly renderToken = computed(() => [`${this.replayKey()}:${this.text()}`]);
 }

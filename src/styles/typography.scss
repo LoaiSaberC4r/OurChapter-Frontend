@@ -14,6 +14,35 @@
 @include local-font('Noto Naskh Arabic Variable', 'noto-naskh-arabic', 'arabic');
 
 @font-face {
+  font-family: 'El Messiri Variable';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('@fontsource-variable/el-messiri/files/el-messiri-arabic-wght-normal.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'Tajawal';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/tajawal/files/tajawal-arabic-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Tajawal';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/tajawal/files/tajawal-arabic-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Tajawal';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource/tajawal/files/tajawal-arabic-700-normal.woff2') format('woff2');
+}
+@font-face {
   font-family: 'Amiri';
   font-style: normal;
   font-weight: 400;
@@ -36,10 +65,12 @@
 }
 
 :root {
-  --body: 'Inter Variable', 'Noto Sans Arabic Variable', system-ui, sans-serif;
-  --display: 'Lora Variable', 'Noto Naskh Arabic Variable', Georgia, serif;
-  --editorial: 'Lora Variable', 'Amiri', 'Noto Naskh Arabic Variable', Georgia, serif;
-  --handwritten: 'Aref Ruqaa', 'Caveat', 'Amiri', 'Lora Variable', Georgia, serif;
+  --body: 'Inter Variable', 'Tajawal', 'Noto Sans Arabic Variable', system-ui, sans-serif;
+  --display:
+    'Lora Variable', 'El Messiri Variable', 'Amiri', 'Noto Naskh Arabic Variable', Georgia, serif;
+  --editorial:
+    'Lora Variable', 'El Messiri Variable', 'Amiri', 'Noto Naskh Arabic Variable', Georgia, serif;
+  --handwritten: 'Aref Ruqaa', 'Caveat', 'El Messiri Variable', 'Lora Variable', Georgia, serif;
 }
 body {
   font: 1rem/1.6 var(--body);

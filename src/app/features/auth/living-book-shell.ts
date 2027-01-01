@@ -52,7 +52,10 @@ const CHAPTER_BADGE: Record<AuthChapter, MessageKey> = {
     '[attr.data-world]': 'book.worldTransition()',
     '[style.--oc-lx]': 'lightX() + "%"',
     '[style.--oc-ly]': 'lightY() + "%"',
+    '[style.--oc-px]': 'pointerX()',
+    '[style.--oc-py]': 'pointerY()',
     '(pointermove)': 'onPointerMove($event)',
+    '(pointerleave)': 'onPointerLeave()',
   },
   template: `
     <a class="oc-skip" href="#main">{{ 'common.skip' | t }}</a>
@@ -64,6 +67,9 @@ const CHAPTER_BADGE: Record<AuthChapter, MessageKey> = {
         <span class="oc-mote oc-mote-3"></span>
         <span class="oc-mote oc-mote-4"></span>
         <span class="oc-mote oc-mote-5"></span>
+        <span class="oc-mote oc-mote-6"></span>
+        <span class="oc-mote oc-mote-7"></span>
+        <span class="oc-mote oc-mote-8"></span>
       </div>
     }
 
@@ -119,6 +125,9 @@ const CHAPTER_BADGE: Record<AuthChapter, MessageKey> = {
         }
 
         <div class="oc-paper-stack">
+          @if (motion.ambientActive()) {
+            <div class="oc-paper-ambient-sheen" aria-hidden="true"></div>
+          }
           @if (sweepActive()) {
             <div class="oc-paper-sweep" aria-hidden="true"></div>
           }
@@ -181,6 +190,8 @@ export class LivingBookShell implements OnInit {
 
   protected readonly lightX = signal(72);
   protected readonly lightY = signal(24);
+  protected readonly pointerX = signal(0);
+  protected readonly pointerY = signal(0);
   protected readonly awakeningActive = signal(false);
   protected readonly ribbonSettling = signal(false);
   protected readonly sweepActive = signal(false);
@@ -230,11 +241,25 @@ export class LivingBookShell implements OnInit {
   }
 
   protected onPointerMove(event: PointerEvent) {
-    if (!this.motion.ambientActive() || typeof window === 'undefined' || !window.innerWidth) return;
-    const x = Math.round((event.clientX / window.innerWidth) * 100);
-    const y = Math.round((event.clientY / window.innerHeight) * 100);
-    this.lightX.set(x);
-    this.lightY.set(y);
+    if (
+      !this.motion.ambientActive() ||
+      event.pointerType !== 'mouse' ||
+      typeof window === 'undefined' ||
+      !window.innerWidth
+    ) {
+      return;
+    }
+    const rx = event.clientX / window.innerWidth;
+    const ry = event.clientY / window.innerHeight;
+    this.lightX.set(Math.round(rx * 100));
+    this.lightY.set(Math.round(ry * 100));
+    this.pointerX.set(Math.round((rx - 0.5) * 200) / 100);
+    this.pointerY.set(Math.round((ry - 0.5) * 200) / 100);
+  }
+
+  protected onPointerLeave() {
+    this.pointerX.set(0);
+    this.pointerY.set(0);
   }
 
   private triggerSweep() {
