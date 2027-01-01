@@ -23,16 +23,18 @@ export type PhotoUploadStatus =
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="uploader oc-stack">
-      <div class="preview-frame">
-        @if (previewSource(); as src) {
-          <img [src]="src" [alt]="previewAlt()" (error)="failedUrl.set(src)" />
-        } @else {
-          <div class="placeholder oc-stack">
-            <svg lucideImage [size]="36" aria-hidden="true"></svg>
-            <small>{{ emptyLabel() }}</small>
-          </div>
-        }
-      </div>
+      @if (showPreview()) {
+        <div class="preview-frame">
+          @if (previewSource(); as src) {
+            <img [src]="src" [alt]="previewAlt()" (error)="failedUrl.set(src)" />
+          } @else {
+            <div class="placeholder oc-stack">
+              <svg lucideImage [size]="36" aria-hidden="true"></svg>
+              <small>{{ emptyLabel() }}</small>
+            </div>
+          }
+        </div>
+      }
 
       <oc-picker
         [label]="pickerLabel()"
@@ -109,6 +111,7 @@ export type PhotoUploadStatus =
 })
 export class PhotoUploader {
   readonly preview = input('');
+  readonly showPreview = input(true);
   readonly previewAlt = input.required<string>();
   readonly emptyLabel = input.required<string>();
   readonly pickerLabel = input.required<string>();

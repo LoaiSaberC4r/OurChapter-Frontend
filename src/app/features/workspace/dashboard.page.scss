@@ -1,67 +1,108 @@
 .sanctuary-home {
   display: grid;
-  gap: clamp(1.4rem, 3vw, 2.25rem);
+  gap: clamp(1.6rem, 3.2vw, 2.45rem);
   min-inline-size: 0;
+  color: #f8f7ff;
 }
 
 .sanctuary-topbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
+  gap: 0.9rem;
+}
+
+.topbar-head {
+  display: flex;
+  align-items: center;
   gap: 0.85rem;
+  min-inline-size: 0;
 }
 
 .topbar-copy {
   display: grid;
-  gap: 0.15rem;
+  gap: 0.12rem;
 }
 
 .topbar-copy h1 {
   margin: 0;
   font-family: var(--display);
-  color: #181436;
+  color: #ffffff;
 }
 
 .topbar-whisper {
-  color: #4338ca;
-  font-size: 1.12rem;
+  color: #fde68a;
+  font-size: 1.08rem;
+}
+
+.twilight-refresh-btn {
+  --surface: rgba(255, 255, 255, 0.08);
+  --surface-alt: rgba(124, 58, 237, 0.28);
+  --text: #f8f7ff;
+  --primary: #f8f7ff;
+  --control-outline: rgba(199, 210, 254, 0.34);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(199, 210, 254, 0.28);
+  color: #f8f7ff;
+}
+
+.twilight-refresh-btn:hover {
+  background: rgba(124, 58, 237, 0.26);
+  border-color: rgba(253, 230, 138, 0.55);
+}
+
+.twilight-refresh-btn:hover .refresh-ic {
+  transform: rotate(180deg);
+}
+
+.refresh-ic {
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .signals-zone {
   display: grid;
-  gap: 0.9rem;
+  gap: 0.95rem;
 }
 
 /* Living Wax-Seal Time Capsule Beacon */
 .capsule-beacon {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.95rem;
-  padding: 0.95rem 1.2rem;
-  border-radius: 1.25rem;
-  background: linear-gradient(135deg, #1d1646 0%, #34216e 56%, #1c1542 100%);
+  padding: 1rem 1.25rem;
+  border-radius: 1.3rem;
+  background: linear-gradient(
+    135deg,
+    rgba(35, 24, 82, 0.92) 0%,
+    rgba(61, 35, 118, 0.88) 54%,
+    rgba(24, 18, 56, 0.94) 100%
+  );
   border: 1px solid rgba(253, 230, 138, 0.45);
-  box-shadow: 0 20px 40px -24px rgba(24, 16, 70, 0.72);
+  box-shadow: 0 22px 44px -24px rgba(3, 1, 16, 0.9);
   color: #ffffff;
   text-decoration: none;
   transition:
-    transform 200ms ease,
-    border-color 200ms ease;
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    box-shadow 220ms ease;
 }
 
 .capsule-beacon:hover {
   transform: translate3d(0, -2px, 0);
   border-color: #fde68a;
+  box-shadow: 0 26px 48px -22px rgba(253, 230, 138, 0.28);
 }
 
 .wax-seal-wrap {
   position: relative;
   display: grid;
   place-items: center;
-  inline-size: 3rem;
-  block-size: 3rem;
+  inline-size: 3.1rem;
+  block-size: 3.1rem;
   flex-shrink: 0;
 }
 
@@ -88,7 +129,7 @@
 
 .capsule-beacon .beacon-text strong {
   font-family: var(--display);
-  font-size: 1.05rem;
+  font-size: 1.06rem;
   color: #fef3c7;
 }
 
@@ -98,123 +139,180 @@
 }
 
 .beacon-cta {
-  padding: 0.45rem 0.95rem;
+  padding: 0.45rem 0.98rem;
   min-block-size: var(--target);
   display: inline-flex;
   align-items: center;
   border-radius: 0.85rem;
   background: #fde68a;
-  color: #181436;
+  color: #161233;
   font-weight: 700;
   font-size: 0.88rem;
 }
 
-/* Dignified Recovery Trust Notice */
+/* Dignified Twilight Recovery Trust Notice */
 .recovery-beacon {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.85rem;
-  padding: 0.85rem 1.1rem;
-  border-radius: 1.1rem;
-  background: #fffbeb;
-  border: 1px solid rgba(146, 91, 8, 0.35);
-  border-inline-start: 4px solid #925b08;
-  color: #181436;
+  padding: 0.9rem 1.15rem;
+  border-radius: 1.15rem;
+  background: linear-gradient(135deg, rgba(66, 42, 16, 0.52), rgba(26, 19, 54, 0.88));
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  border-inline-start: 4px solid #fbbf24;
+  color: #fef3c7;
   text-decoration: none;
 }
 
 .recovery-icon {
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
+  inline-size: 2.55rem;
+  block-size: 2.55rem;
   border-radius: 50%;
-  background: #fef3c7;
-  color: #925b08;
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: #fde68a;
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
 
 .recovery-cta {
-  padding: 0.42rem 0.9rem;
+  padding: 0.42rem 0.95rem;
   min-block-size: var(--target);
   display: inline-flex;
   align-items: center;
-  border-radius: 0.8rem;
-  background: #925b08;
-  color: #ffffff;
+  border-radius: 0.82rem;
+  background: #fbbf24;
+  color: #161233;
   font-weight: 700;
   font-size: 0.85rem;
 }
 
-/* Compact Glass Discovery Dock */
+/* Smoked Twilight Glass Discovery Dock */
 .discovery-dock {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  padding: 0.65rem;
-  border-radius: 1.15rem;
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(67, 56, 202, 0.14);
-  box-shadow: 0 10px 28px -24px rgba(24, 20, 62, 0.36);
+  gap: 0.52rem;
+  padding: 0.68rem;
+  border-radius: 1.25rem;
+  background: rgba(20, 15, 48, 0.72);
+  border: 1px solid rgba(199, 210, 254, 0.18);
+  box-shadow:
+    0 18px 36px -24px rgba(3, 1, 16, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .dock-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.42rem;
   min-block-size: var(--target);
-  padding: 0.4rem 0.85rem;
+  padding: 0.4rem 0.88rem;
   border-radius: 999px;
-  border: 1px solid rgba(67, 56, 202, 0.18);
-  background: #ffffff;
-  color: #312e81;
+  border: 1px solid rgba(199, 210, 254, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e0e7ff;
   font-size: 0.86rem;
   font-weight: 600;
   text-decoration: none;
   transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease,
-    transform 160ms ease;
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease;
+}
+
+.dock-pill svg {
+  color: #c4b5fd;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms ease;
 }
 
 .dock-pill:hover {
-  background: #f3f0ff;
-  border-color: #4338ca;
-  transform: translate3d(0, -1px, 0);
+  background: rgba(124, 58, 237, 0.26);
+  border-color: rgba(253, 230, 138, 0.45);
+  color: #ffffff;
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 10px 22px -14px rgba(124, 58, 237, 0.72);
+}
+
+.dock-pill:hover svg {
+  color: #fde68a;
+  transform: scale(1.16) rotate(-6deg);
 }
 
 .dock-pill.accent {
-  background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
-  border-color: #4338ca;
+  background: linear-gradient(135deg, #4338ca 0%, #7c3aed 100%);
+  border-color: rgba(253, 230, 138, 0.4);
   color: #ffffff;
 }
 
-.dock-pill.accent:hover {
-  background: linear-gradient(135deg, #3730a3 0%, #5b21b6 100%);
+.dock-pill.accent svg {
+  color: #fde68a;
 }
 
+.dock-pill.accent:hover {
+  background: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%);
+}
+
+/* Bi-Directional Scroll Choreography (Down ↓ & Up ↑, WCAG opacity-1 safe!) */
 @media (prefers-reduced-motion: no-preference) {
   .wax-ripple {
     animation: oc-wax-ripple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   }
-  .oc-awaken-host {
-    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
-    transform: translate3d(0, 14px, 0) scale(0.992);
+  .wax-svg {
+    animation: oc-wax-breathe 4.2s ease-in-out infinite;
   }
-  .oc-awaken-host.is-awake {
-    transform: translate3d(0, 0, 0) scale(1);
+  .oc-awaken-host {
+    will-change: transform;
+    transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .oc-awaken-host.is-entering-down {
+    animation: oc-scroll-enter-down 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .oc-awaken-host.is-entering-up {
+    animation: oc-scroll-enter-up 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 
 @keyframes oc-wax-ripple {
   0% {
-    transform: scale(0.92);
+    transform: scale(0.9);
     opacity: 0.85;
   }
   100% {
-    transform: scale(1.42);
+    transform: scale(1.45);
     opacity: 0;
+  }
+}
+
+@keyframes oc-wax-breathe {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.06) rotate(4deg);
+  }
+}
+
+@keyframes oc-scroll-enter-down {
+  0% {
+    transform: translate3d(0, 26px, 0) scale(0.985);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes oc-scroll-enter-up {
+  0% {
+    transform: translate3d(0, -22px, 0) scale(0.988);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }

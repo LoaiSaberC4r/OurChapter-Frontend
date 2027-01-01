@@ -1,16 +1,17 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideFolderOpen, LucideImage } from '@lucide/angular';
+import { LucideImage } from '@lucide/angular';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { categoryNumeric, type CategoryModel } from '@domains/categories/index';
 import { localPreview } from '@shared/ui/cards';
 import { StateView } from '@shared/ui/feedback';
+import { SanctuaryEmblem } from './sanctuary-emblem';
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 @Component({
   selector: 'oc-category-folios',
-  imports: [RouterLink, TranslatePipe, StateView, LucideFolderOpen, LucideImage],
+  imports: [RouterLink, TranslatePipe, StateView, SanctuaryEmblem, LucideImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
@@ -19,14 +20,14 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
       data-testid="categories-section"
     >
       <div class="section-head">
-        <div class="head-copy">
-          <h2 id="categories-overview-heading" class="oc-row">
-            <svg lucideFolderOpen [size]="20" aria-hidden="true"></svg>
-            <span>{{ 'workspace.categoriesOverviewTitle' | t }}</span>
-          </h2>
-          <p class="section-sub">{{ 'workspace.categoriesWhisper' | t }}</p>
+        <div class="head-cluster">
+          <oc-sanctuary-emblem kind="folio" />
+          <div class="head-copy">
+            <h2 id="categories-overview-heading">{{ 'workspace.categoriesOverviewTitle' | t }}</h2>
+            <p class="section-sub">{{ 'workspace.categoriesWhisper' | t }}</p>
+          </div>
         </div>
-        <a routerLink="/app/categories" class="oc-btn ghost">
+        <a routerLink="/app/categories" class="twilight-link">
           {{ 'workspace.categoriesViewAll' | t }}
         </a>
       </div>
@@ -90,7 +91,7 @@ export class CategoryFolios {
 
   protected safeAccent(color: string | null | undefined): string {
     const clean = color?.trim() ?? '';
-    return HEX_COLOR.test(clean) ? clean : '#4338ca';
+    return HEX_COLOR.test(clean) ? clean : '#7c3aed';
   }
 
   protected previewOf(categoryId: string): string | null {

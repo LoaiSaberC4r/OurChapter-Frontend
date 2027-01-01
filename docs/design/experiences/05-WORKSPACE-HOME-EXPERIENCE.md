@@ -1,6 +1,6 @@
 # Experience Design Specification — Workspace Sanctuary Shell & Living Memory Sanctuary Home (`OC-DESIGN-006`)
 
-- **Document Status:** `Approved & Implemented` *(Product Owner approved on `2027-01-01`; `DD-015`)*
+- **Document Status:** `Approved & Implemented` *(Product Owner approved on `2027-01-01`; `DD-015`; evolved to Full-Twilight Living Sanctuary & Animated Block Emblems under `OC-DESIGN-007` / `DD-016`)*
 - **Execution Mode:** `Mode A — Major Experience Design`
 - **Authority Tier:** Tier 7 (Page / Journey Experience Specification under [00-DESIGN-INDEX.md](../00-DESIGN-INDEX.md))
 

@@ -78,6 +78,9 @@ const HERO_MOTES: readonly { x: string; y: string; size: string; delay: string; 
       (pointerleave)="resetPointer()"
     >
       <div class="hearth-ambient" aria-hidden="true">
+        @if (safePhoto(); as ambilightSrc) {
+          <img class="photo-ambilight" [src]="ambilightSrc" alt="" />
+        }
         <div class="couple-aura"></div>
         <div class="candle-sheen"></div>
         <div class="refresh-sheen"></div>
@@ -243,6 +246,7 @@ const HERO_MOTES: readonly { x: string; y: string; size: string; delay: string; 
                     stroke-width="2"
                     stroke-linecap="round"
                   />
+                  <circle class="thread-comet" cx="8" cy="6" r="3.2" fill="#fde68a" />
                 </svg>
 
                 <dl class="milestone-list">

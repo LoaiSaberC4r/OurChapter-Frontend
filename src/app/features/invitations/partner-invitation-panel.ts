@@ -47,11 +47,12 @@ type LoadState = 'idle' | 'loading' | 'loaded' | 'error';
       class="invite-panel oc-stack"
       [class.oc-panel]="variant() === 'workspace'"
       [class.atelier]="variant() === 'atelier'"
+      [class.twilight]="variant() === 'twilight'"
       aria-labelledby="partner-invite-heading"
     >
       <div class="atelier-top">
         <div class="oc-stack heading-group">
-          @if (variant() === 'atelier') {
+          @if (variant() === 'atelier' || variant() === 'twilight') {
             <oc-living-text
               class="atelier-whisper"
               variant="handwritten"
@@ -66,14 +67,18 @@ type LoadState = 'idle' | 'loading' | 'loaded' | 'error';
             <p class="lead">{{ 'workspace.invitePendingLead' | t }}</p>
           }
         </div>
-        @if (variant() === 'atelier') {
+        @if (variant() === 'atelier' || variant() === 'twilight') {
           <div class="wax-medallion" [class.stamped]="stampPulse()" aria-hidden="true">
             <svg lucideHeart [size]="20"></svg>
           </div>
         }
       </div>
 
-      <div class="oc-stack" [class.atelier-paper]="variant() === 'atelier'">
+      <div
+        class="oc-stack"
+        [class.atelier-paper]="variant() === 'atelier'"
+        [class.twilight-paper]="variant() === 'twilight'"
+      >
         @if (isActive()) {
           <oc-notice tone="success">{{ 'workspace.inviteActiveBody' | t }}</oc-notice>
         } @else {
@@ -218,7 +223,7 @@ export class PartnerInvitationPanel implements OnDestroy {
   private readonly i18n = inject(I18n);
 
   readonly active = input(false);
-  readonly variant = input<'workspace' | 'atelier'>('workspace');
+  readonly variant = input<'workspace' | 'atelier' | 'twilight'>('workspace');
   readonly membershipChanged = output<void>();
 
   protected readonly resendModal = viewChild.required<Modal>('resendDialog');

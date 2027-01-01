@@ -3,34 +3,21 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   output,
   TemplateRef,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import {
-  LucideBell,
-  LucideBookOpen,
-  LucideCamera,
-  LucideCompass,
-  LucideFolderOpen,
-  LucideHeart,
-  LucideHourglass,
-  LucideHouse,
-  LucideImages,
-  LucideLogOut,
-  LucideMenu,
-  LucideRotateCcw,
-  LucideShield,
-  LucideSparkles,
-  LucideUser,
-} from '@lucide/angular';
+import { LucideLogOut, LucideMenu, LucideSparkles } from '@lucide/angular';
 import { TranslatePipe } from '@core/i18n/i18n';
+import { ScrollTelemetryService } from '@shared/motion/scroll-awaken';
 import { Avatar } from '@shared/ui/cards';
 import { Menu } from '@shared/ui/menu';
 import { Modal } from '@shared/ui/modal';
 import type { Option } from '@shared/forms/fields';
+import { CanopyCrest, NavIcon } from './canopy-crest';
 import { Identity, Language } from './identity';
 import {
   visibleItems,
@@ -38,81 +25,6 @@ import {
   type ShellAccess,
   type WorkspaceNavIcon,
 } from './access';
-
-@Component({
-  selector: 'oc-nav-icon',
-  imports: [
-    LucideBell,
-    LucideBookOpen,
-    LucideCamera,
-    LucideCompass,
-    LucideFolderOpen,
-    LucideHeart,
-    LucideHourglass,
-    LucideHouse,
-    LucideImages,
-    LucideRotateCcw,
-    LucideShield,
-    LucideSparkles,
-    LucideUser,
-  ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    @switch (icon()) {
-      @case ('home') {
-        <svg lucideHouse [size]="size()" aria-hidden="true"></svg>
-      }
-      @case ('memories') {
-        <svg lucideImages [size]="size()" aria-hidden="true"></svg>
-      }
-      @case ('categories') {
-        <svg lucideFolderOpen [size]="size()" aria-hidden="true"></svg>
-      }
-      @case ('media') {
-        <svg lucideCamera [size]="size()" aria-hidden="true"></svg>
-      }
-      @case ('books') {
-        <svg lucideBookOpen [size]="size()" aria-hidden="true"></svg>
-      }
-      @case ('journey') {
-        <svg lucideCompass [size]="size()" aria-hidden="true"></svg>
-      }
-      @case ('inbox') {
-        <svg lucideBell [size]="size()" aria-hidden="true"></svg>
-      }
-      @case ('capsules') {
-        <svg lucideHourglass [size]="size()" aria-hidden="true"></svg>
-      }
-      @case ('recovery') {
-        <svg lucideRotateCcw [size]="size()" aria-hidden="true"></svg>
-      }
-      @case ('space') {
-        <svg lucideHeart [size]="size()" aria-hidden="true"></svg>
-      }
-      @case ('profile') {
-        <svg lucideUser [size]="size()" aria-hidden="true"></svg>
-      }
-      @case ('security') {
-        <svg lucideShield [size]="size()" aria-hidden="true"></svg>
-      }
-      @case ('onboarding') {
-        <svg lucideSparkles [size]="size()" aria-hidden="true"></svg>
-      }
-    }
-  `,
-  styles: `
-    :host {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-  `,
-})
-class NavIcon {
-  readonly icon = input<WorkspaceNavIcon | undefined>(undefined);
-  readonly size = input(18);
-}
 
 @Component({
   selector: 'oc-navigation-frame',
@@ -123,12 +35,14 @@ class NavIcon {
     RouterLinkActive,
     LucideLogOut,
     LucideMenu,
+    LucideSparkles,
     Avatar,
     Menu,
     Modal,
     Identity,
     Language,
     NgTemplateOutlet,
+    CanopyCrest,
     NavIcon,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -138,6 +52,7 @@ class NavIcon {
         class="frame"
         [class.admin]="admin()"
         [class.sanctuary]="!admin()"
+        [class.twilight]="!admin() && twilight()"
         [class.top-bar-only]="topBarOnly()"
       >
         @if (!topBarOnly()) {
@@ -174,7 +89,7 @@ class NavIcon {
                   [routerLinkActiveOptions]="{ exact: true }"
                 >
                   @if (item.icon) {
-                    <oc-nav-icon [icon]="item.icon" [size]="18" />
+                    <oc-nav-icon class="nav-ic" [icon]="item.icon" [size]="18" />
                   }
                   <span>{{ item.label | t }}</span>
                 </a>
@@ -194,7 +109,11 @@ class NavIcon {
           </aside>
         }
         <div class="content">
-          <header class="oc-row oc-between">
+          <header
+            class="oc-row oc-between"
+            [class.canopy-header]="!admin() && !topBarOnly()"
+            [class.is-scrolled]="!admin() && scroll.scrolled()"
+          >
             <div class="oc-row header-start">
               <button
                 type="button"
@@ -221,24 +140,81 @@ class NavIcon {
                     </a>
                   }
                 </nav>
+              } @else if (!admin()) {
+                <oc-canopy-crest
+                  [name]="name()"
+                  [avatarPreview]="avatarPreview()"
+                  [active]="isMemberActive()"
+                  [twilight]="twilight()"
+                  [pageIcon]="activePageIcon()"
+                  [pageLabel]="activePageLabel()"
+                  [statusBadge]="statusBadge()"
+                />
               } @else {
                 <bdi class="header-title">{{ name() }}</bdi>
               }
             </div>
+
             <div class="oc-row header-end">
-              @if (!admin() && accountActions().length && access().kind === 'member') {
-                <oc-bell />
+              @if (!admin() && !topBarOnly()) {
+                @if (access().kind === 'member') {
+                  <a
+                    routerLink="/app/memories/new"
+                    class="quick-memory-btn"
+                    [attr.aria-label]="'workspace.quickNewMemory' | t"
+                  >
+                    <svg class="qm-spark" lucideSparkles [size]="15" aria-hidden="true"></svg>
+                    <span class="qm-label">{{ 'workspace.quickNewMemory' | t }}</span>
+                  </a>
+                }
+                <div class="instrument-dock">
+                  @if (accountActions().length && access().kind === 'member') {
+                    <oc-bell variant="dock" />
+                    <span class="dock-sep" aria-hidden="true"></span>
+                  }
+                  <oc-language [compact]="true" />
+                </div>
+                @if (accountActions().length && accountLabel()) {
+                  <oc-menu
+                    id="workspace-account-menu"
+                    variant="canopy"
+                    [label]="accountLabel()"
+                    [ariaLabel]="'workspace.accountMenuLabel' | t"
+                    [monogram]="accountMonogram()"
+                    [headerTitle]="accountLabel()"
+                    [headerEmail]="accountEmail()"
+                    [latinLabel]="accountLatinLabel()"
+                    [items]="accountActions()"
+                    (picked)="accountAction.emit($event)"
+                  />
+                }
+              } @else {
+                @if (!admin() && accountActions().length && access().kind === 'member') {
+                  <oc-bell />
+                }
+                @if (accountActions().length && accountLabel()) {
+                  <oc-menu
+                    id="workspace-account-menu"
+                    [label]="accountLabel()"
+                    [items]="accountActions()"
+                    (picked)="accountAction.emit($event)"
+                  />
+                }
+                <oc-language />
               }
-              @if (accountActions().length && accountLabel()) {
-                <oc-menu
-                  id="workspace-account-menu"
-                  [label]="accountLabel()"
-                  [items]="accountActions()"
-                  (picked)="accountAction.emit($event)"
-                />
-              }
-              <oc-language />
             </div>
+
+            @if (!admin() && !topBarOnly()) {
+              <div class="comet-track" aria-hidden="true">
+                <div
+                  class="comet-fill"
+                  [class.visible]="scroll.progress() > 0.015"
+                  [style.--comet-p]="scroll.progress()"
+                >
+                  <span class="comet-head"></span>
+                </div>
+              </div>
+            }
           </header>
           <main id="main" tabindex="-1"><ng-container [ngTemplateOutlet]="body()" /></main>
         </div>
@@ -303,9 +279,14 @@ class NavIcon {
   styleUrl: './navigation-frame.scss',
 })
 export class NavigationFrame {
+  protected readonly scroll = inject(ScrollTelemetryService);
+
   readonly access = input.required<ShellAccess>();
   readonly admin = input(false);
   readonly topBarOnly = input(false);
+  readonly twilight = input(false);
+  readonly activePageIcon = input<WorkspaceNavIcon | undefined>(undefined);
+  readonly activePageLabel = input('');
   readonly grant = input('');
   readonly items = input.required<readonly NavigationItem[]>();
   readonly body = input.required<TemplateRef<unknown> | null>();
@@ -313,6 +294,9 @@ export class NavigationFrame {
   readonly avatarAlt = input('');
   readonly statusBadge = input('');
   readonly accountLabel = input('');
+  readonly accountEmail = input('');
+  readonly accountMonogram = input('');
+  readonly accountLatinLabel = input(false);
   readonly accountActions = input<readonly Option[]>([]);
   readonly signOutLabel = input('');
   readonly accountAction = output<string>();

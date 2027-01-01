@@ -5,6 +5,7 @@ import {
   DestroyRef,
   effect,
   inject,
+  input,
   signal,
   untracked,
 } from '@angular/core';
@@ -18,21 +19,23 @@ import type { NoticeModel } from '@domains/workspace/index';
 
 @Component({
   selector: 'oc-bell',
+  host: { '[attr.data-variant]': 'variant()' },
   imports: [TranslatePipe, RouterLink, LucideBell],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: ` <details #menu (toggle)="toggle(menu)" (keydown.escape)="menu.open = false">
     <summary
       class="bell-trigger"
+      [class.dock-mode]="variant() === 'dock'"
       [class.has-unread]="count() > 0"
       [class.chime]="chiming()"
       [attr.aria-label]="('memories.inbox' | t) + ' ' + i18n.number(count())"
     >
-      <svg class="bell-svg" lucideBell [size]="19" aria-hidden="true"></svg>
+      <svg class="bell-svg" lucideBell [size]="18" aria-hidden="true"></svg>
       @if (count()) {
         <strong class="bell-badge">{{ i18n.number(count()) }}</strong>
       }
     </summary>
-    <div class="bell-panel oc-panel oc-stack">
+    <div class="bell-panel oc-panel oc-stack" [class.velvet-bell]="variant() === 'dock'">
       @if (live.state() === 'offline') {
         <small class="bell-status">{{ 'memories.offline' | t }}</small>
       }
@@ -71,10 +74,10 @@ import type { NoticeModel } from '@domains/workspace/index';
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 0.25rem;
+      gap: 0.34rem;
       min-inline-size: var(--target);
       min-block-size: var(--target);
-      padding-inline: 0.55rem;
+      padding-inline: 0.62rem;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -97,21 +100,40 @@ import type { NoticeModel } from '@domains/workspace/index';
       border-color: rgba(67, 56, 202, 0.36);
       background: #f5f3ff;
     }
+    .bell-trigger.dock-mode {
+      border-color: transparent;
+      background: transparent;
+      color: var(--dock-fg, #312e81);
+    }
+    .bell-trigger.dock-mode:hover {
+      background: var(--dock-hover, rgba(124, 58, 237, 0.14));
+      border-color: transparent;
+    }
+    .bell-trigger.dock-mode.has-unread {
+      background: var(--dock-bell-live-bg, rgba(253, 230, 138, 0.16));
+      color: var(--dock-bell-live-fg, #4338ca);
+    }
     .bell-badge {
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       line-height: 1.2;
       color: var(--on-primary);
       background: var(--primary);
       border-radius: 999px;
       padding: 0.1rem 0.42rem;
-      min-inline-size: 1.25rem;
+      min-inline-size: 1.3rem;
       text-align: center;
+    }
+    .dock-mode .bell-badge {
+      background: var(--dock-badge-bg, linear-gradient(135deg, #4338ca, #7c3aed));
+      color: var(--dock-badge-fg, #ffffff);
+      font-weight: 800;
+      box-shadow: var(--dock-badge-glow, none);
     }
     .bell-panel {
       position: absolute;
       z-index: 12;
       inset-inline-end: 0;
-      inset-block-start: calc(100% + 0.45rem);
+      inset-block-start: calc(100% + 0.55rem);
       inline-size: min(21rem, 86vw);
       max-block-size: 60dvh;
       overflow-y: auto;
@@ -122,6 +144,34 @@ import type { NoticeModel } from '@domains/workspace/index';
       box-shadow: var(--shadow);
       gap: 0.4rem;
     }
+    .bell-panel.velvet-bell {
+      background:
+        radial-gradient(240px 100px at 80% 0%, rgba(124, 58, 237, 0.3), transparent 72%), #130e2c;
+      border-color: rgba(199, 210, 254, 0.24);
+      color: #f8f7ff;
+      box-shadow: 0 24px 52px -18px rgba(4, 2, 18, 0.94);
+    }
+    .velvet-bell .bell-status {
+      color: #c7d2fe;
+    }
+    .velvet-bell .bell-item {
+      color: #f8f7ff;
+    }
+    .velvet-bell .bell-item:hover {
+      background: rgba(124, 58, 237, 0.26);
+    }
+    .velvet-bell .bell-time {
+      color: #a5b4fc;
+    }
+    .velvet-bell .bell-all {
+      background: rgba(124, 58, 237, 0.28);
+      color: #fde68a;
+      border: 1px solid rgba(253, 230, 138, 0.28);
+    }
+    .velvet-bell .bell-all:hover {
+      background: #4338ca;
+      color: #ffffff;
+    }
     .bell-status {
       color: var(--muted);
       font-size: 0.85rem;
@@ -131,6 +181,9 @@ import type { NoticeModel } from '@domains/workspace/index';
       gap: 0.5rem;
       color: var(--danger);
       margin: 0;
+    }
+    .velvet-bell .bell-error {
+      color: #fca5a5;
     }
     .bell-item {
       display: grid;
@@ -172,17 +225,38 @@ import type { NoticeModel } from '@domains/workspace/index';
       .bell-panel {
         position: fixed;
         inset-inline: var(--s3);
-        inset-block-start: 4.25rem;
+        inset-block-start: 4.5rem;
         inline-size: auto;
       }
     }
     @media (prefers-reduced-motion: no-preference) {
-      .bell-trigger.chime .bell-svg {
+      .bell-trigger.has-unread .bell-svg {
+        transform-origin: 50% 15%;
+        animation: oc-bell-idle-sway 4.4s ease-in-out infinite;
+      }
+      .bell-trigger.chime .bell-svg,
+      .bell-trigger:hover .bell-svg {
         transform-origin: 50% 15%;
         animation: oc-bell-chime 680ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       details[open] .bell-panel {
         animation: oc-bell-open 180ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+    }
+    @keyframes oc-bell-idle-sway {
+      0%,
+      78%,
+      100% {
+        transform: rotate(0deg);
+      }
+      84% {
+        transform: rotate(9deg);
+      }
+      90% {
+        transform: rotate(-7deg);
+      }
+      95% {
+        transform: rotate(4deg);
       }
     }
     @keyframes oc-bell-chime {
@@ -216,6 +290,7 @@ import type { NoticeModel } from '@domains/workspace/index';
   `,
 })
 export class NotificationBell {
+  readonly variant = input<'default' | 'dock'>('default');
   readonly live = inject(LiveResource);
   readonly i18n = inject(I18n);
   private readonly api = inject(WorkspaceDomain);

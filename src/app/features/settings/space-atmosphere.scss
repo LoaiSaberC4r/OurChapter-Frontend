@@ -1,0 +1,234 @@
+.workshop-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 60rem) {
+  .workshop-grid {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  }
+}
+
+.atelier-card {
+  display: grid;
+  gap: 1.15rem;
+  padding: clamp(1.2rem, 2.5vw, 1.65rem);
+  border-radius: 1.5rem;
+  background: linear-gradient(160deg, rgba(23, 18, 54, 0.92) 0%, rgba(15, 11, 38, 0.96) 100%);
+  border: 1px solid rgba(199, 210, 254, 0.22);
+  box-shadow:
+    0 24px 48px -26px rgba(3, 1, 16, 0.94),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --surface: rgba(12, 9, 30, 0.88);
+  --text: #f8f7ff;
+  --muted: #c7d2fe;
+  --control-outline: rgba(199, 210, 254, 0.34);
+  --focus: #fde68a;
+  --danger: #fca5a5;
+  color-scheme: dark;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.head-copy {
+  display: grid;
+  gap: 0.14rem;
+}
+
+.head-copy h2 {
+  margin: 0;
+  font-family: var(--display);
+  color: #ffffff;
+  font-size: clamp(1.15rem, 2vw, 1.35rem);
+}
+
+.head-sub {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #c7d2fe;
+}
+
+.manuscript-fields,
+.atmosphere-body {
+  display: grid;
+  gap: 1.05rem;
+}
+
+.theme-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
+  gap: 0.55rem;
+}
+
+.theme-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: var(--target);
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.95rem;
+  border: 1px solid rgba(199, 210, 254, 0.22);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e0e7ff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: start;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+
+.theme-tile:hover {
+  background: rgba(124, 58, 237, 0.24);
+  border-color: rgba(199, 210, 254, 0.45);
+  transform: translate3d(0, -1px, 0);
+}
+
+.theme-tile.is-picked {
+  background: linear-gradient(135deg, rgba(67, 56, 202, 0.42), rgba(124, 58, 237, 0.34));
+  border-color: #fde68a;
+  color: #ffffff;
+}
+
+.tile-dot {
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  border-radius: 50%;
+  background: rgba(199, 210, 254, 0.45);
+  flex-shrink: 0;
+}
+
+.theme-tile.is-picked .tile-dot {
+  background: #fde68a;
+  box-shadow: 0 0 8px #fde68a;
+}
+
+.tile-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalog-empty {
+  color: #c7d2fe;
+  font-size: 0.86rem;
+}
+
+.orbs-block {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.orbs-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #e0e7ff;
+}
+
+.orbs-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.55rem;
+}
+
+.color-orb {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  min-block-size: var(--target);
+  padding: 0.35rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid rgba(199, 210, 254, 0.22);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e0e7ff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    box-shadow 220ms ease;
+}
+
+.color-orb:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: rgba(253, 230, 138, 0.55);
+}
+
+.color-orb.is-active {
+  border-color: #fde68a;
+  background: color-mix(in srgb, var(--orb-color, #7c3aed) 26%, rgba(16, 12, 40, 0.9));
+  color: #ffffff;
+  box-shadow: 0 10px 22px -12px var(--orb-color, #7c3aed);
+}
+
+.orb-sphere {
+  inline-size: 1.35rem;
+  block-size: 1.35rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: radial-gradient(
+    circle at 32% 28%,
+    rgba(255, 255, 255, 0.72),
+    var(--orb-color, #7c3aed) 55%,
+    #0c091e 100%
+  );
+  box-shadow: 0 0 12px color-mix(in srgb, var(--orb-color, #7c3aed) 75%, transparent);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.color-orb:hover .orb-sphere,
+.color-orb.is-active .orb-sphere {
+  transform: scale(1.12);
+}
+
+.orb-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.color-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.65rem;
+}
+
+.color-row oc-field {
+  flex: 1 1 10rem;
+}
+
+.swatch {
+  inline-size: var(--target);
+  block-size: var(--target);
+  border: 1px solid rgba(199, 210, 254, 0.38);
+  border-radius: var(--r12);
+  padding: 0.22rem;
+  background: rgba(16, 12, 40, 0.85);
+  cursor: pointer;
+}
+
+.clear-color-btn {
+  min-block-size: var(--target);
+  padding-inline: 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(199, 210, 254, 0.26);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fde68a;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clear-color-btn:hover {
+  background: rgba(253, 230, 138, 0.14);
+}

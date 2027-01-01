@@ -6,10 +6,11 @@ import { bookCoverMediaId, type BookSummaryModel } from '@domains/workspace/inde
 import { MotionPreferencesService } from '@shared/motion/motion';
 import { localPreview } from '@shared/ui/cards';
 import { StateView } from '@shared/ui/feedback';
+import { SanctuaryEmblem } from './sanctuary-emblem';
 
 @Component({
   selector: 'oc-tactile-bookshelf',
-  imports: [RouterLink, TranslatePipe, StateView, LucideBookOpen, LucidePlus],
+  imports: [RouterLink, TranslatePipe, StateView, SanctuaryEmblem, LucideBookOpen, LucidePlus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
@@ -19,14 +20,16 @@ import { StateView } from '@shared/ui/feedback';
       data-testid="books-section"
     >
       <div class="section-head">
-        <div class="head-copy">
-          <h2 id="recent-books-heading" class="oc-row">
-            <svg lucideBookOpen [size]="20" aria-hidden="true"></svg>
-            <a routerLink="/app/books" class="head-link">{{ 'books.library' | t }}</a>
-          </h2>
-          <p class="section-sub">{{ 'workspace.booksWhisper' | t }}</p>
+        <div class="head-cluster">
+          <oc-sanctuary-emblem kind="tome" />
+          <div class="head-copy">
+            <h2 id="recent-books-heading">
+              <a routerLink="/app/books" class="head-link">{{ 'books.library' | t }}</a>
+            </h2>
+            <p class="section-sub">{{ 'workspace.booksWhisper' | t }}</p>
+          </div>
         </div>
-        <a routerLink="/app/books" class="oc-btn ghost">
+        <a routerLink="/app/books" class="twilight-link">
           {{ 'workspace.booksViewAll' | t }}
         </a>
       </div>
@@ -42,6 +45,7 @@ import { StateView } from '@shared/ui/feedback';
         />
       } @else if (books().length) {
         <div class="shelf-stage">
+          <span class="gallery-cone" aria-hidden="true"></span>
           <div class="books-row">
             @for (book of books(); track book.id) {
               <button type="button" class="book-volume" (click)="openBook.emit(book.id)">
@@ -121,7 +125,7 @@ import { StateView } from '@shared/ui/feedback';
             <svg lucideBookOpen [size]="28"></svg>
           </div>
           <p>{{ 'workspace.recentBooksEmpty' | t }}</p>
-          <a routerLink="/app/books/new" class="oc-btn secondary">
+          <a routerLink="/app/books/new" class="twilight-cta">
             <svg lucidePlus [size]="16" aria-hidden="true"></svg>
             {{ 'workspace.booksEmptyCta' | t }}
           </a>

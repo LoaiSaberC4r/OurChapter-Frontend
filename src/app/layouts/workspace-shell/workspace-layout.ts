@@ -7,10 +7,10 @@ import {
   inject,
   OnDestroy,
   signal,
+  untracked,
 } from '@angular/core';
 import { BrowserPush } from '@core/operations/browser-push';
 import { LiveResource } from '@core/realtime/live-resource';
-import { untracked } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
 import { AdminPermissionsService } from '@core/auth/permissions';
@@ -140,10 +140,16 @@ const UNPAIRED_ITEMS: readonly NavigationItem[] = [
         [access]="access()"
         [items]="navItems()"
         [topBarOnly]="topBarOnly()"
+        [twilight]="twilight()"
+        [activePageIcon]="activeNavItem()?.icon"
+        [activePageLabel]="activePageLabel()"
         [avatarPreview]="photoUrl()"
         [avatarAlt]="'workspace.couplePhotoAlt' | t"
         [statusBadge]="statusBadge()"
         [accountLabel]="accountLabel()"
+        [accountEmail]="accountFullEmail()"
+        [accountMonogram]="accountMonogram()"
+        [accountLatinLabel]="accountLatinLabel()"
         [accountActions]="accountActions()"
         [signOutLabel]="'workspace.signOut' | t"
         (accountAction)="onAccountAction($event)"
@@ -172,6 +178,10 @@ export class WorkspaceLayout implements OnDestroy {
 
   protected readonly currentUrl = signal(this.router.url);
   protected readonly topBarOnly = computed(() => this.currentUrl().startsWith('/app/books'));
+  protected readonly twilight = computed(() => {
+    const clean = this.currentUrl().split(/[?#]/)[0] ?? '';
+    return clean === '/app/home' || clean === '/app/settings/space';
+  });
   protected readonly bootstrap = this.session.bootstrapState;
   protected readonly photoUrl = signal('');
   private photoSub?: Subscription;
@@ -207,6 +217,22 @@ export class WorkspaceLayout implements OnDestroy {
     this.access().kind === 'member' ? MEMBER_ITEMS : UNPAIRED_ITEMS,
   );
 
+  protected readonly activeNavItem = computed<NavigationItem | undefined>(() => {
+    const clean = this.currentUrl().split(/[?#]/)[0] ?? '';
+    let best: NavigationItem | undefined;
+    for (const item of this.navItems()) {
+      if (clean === item.path || clean.startsWith(`${item.path}/`)) {
+        if (!best || item.path.length > best.path.length) best = item;
+      }
+    }
+    return best;
+  });
+
+  protected readonly activePageLabel = computed(() => {
+    const item = this.activeNavItem();
+    return item ? this.i18n.t(item.label) : '';
+  });
+
   protected readonly statusBadge = computed(() => {
     const current = this.access();
     if (current.kind !== 'member') return '';
@@ -215,31 +241,79 @@ export class WorkspaceLayout implements OnDestroy {
       : this.i18n.t('workspace.statusPending');
   });
 
+  protected readonly accountFullEmail = computed(() =>
+    (this.session.account()?.email ?? '').trim().toLowerCase(),
+  );
+
+  protected readonly accountLatinLabel = computed(
+    () => !this.session.account()?.displayName?.trim(),
+  );
+
   protected readonly accountLabel = computed(() => {
     const acc = this.session.account();
     if (!acc) return '';
     const display = acc.displayName?.trim();
-    return display || acc.email;
+    if (display) return display;
+    const email = (acc.email ?? '').trim().toLowerCase();
+    const at = email.indexOf('@');
+    return at > 0 ? email.slice(0, at) : email;
+  });
+
+  protected readonly accountMonogram = computed(() => {
+    const text = this.accountLabel().trim();
+    if (!text) return '';
+    return (Array.from(text)[0] ?? '').toUpperCase();
   });
 
   protected readonly accountActions = computed<readonly Option[]>(() => {
     const items: Option[] = [
-      { value: 'profile', label: this.i18n.t('workspace.accountSettings') },
-      { value: 'security', label: this.i18n.t('workspace.securitySettings') },
+      {
+        value: 'profile',
+        label: this.i18n.t('workspace.accountSettings'),
+        subtitle: this.i18n.t('workspace.accountSettingsSub'),
+        icon: 'profile',
+        tone: 'gold',
+      },
+      {
+        value: 'security',
+        label: this.i18n.t('workspace.securitySettings'),
+        subtitle: this.i18n.t('workspace.securitySettingsSub'),
+        icon: 'security',
+        tone: 'indigo',
+      },
     ];
     if (this.access().kind === 'member') {
-      items.push({ value: 'space', label: this.i18n.t('workspace.spaceSettings') });
+      items.push({
+        value: 'space',
+        label: this.i18n.t('workspace.spaceSettings'),
+        subtitle: this.i18n.t('workspace.spaceSettingsSub'),
+        icon: 'space',
+        tone: 'violet',
+      });
     }
     if (this.permissions.isAdmin()) {
-      items.push({ value: 'admin', label: this.i18n.t('workspace.switchToAdmin') });
+      items.push({
+        value: 'admin',
+        label: this.i18n.t('workspace.switchToAdmin'),
+        subtitle: this.i18n.t('workspace.switchToAdminSub'),
+        icon: 'admin',
+        tone: 'gold',
+      });
     }
-    items.push({ value: 'signout', label: this.i18n.t('workspace.signOut') });
+    items.push({
+      value: 'signout',
+      label: this.i18n.t('workspace.signOut'),
+      subtitle: this.i18n.t('workspace.signOutSub'),
+      icon: 'signout',
+      tone: 'rose',
+    });
     return items;
   });
 
   private readonly push = inject(BrowserPush);
   private readonly live = inject(LiveResource);
   private readonly liveSpace = computed(() => this.session.space()?.id);
+
   constructor() {
     const navSub = this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))

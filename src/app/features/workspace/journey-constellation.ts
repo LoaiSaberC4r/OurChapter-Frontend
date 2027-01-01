@@ -13,12 +13,13 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideCalendar, LucideCompass, LucideImage, LucideSparkles } from '@lucide/angular';
+import { LucideCalendar, LucideCompass, LucideImage } from '@lucide/angular';
 import { I18n, TranslatePipe, type MessageKey } from '@core/i18n/i18n';
 import type { JourneyStatsModel, MemoryCardModel } from '@domains/workspace/index';
 import { MotionPreferencesService } from '@shared/motion/motion';
 import { localPreview } from '@shared/ui/cards';
 import { StateView } from '@shared/ui/feedback';
+import { SanctuaryEmblem } from './sanctuary-emblem';
 
 interface ConstellationNode {
   readonly id: string;
@@ -42,10 +43,10 @@ function bezierPoint(t: number): { x: string; y: string } {
     RouterLink,
     TranslatePipe,
     StateView,
+    SanctuaryEmblem,
     LucideCalendar,
     LucideCompass,
     LucideImage,
-    LucideSparkles,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -55,14 +56,14 @@ function bezierPoint(t: number): { x: string; y: string } {
       data-testid="journey-section"
     >
       <div class="band-head">
-        <div class="head-copy">
-          <h2 id="journey-heading" class="oc-row">
-            <svg lucideSparkles [size]="20" aria-hidden="true"></svg>
-            <span>{{ 'workspace.journeyTitle' | t }}</span>
-          </h2>
-          <p class="band-sub">{{ 'workspace.journeyWhisper' | t }}</p>
+        <div class="head-cluster">
+          <oc-sanctuary-emblem kind="astrolabe" />
+          <div class="head-copy">
+            <h2 id="journey-heading">{{ 'workspace.journeyTitle' | t }}</h2>
+            <p class="band-sub">{{ 'workspace.journeyWhisper' | t }}</p>
+          </div>
         </div>
-        <a routerLink="/app/journey" class="oc-btn ghost">
+        <a routerLink="/app/journey" class="twilight-link">
           <svg lucideCompass [size]="16" aria-hidden="true"></svg>
           <span>{{ 'workspace.journeyOpenAll' | t }}</span>
         </a>
@@ -89,7 +90,7 @@ function bezierPoint(t: number): { x: string; y: string } {
             <defs>
               <linearGradient id="ocJourneyArc" x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stop-color="#818cf8" stop-opacity="0.45" />
-                <stop offset="50%" stop-color="#fde68a" stop-opacity="0.95" />
+                <stop offset="50%" stop-color="#fde68a" stop-opacity="0.98" />
                 <stop offset="100%" stop-color="#a78bfa" stop-opacity="0.45" />
               </linearGradient>
             </defs>
@@ -97,7 +98,7 @@ function bezierPoint(t: number): { x: string; y: string } {
             <path
               d="M 44 78 Q 340 8 636 78"
               fill="none"
-              stroke="rgba(199,210,254,0.2)"
+              stroke="rgba(199,210,254,0.22)"
               stroke-width="2"
               stroke-dasharray="4 6"
             />
@@ -106,9 +107,15 @@ function bezierPoint(t: number): { x: string; y: string } {
               d="M 44 78 Q 340 8 636 78"
               fill="none"
               stroke="url(#ocJourneyArc)"
-              stroke-width="2.4"
+              stroke-width="2.6"
               stroke-linecap="round"
             />
+
+            @if (!motion.reduced()) {
+              <circle class="arc-comet" r="4.2" fill="#fffbeb">
+                <animateMotion dur="6.5s" repeatCount="indefinite" path="M 44 78 Q 340 8 636 78" />
+              </circle>
+            }
 
             @for (node of nodes(); track node.id; let i = $index) {
               @if (activeNode() === node.id || node.highlight) {
@@ -117,9 +124,9 @@ function bezierPoint(t: number): { x: string; y: string } {
                   [class.is-selected]="activeNode() === node.id"
                   [attr.cx]="node.x"
                   [attr.cy]="node.y"
-                  [attr.r]="activeNode() === node.id ? 14 : 10"
+                  [attr.r]="activeNode() === node.id ? 15 : 10"
                   [attr.fill]="
-                    activeNode() === node.id ? 'rgba(253,230,138,0.3)' : 'rgba(165,180,252,0.24)'
+                    activeNode() === node.id ? 'rgba(253,230,138,0.34)' : 'rgba(165,180,252,0.24)'
                   "
                 />
               }
@@ -128,7 +135,7 @@ function bezierPoint(t: number): { x: string; y: string } {
                 [style.--star-i]="i"
                 [attr.cx]="node.x"
                 [attr.cy]="node.y"
-                [attr.r]="activeNode() === node.id ? 6.5 : node.highlight ? 5.5 : 4.2"
+                [attr.r]="activeNode() === node.id ? 6.8 : node.highlight ? 5.6 : 4.4"
                 [attr.fill]="
                   activeNode() === node.id ? '#fde68a' : node.highlight ? '#fef08a' : '#e0e7ff'
                 "
@@ -163,9 +170,10 @@ function bezierPoint(t: number): { x: string; y: string } {
           </ul>
         </div>
 
-        <!-- On This Day Time-Echo Chamber -->
+        <!-- On This Day Twilight Time-Echo Chamber -->
         <div class="echo-chamber oc-stack">
           <div class="echo-head">
+            <oc-sanctuary-emblem kind="echo" />
             <div class="echo-titles">
               <h3>{{ 'workspace.onThisDayTitle' | t }}</h3>
               <p class="echo-sub">{{ 'workspace.onThisDaySubtitle' | t }}</p>

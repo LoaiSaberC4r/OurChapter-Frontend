@@ -32,6 +32,18 @@
   overflow: hidden;
 }
 
+.photo-ambilight {
+  position: absolute;
+  inset: -12%;
+  inline-size: 124%;
+  block-size: 124%;
+  object-fit: cover;
+  filter: blur(56px) saturate(1.55);
+  opacity: 0.24;
+  transform: scale(1.06);
+  pointer-events: none;
+}
+
 .couple-aura {
   position: absolute;
   inset: -30%;
@@ -519,6 +531,13 @@
     stroke-dashoffset: 420;
     animation: oc-thread-draw 1.15s cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
   }
+  .photo-ambilight {
+    animation: oc-ambilight-breathe 12s ease-in-out infinite;
+  }
+  .thread-comet {
+    filter: drop-shadow(0 0 6px #fde68a);
+    animation: oc-thread-comet 5.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
   .beacon-pulse {
     animation: oc-beacon-breath 2.8s ease-in-out infinite;
   }
@@ -595,5 +614,34 @@
   100% {
     opacity: 0;
     transform: translate3d(130%, 0, 0);
+  }
+}
+
+@keyframes oc-ambilight-breathe {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(1.05);
+  }
+  50% {
+    opacity: 0.3;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes oc-thread-comet {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(404px);
+    opacity: 0;
   }
 }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideGlobe } from '@lucide/angular';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
@@ -45,13 +45,13 @@ export class Identity {}
   imports: [LucideGlobe, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<button
-    class="oc-btn ghost"
+    [class]="compact() ? 'lang-dock-btn' : 'oc-btn ghost'"
     type="button"
     data-testid="language"
     [attr.aria-label]="'common.switchLabel' | t"
     (click)="i18n.toggle()"
   >
-    <svg lucideGlobe [size]="19" aria-hidden="true"></svg>
+    <svg lucideGlobe [size]="compact() ? 16 : 19" aria-hidden="true"></svg>
     <bdi [attr.lang]="i18n.locale() === 'ar' ? 'en' : 'ar'">{{ 'common.switch' | t }}</bdi>
   </button>`,
   styles: `
@@ -59,8 +59,34 @@ export class Identity {}
       padding-inline: 0.55rem;
       font-size: 1rem;
     }
+    .lang-dock-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.34rem;
+      min-block-size: var(--target);
+      padding-inline: 0.65rem;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--dock-fg, #312e81);
+      font: 700 0.82rem var(--body);
+      cursor: pointer;
+      transition:
+        background-color 180ms ease,
+        color 180ms ease;
+    }
+    .lang-dock-btn:hover {
+      background: var(--dock-hover, rgba(124, 58, 237, 0.14));
+      color: var(--dock-fg-hover, var(--dock-fg, #312e81));
+    }
+    .lang-dock-btn:focus-visible {
+      outline: 2px solid var(--focus, #4338ca);
+      outline-offset: -2px;
+    }
   `,
 })
 export class Language {
   protected readonly i18n = inject(I18n);
+  readonly compact = input(false);
 }
