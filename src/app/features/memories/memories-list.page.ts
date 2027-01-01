@@ -1,37 +1,31 @@
-import { effect, untracked } from '@angular/core';
-import { LiveResource } from '@core/realtime/live-resource';
-import { WorkspaceDomain } from '@domains/workspace/index';
-import { PrivateRequests } from '@core/operations/private-requests';
-import { ExploreFilters } from './filters';
-import { AutomaticReader } from './reader';
-import { Discussion } from './discussion';
-import { BulkPanel, type BulkRow } from './bulk';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   OnDestroy,
   OnInit,
   signal,
+  untracked,
 } from '@angular/core';
 import { type ParamMap, ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  LucideCalendar,
+  LucideBookOpen,
+  LucideClock,
   LucideFolderOpen,
-  LucideImage,
-  LucideMapPin,
-  LucidePencil,
+  LucideLayoutGrid,
   LucidePlus,
   LucideRefreshCw,
+  LucideSearch,
   LucideX,
 } from '@lucide/angular';
 import { debounceTime, Subject, Subscription } from 'rxjs';
 import { Lifecycle } from '@core/auth/lifecycle';
-
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
+import { PrivateRequests } from '@core/operations/private-requests';
+import { LiveResource } from '@core/realtime/live-resource';
 import { CategoriesDomain, type CategoryModel } from '@domains/categories/index';
-import { CategoryIconComponent } from '@features/categories/index';
 import { MediaDomain } from '@domains/media/index';
 import {
   MemoriesDomain,
@@ -41,12 +35,21 @@ import {
   type MemorySort,
   type MemoryViewMode,
 } from '@domains/memories/index';
+import { WorkspaceDomain } from '@domains/workspace/index';
+import { CategoryIconComponent } from '@features/categories/index';
 import type { Option } from '@shared/forms/fields';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { localPreview } from '@shared/ui/cards';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Chip, Segments } from '@shared/ui/selection';
+import { BulkPanel, type BulkRow } from './bulk';
+import { ExploreFilters } from './filters';
+import { MemoryEmblem } from './memory-emblem';
+import { MemoryGalleryCard } from './memory-gallery-card';
 import { MemoryRecoveryPanelComponent } from './memory-recovery-panel.component';
+import { AutomaticReader } from './reader';
 import { TagsManagerComponent } from './tags-manager.component';
 
 const PAGE_SIZE = 24;
@@ -57,18 +60,17 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
   imports: [
     ExploreFilters,
     AutomaticReader,
-    Discussion,
     BulkPanel,
     RouterLink,
     TranslatePipe,
     LucidePlus,
     LucideFolderOpen,
     LucideRefreshCw,
+    LucideSearch,
     LucideX,
-    LucideCalendar,
-    LucideMapPin,
-    LucideImage,
-    LucidePencil,
+    LucideLayoutGrid,
+    LucideClock,
+    LucideBookOpen,
     Button,
     NoticeView,
     StateView,
@@ -77,24 +79,58 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
     CategoryIconComponent,
     TagsManagerComponent,
     MemoryRecoveryPanelComponent,
+    ScrollAwaken,
+    LivingText,
+    MemoryEmblem,
+    MemoryGalleryCard,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './memories-list.page.scss',
   template: `
-    <div class="memories-page oc-stack" data-testid="memories-list-page">
-      <header class="page-header oc-row oc-between">
-        <div class="oc-stack heading-group">
-          <h1>{{ 'memories.pageTitle' | t }}</h1>
-          <p class="lead">{{ 'memories.pageSubtitle' | t }}</p>
+    <div class="memories-page" data-testid="memories-list-page">
+      <header class="sanctuary-header" ocScrollAwaken>
+        <div class="header-identity">
+          <oc-memory-emblem kind="gallery" [active]="refreshing()" />
+          <div class="heading-group">
+            <oc-living-text
+              class="whisper-line"
+              [text]="'memories.sanctuaryWhisper' | t"
+              variant="handwritten"
+              reveal="ink"
+              [durationMs]="1600"
+            />
+            <oc-living-text
+              tag="h1"
+              class="page-title-living"
+              [text]="'memories.pageTitle' | t"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="180"
+              [durationMs]="1350"
+            />
+            <oc-living-text
+              class="lead-living"
+              [text]="'memories.pageSubtitle' | t"
+              variant="body"
+              reveal="rise"
+              [delayMs]="340"
+              [durationMs]="1200"
+            />
+          </div>
         </div>
 
-        <div class="oc-row header-actions">
-          <a routerLink="/app/memories/new" class="oc-btn" data-testid="memories-create-btn">
+        <div class="header-actions">
+          <a
+            routerLink="/app/memories/new"
+            class="oc-btn cta-create"
+            data-testid="memories-create-btn"
+          >
             <svg lucidePlus [size]="16" aria-hidden="true"></svg>
             {{ 'memories.createAction' | t }}
           </a>
           <a
             routerLink="/app/categories"
-            class="oc-btn secondary"
+            class="oc-btn secondary glass-btn"
             data-testid="memories-manage-categories"
           >
             <svg lucideFolderOpen [size]="16" aria-hidden="true"></svg>
@@ -103,6 +139,7 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
           <button
             ocButton
             variant="ghost"
+            class="glass-btn"
             data-testid="memories-refresh"
             [loading]="refreshing()"
             (click)="refresh()"
@@ -113,14 +150,16 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
         </div>
       </header>
 
-      <oc-segments
-        id="memories-tab"
-        [label]="'memories.viewTabsLabel' | t"
-        [options]="tabOptions()"
-        [tabs]="true"
-        [value]="activeTab()"
-        (valueChange)="switchTab($event)"
-      />
+      <div class="tabs-rail">
+        <oc-segments
+          id="memories-tab"
+          [label]="'memories.viewTabsLabel' | t"
+          [options]="tabOptions()"
+          [tabs]="true"
+          [value]="activeTab()"
+          (valueChange)="switchTab($event)"
+        />
+      </div>
 
       @if (bannerMessage()) {
         <oc-notice
@@ -135,26 +174,98 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
 
       @if (activeTab() === 'memories') {
         <section
-          class="filter-bar oc-panel oc-stack"
+          class="observatory-panel"
+          ocScrollAwaken
           [attr.aria-label]="'memories.searchLabel' | t"
         >
+          <div class="observatory-top">
+            <div class="observatory-title-wrap">
+              <oc-memory-emblem
+                [kind]="
+                  viewMode() === 'timeline' ? 'timeline' : viewMode() === 'book' ? 'book' : 'lens'
+                "
+                [active]="hasActiveFilters()"
+              />
+              <h2 class="observatory-heading">
+                <oc-living-text
+                  tag="span"
+                  variant="inherit"
+                  [text]="'memories.observatoryTitle' | t"
+                  reveal="curtain"
+                  [durationMs]="1250"
+                />
+              </h2>
+            </div>
+
+            <div
+              class="view-lens-group"
+              role="group"
+              [attr.aria-label]="'memories.viewModesLabel' | t"
+            >
+              <button
+                type="button"
+                class="lens-pill"
+                data-testid="memories-lens-gallery"
+                [attr.aria-pressed]="viewMode() === 'gallery'"
+                (click)="setViewMode('gallery')"
+              >
+                <svg lucideLayoutGrid [size]="15" aria-hidden="true"></svg>
+                {{ 'memories.viewGallery' | t }}
+              </button>
+              <button
+                type="button"
+                class="lens-pill"
+                data-testid="memories-lens-timeline"
+                [attr.aria-pressed]="viewMode() === 'timeline'"
+                (click)="setViewMode('timeline')"
+              >
+                <svg lucideClock [size]="15" aria-hidden="true"></svg>
+                {{ 'memories.viewTimeline' | t }}
+              </button>
+              <button
+                type="button"
+                class="lens-pill"
+                data-testid="memories-lens-category"
+                [attr.aria-pressed]="viewMode() === 'category'"
+                (click)="setViewMode('category')"
+              >
+                <svg lucideFolderOpen [size]="15" aria-hidden="true"></svg>
+                {{ 'memories.viewCategory' | t }}
+              </button>
+              <button
+                type="button"
+                class="lens-pill"
+                data-testid="memories-lens-book"
+                [attr.aria-pressed]="viewMode() === 'book'"
+                (click)="setViewMode('book')"
+              >
+                <svg lucideBookOpen [size]="15" aria-hidden="true"></svg>
+                {{ 'memories.reader' | t }}
+              </button>
+            </div>
+          </div>
+
           <div class="search-row">
-            <label class="oc-sr" for="memories-search-input">
-              {{ 'memories.searchLabel' | t }}
-            </label>
-            <input
-              id="memories-search-input"
-              type="search"
-              class="text-input search-input"
-              data-testid="memories-search-input"
-              [value]="searchText()"
-              [placeholder]="'memories.searchPlaceholder' | t"
-              (input)="onSearchInput($event)"
-            />
+            <div class="search-field-wrap">
+              <label class="oc-sr" for="memories-search-input">
+                {{ 'memories.searchLabel' | t }}
+              </label>
+              <svg class="search-icon" lucideSearch [size]="17" aria-hidden="true"></svg>
+              <input
+                id="memories-search-input"
+                type="search"
+                class="text-input search-input"
+                data-testid="memories-search-input"
+                [value]="searchText()"
+                [placeholder]="'memories.searchPlaceholder' | t"
+                (input)="onSearchInput($event)"
+              />
+            </div>
             @if (searchText()) {
               <button
                 ocButton
                 variant="ghost"
+                class="glass-btn"
                 data-testid="memories-search-clear"
                 [iconLabel]="'memories.searchClear' | t"
                 (click)="clearSearch()"
@@ -164,7 +275,7 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
             }
           </div>
 
-          <details>
+          <details class="filters-disclosure">
             <summary>{{ 'memories.basicFilters' | t }}</summary>
             <div class="filters-grid">
               <div class="filter-field">
@@ -238,6 +349,7 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
               </div>
             </div>
           </details>
+
           <div class="filters-grid">
             <div class="filter-field">
               <label for="memories-sort-select">{{ 'memories.filterSortLabel' | t }}</label>
@@ -280,46 +392,54 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
             [value]="extra()"
             (changed)="applyExtra($event)"
           />
+
           @if (viewMode() === 'category') {
-            <div class="oc-journey">
-              <div class="actions">
-                @for (c of visibleCategories(); track c.id) {
-                  <button
-                    [attr.aria-pressed]="categoryFilter() === c.id"
-                    (click)="chooseCategory(c.id)"
-                  >
-                    @if (categoryArtworkOf(c); as image) {
-                      <img width="40" height="40" [src]="image" alt="" />
-                    } @else {
-                      <oc-category-icon [icon]="c.icon" [size]="18" />
-                    }
-                    <bdi>{{ c.name }}</bdi> · {{ i18n.number(+(c.memoryCount ?? 0)) }}
-                  </button>
-                }
-              </div>
+            <div class="category-ribbon">
+              @for (c of visibleCategories(); track c.id) {
+                <button
+                  type="button"
+                  class="cat-ribbon-btn"
+                  [attr.aria-pressed]="categoryFilter() === c.id"
+                  (click)="chooseCategory(c.id)"
+                >
+                  @if (categoryArtworkOf(c); as image) {
+                    <img width="30" height="30" [src]="image" alt="" />
+                  } @else {
+                    <oc-category-icon [icon]="c.icon" [size]="18" />
+                  }
+                  <bdi>{{ c.name }}</bdi> · {{ i18n.number(+(c.memoryCount ?? 0)) }}
+                </button>
+              }
             </div>
           }
+
           @if (viewMode() === 'timeline') {
             <div class="oc-journey">
               <div class="actions">
                 @for (y of years(); track y) {
-                  <button (click)="period(y)" [attr.aria-pressed]="fromDate().startsWith(y + '-')">
+                  <button
+                    type="button"
+                    (click)="period(y)"
+                    [attr.aria-pressed]="fromDate().startsWith(y + '-')"
+                  >
                     {{ i18n.number(+y) }}
                   </button>
                 }
                 @if (fromDate(); as from) {
-                  <label
-                    >{{ 'memories.month' | t
-                    }}<input
+                  <label>
+                    {{ 'memories.month' | t }}
+                    <input
                       type="month"
                       [value]="from.slice(0, 7)"
                       #monthInput
                       (change)="period(monthInput.value)"
-                  /></label>
+                    />
+                  </label>
                 }
               </div>
             </div>
           }
+
           @if (dateRangeError()) {
             <p role="alert" class="range-error" data-testid="memories-date-error">
               {{ 'memories.dateRangeError' | t }}
@@ -327,7 +447,7 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
           }
 
           @if (hasActiveFilters()) {
-            <div class="oc-row active-chips">
+            <div class="active-chips">
               @if (searchText().trim(); as value) {
                 <oc-chip
                   [label]="value"
@@ -373,6 +493,7 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
               <button
                 ocButton
                 variant="ghost"
+                class="glass-btn"
                 data-testid="memories-clear-filters"
                 (click)="clearFilters()"
               >
@@ -391,375 +512,152 @@ const SKELETON_SLOTS = [0, 1, 2, 3, 4, 5] as const;
             (done)="refresh()"
           />
         }
-        @if (loading()) {
-          <div class="skeleton-grid" aria-busy="true" data-testid="memories-loading">
-            <span class="oc-sr" role="status">{{ 'memories.loadingList' | t }}</span>
-            @for (slot of skeletonSlots; track slot) {
-              <div class="skeleton-card" aria-hidden="true">
-                <div class="skeleton-photo"></div>
-                <div class="skeleton-line"></div>
-                <div class="skeleton-line short"></div>
-              </div>
-            }
-          </div>
-        } @else if (unauthorized()) {
-          <oc-state
-            state="unavailable"
-            [label]="'memories.unauthorizedError' | t"
-            data-testid="memories-unauthorized"
-          />
-        } @else if (expiredReference()) {
-          <oc-state
-            state="unavailable"
-            [label]="'memories.expiredFilters' | t"
-            [actionLabel]="'memories.clearFilters' | t"
-            (action)="clearFilters()"
-            data-testid="memories-expired"
-          />
-        } @else if (loadError()) {
-          <oc-state
-            state="error"
-            [label]="'memories.loadError' | t"
-            [actionLabel]="'common.retry' | t"
-            (action)="reloadNow()"
-            data-testid="memories-error"
-          />
-        } @else if (!items().length) {
-          @if (hasActiveFilters()) {
-            <div class="oc-panel empty-state oc-stack" data-testid="memories-no-results">
-              <h2>{{ 'memories.noResultsTitle' | t }}</h2>
-              <p class="oc-metadata">{{ 'memories.noResultsBody' | t }}</p>
-              <button ocButton variant="secondary" (click)="clearFilters()">
-                {{ 'memories.clearFilters' | t }}
-              </button>
-            </div>
-          } @else {
-            <div class="oc-panel empty-state oc-stack" data-testid="memories-empty">
-              <h2>{{ 'memories.emptyTitle' | t }}</h2>
-              <p class="oc-metadata">{{ 'memories.emptyBody' | t }}</p>
-              <div class="oc-row">
-                <a routerLink="/app/memories/new" class="oc-btn">
-                  <svg lucidePlus [size]="16" aria-hidden="true"></svg>
-                  {{ 'memories.createAction' | t }}
-                </a>
-              </div>
-            </div>
-          }
-        } @else {
-          @if (viewMode() === 'book') {
-            @if (items()[0]; as item) {
-              <oc-auto-reader
-                [item]="item"
-                [preview]="previewOf(item.primary)"
-                [page]="displayedPage()"
-                [more]="hasMore()"
-                (go)="turn($event)"
-                (remember)="rememberContext()"
-              />
-            }
-          } @else {
-            @if (start > 0) {
-              <button ocButton variant="secondary" (click)="backPage()">
-                {{ 'common.previous' | t }}
-              </button>
-            }
-            <div class="oc-row oc-between results-meta">
-              <span class="oc-metadata" role="status" data-testid="memories-loaded-count">
-                {{ 'memories.loadedCount' | t: { count: items().length } }}
-              </span>
-            </div>
 
-            <div
-              class="memories-grid"
-              [class.timeline-layout]="viewMode() === 'timeline'"
-              data-testid="memories-grid"
-            >
-              @for (item of items(); track item.id) {
-                @if (
-                  viewMode() === 'timeline' &&
-                  item.date.slice(0, 7) !== items()[$index - 1]?.date?.slice(0, 7)
-                ) {
-                  <h2 class="timeline-marker">
-                    {{ i18n.civil(item.date, { month: 'long', year: 'numeric' }) }}
-                  </h2>
-                }
-                <article
-                  class="memory-card oc-panel oc-stack"
-                  [attr.data-testid]="'memory-card-' + item.id"
-                >
-                  <a
-                    class="photo-link"
-                    [routerLink]="['/app/memories', item.id]"
-                    (click)="rememberContext()"
-                  >
-                    <div class="photo-box">
-                      @if (previewOf(item.primary); as src) {
-                        <img
-                          [src]="src"
-                          [alt]="'memories.cardPhotoAlt' | t: { title: item.title }"
-                          loading="lazy"
-                        />
-                      } @else {
-                        <svg lucideImage [size]="32" aria-hidden="true"></svg>
-                      }
-                    </div>
-                  </a>
-
-                  <div class="card-body oc-stack">
-                    <a
-                      class="title-link"
-                      [routerLink]="['/app/memories', item.id]"
-                      (click)="rememberContext()"
-                    >
-                      <h2 class="card-title">
-                        <bdi>{{ item.title }}</bdi>
-                      </h2>
-                    </a>
-
-                    <div class="oc-row oc-metadata meta-row">
-                      <span class="meta-item">
-                        <svg lucideCalendar [size]="14" aria-hidden="true"></svg>
-                        <time [attr.datetime]="item.date">{{ formatCivil(item.date) }}</time>
-                      </span>
-                      @if (item.location) {
-                        <span class="meta-item">
-                          <svg lucideMapPin [size]="14" aria-hidden="true"></svg>
-                          <bdi>{{ item.location }}</bdi>
-                        </span>
-                      }
-                    </div>
-
-                    @if (item.categories?.length) {
-                      <div class="oc-row cat-badges" data-testid="memory-card-categories">
-                        @for (cat of item.categories ?? []; track cat.id) {
-                          @if (!cat.hidden) {
-                            <span class="cat-badge" [style.border-color]="cat.color || null">
-                              <bdi>{{ cat.name }}</bdi>
-                            </span>
-                          }
-                        }
-                      </div>
-                    }
-
-                    <label class="oc-row"
-                      ><input
-                        type="checkbox"
-                        [checked]="selected(item.id)"
-                        (change)="toggle(item)"
-                      />{{ 'memories.select' | t }}</label
-                    >
-                    <oc-social [id]="item.id" [summary]="item.social" (changed)="triggerLoad()" />
-                    <div class="oc-row card-actions">
-                      <a
-                        class="oc-btn secondary"
-                        [routerLink]="['/app/memories', item.id]"
-                        [attr.data-testid]="'memory-open-' + item.id"
-                        (click)="rememberContext()"
-                      >
-                        {{ 'memories.cardView' | t }}
-                      </a>
-                      <a
-                        class="oc-btn ghost"
-                        [routerLink]="['/app/memories', item.id, 'edit']"
-                        [attr.data-testid]="'memory-edit-' + item.id"
-                        (click)="rememberContext()"
-                      >
-                        <svg lucidePencil [size]="15" aria-hidden="true"></svg>
-                        {{ 'memories.cardEdit' | t }}
-                      </a>
-                    </div>
-                  </div>
-                </article>
+        <section class="oc-stack" ocScrollAwaken>
+          @if (loading()) {
+            <div class="skeleton-grid" aria-busy="true" data-testid="memories-loading">
+              <span class="oc-sr" role="status">{{ 'memories.loadingList' | t }}</span>
+              @for (slot of skeletonSlots; track slot) {
+                <div class="skeleton-card" aria-hidden="true">
+                  <div class="skeleton-photo"></div>
+                  <div class="skeleton-line"></div>
+                  <div class="skeleton-line short"></div>
+                </div>
               }
             </div>
-
-            @if (hasMore()) {
-              <div class="load-more-row">
-                <button
-                  ocButton
-                  variant="secondary"
-                  data-testid="memories-load-more"
-                  [loading]="loadingMore()"
-                  (click)="loadMore()"
-                >
-                  {{ (loadingMore() ? 'memories.loadingMore' : 'memories.loadMore') | t }}
+          } @else if (unauthorized()) {
+            <oc-state
+              state="unavailable"
+              [label]="'memories.unauthorizedError' | t"
+              data-testid="memories-unauthorized"
+            />
+          } @else if (expiredReference()) {
+            <oc-state
+              state="unavailable"
+              [label]="'memories.expiredFilters' | t"
+              [actionLabel]="'memories.clearFilters' | t"
+              (action)="clearFilters()"
+              data-testid="memories-expired"
+            />
+          } @else if (loadError()) {
+            <oc-state
+              state="error"
+              [label]="'memories.loadError' | t"
+              [actionLabel]="'common.retry' | t"
+              (action)="reloadNow()"
+              data-testid="memories-error"
+            />
+          } @else if (!items().length) {
+            @if (hasActiveFilters()) {
+              <div class="empty-state" data-testid="memories-no-results">
+                <oc-memory-emblem kind="lens" />
+                <h2>
+                  <oc-living-text
+                    tag="span"
+                    variant="inherit"
+                    [text]="'memories.noResultsTitle' | t"
+                    reveal="curtain"
+                  />
+                </h2>
+                <p>{{ 'memories.noResultsBody' | t }}</p>
+                <button ocButton variant="secondary" class="glass-btn" (click)="clearFilters()">
+                  {{ 'memories.clearFilters' | t }}
                 </button>
               </div>
+            } @else {
+              <div class="empty-state" data-testid="memories-empty">
+                <oc-memory-emblem kind="gallery" />
+                <h2>
+                  <oc-living-text
+                    tag="span"
+                    variant="inherit"
+                    [text]="'memories.emptyTitle' | t"
+                    reveal="curtain"
+                  />
+                </h2>
+                <p>{{ 'memories.emptyBody' | t }}</p>
+                <div class="oc-row">
+                  <a routerLink="/app/memories/new" class="oc-btn cta-create">
+                    <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                    {{ 'memories.createAction' | t }}
+                  </a>
+                </div>
+              </div>
+            }
+          } @else {
+            @if (viewMode() === 'book') {
+              @if (items()[0]; as item) {
+                <oc-auto-reader
+                  [item]="item"
+                  [preview]="previewOf(item.primary)"
+                  [page]="displayedPage()"
+                  [more]="hasMore()"
+                  (go)="turn($event)"
+                  (remember)="rememberContext()"
+                />
+              }
+            } @else {
+              @if (start > 0) {
+                <button ocButton variant="secondary" class="glass-btn" (click)="backPage()">
+                  {{ 'common.previous' | t }}
+                </button>
+              }
+              <div class="results-meta">
+                <span class="results-pill" role="status" data-testid="memories-loaded-count">
+                  {{ 'memories.loadedCount' | t: { count: items().length } }}
+                </span>
+              </div>
+
+              <div
+                class="memories-grid"
+                [class.timeline-layout]="viewMode() === 'timeline'"
+                data-testid="memories-grid"
+              >
+                @for (item of items(); track item.id) {
+                  @if (
+                    viewMode() === 'timeline' &&
+                    item.date.slice(0, 7) !== items()[$index - 1]?.date?.slice(0, 7)
+                  ) {
+                    <h2 class="timeline-marker">
+                      {{ i18n.civil(item.date, { month: 'long', year: 'numeric' }) }}
+                    </h2>
+                  }
+                  <oc-memory-gallery-card
+                    [item]="item"
+                    [preview]="previewOf(item.primary)"
+                    [selected]="selected(item.id)"
+                    [timelineMode]="viewMode() === 'timeline'"
+                    [formattedDate]="formatCivil(item.date)"
+                    (toggled)="toggle($event)"
+                    (remembered)="rememberContext()"
+                    (socialChanged)="triggerLoad()"
+                  />
+                }
+              </div>
+
+              @if (hasMore()) {
+                <div class="load-more-row">
+                  <button
+                    ocButton
+                    variant="secondary"
+                    class="glass-btn"
+                    data-testid="memories-load-more"
+                    [loading]="loadingMore()"
+                    (click)="loadMore()"
+                  >
+                    {{ (loadingMore() ? 'memories.loadingMore' : 'memories.loadMore') | t }}
+                  </button>
+                </div>
+              }
             }
           }
-        }
+        </section>
       } @else if (activeTab() === 'tags') {
         <oc-tags-manager (filterByTag)="applyTagFromManager($event)" (tagsChanged)="refresh()" />
       } @else {
         <oc-memory-recovery-panel (restored)="refresh()" />
       }
     </div>
-  `,
-  styles: `
-    .memories-page {
-      gap: var(--s4);
-    }
-    .heading-group {
-      gap: var(--s1);
-    }
-    .lead {
-      color: var(--muted);
-    }
-    .filter-bar {
-      gap: var(--s3);
-    }
-    .search-row {
-      display: flex;
-      gap: var(--s2);
-      align-items: center;
-    }
-    .text-input {
-      inline-size: 100%;
-      min-block-size: var(--target);
-      padding-inline: var(--s3);
-      border: 1px solid var(--control-outline);
-      border-radius: var(--r8);
-      background: var(--surface);
-      color: var(--text);
-      font: inherit;
-    }
-    .search-input {
-      flex: 1 1 auto;
-    }
-    .filters-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
-      gap: var(--s3);
-    }
-    .filter-field {
-      display: grid;
-      gap: var(--s1);
-    }
-    .filter-field label {
-      font-size: 0.875rem;
-      color: var(--muted);
-    }
-    .range-error {
-      color: var(--danger);
-      margin: 0;
-      font-size: 0.875rem;
-    }
-    .active-chips {
-      gap: var(--s2);
-    }
-    .skeleton-grid,
-    .memories-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-      gap: var(--s4);
-    }
-    .timeline-marker {
-      padding-inline-start: var(--s4);
-      border-inline-start: 4px solid var(--primary);
-    }
-    .memories-grid.timeline-layout {
-      border-inline-start: 2px solid var(--accent);
-      padding-inline-start: var(--s4);
-      grid-template-columns: minmax(0, 44rem);
-    }
-    .skeleton-card {
-      padding: var(--s4);
-      border-radius: var(--r16);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      display: grid;
-      gap: var(--s3);
-    }
-    .skeleton-photo {
-      aspect-ratio: 4 / 3;
-      border-radius: var(--r12);
-      background: var(--surface-alt);
-    }
-    .skeleton-line {
-      block-size: 1rem;
-      border-radius: var(--r8);
-      background: var(--surface-alt);
-    }
-    .skeleton-line.short {
-      inline-size: 55%;
-    }
-    .memory-card {
-      padding: 0;
-      overflow: hidden;
-      gap: 0;
-    }
-    .photo-link {
-      display: block;
-      text-decoration: none;
-    }
-    .photo-box {
-      aspect-ratio: 4 / 3;
-      background: var(--surface-alt);
-      color: var(--primary);
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-    }
-    .photo-box img {
-      inline-size: 100%;
-      block-size: 100%;
-      object-fit: cover;
-      transition: transform var(--motion);
-    }
-    .photo-link:hover .photo-box img {
-      transform: scale(1.02);
-    }
-    .card-body {
-      padding: var(--s4);
-      gap: var(--s3);
-    }
-    .title-link {
-      text-decoration: none;
-      color: var(--text);
-    }
-    .title-link:hover {
-      color: var(--primary);
-    }
-    .card-title {
-      font-size: 1.15rem;
-      margin: 0;
-    }
-    .meta-row {
-      gap: var(--s3);
-    }
-    .meta-item {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--s1);
-    }
-    .cat-badges {
-      gap: var(--s1);
-    }
-    .cat-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.12rem 0.55rem;
-      border-radius: 2rem;
-      font-size: 0.78rem;
-      font-weight: 600;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
-    .card-actions {
-      gap: var(--s2);
-      padding-block-start: var(--s2);
-      border-block-start: 1px solid var(--border);
-    }
-    .load-more-row {
-      display: flex;
-      justify-content: center;
-      padding-block: var(--s2);
-    }
-    .empty-state {
-      gap: var(--s3);
-      align-items: flex-start;
-    }
   `,
 })
 export class MemoriesListPage implements OnInit, OnDestroy {
@@ -1132,12 +1030,17 @@ export class MemoriesListPage implements OnInit, OnDestroy {
     }
   }
 
+  protected setViewMode(mode: MemoryViewMode): void {
+    if (this.viewMode() === mode) return;
+    this.viewMode.set(mode);
+    if (mode === 'timeline' && this.sortMode() !== 'oldest') this.sortMode.set('newest');
+    this.syncUrlAndLoad();
+  }
+
   protected onViewChange(event: Event): void {
     const val = (event.target as HTMLSelectElement).value;
     if (val === 'gallery' || val === 'timeline' || val === 'category' || val === 'book') {
-      this.viewMode.set(val);
-      if (val === 'timeline' && this.sortMode() !== 'oldest') this.sortMode.set('newest');
-      this.syncUrlAndLoad();
+      this.setViewMode(val);
     }
   }
 

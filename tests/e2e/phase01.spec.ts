@@ -909,7 +909,8 @@ test('OC-DESIGN-007 Twilight Canopy Header v2, Animated Home Emblems & Living Sp
 
   // Save seals cleanly and increments version
   await page.getByTestId('space-save').click();
-  await expect(page.locator('oc-notice [data-tone="success"]')).toBeVisible();
+  await expect(page.locator('.save-bar oc-notice [data-tone="success"]')).toBeVisible();
+  await expect(page.getByTestId('space-version')).toContainText('2');
 
   // Light-surface Profile Settings cleanly opts out of .twilight canvas
   await spaNavigate(page, '/app/settings/profile');

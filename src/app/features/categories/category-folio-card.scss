@@ -1,0 +1,299 @@
+:host {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.category-card {
+  position: relative;
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  border-radius: 1.35rem;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(28, 21, 66, 0.92) 0%, rgba(16, 12, 42, 0.96) 100%);
+  border: 1px solid color-mix(in srgb, var(--folio-accent, #7c3aed) 42%, rgba(199, 210, 254, 0.24));
+  box-shadow:
+    0 22px 44px -26px rgba(3, 1, 16, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: #f8f7ff;
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease,
+    box-shadow 280ms ease;
+}
+
+.category-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--folio-accent, #7c3aed) 75%, #fde68a);
+  box-shadow:
+    0 28px 52px -24px color-mix(in srgb, var(--folio-accent, #7c3aed) 46%, rgba(3, 1, 16, 0.96)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.category-card.hidden-cat {
+  border-style: dashed;
+  border-color: rgba(253, 230, 138, 0.48);
+}
+
+.category-card.drag-over {
+  outline: 2px dashed #fde68a;
+  outline-offset: 3px;
+}
+
+/* Sculpted Velvet Archive Folio Index Tab */
+.folio-tab-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding-inline: 1rem;
+  padding-block-start: 0.5rem;
+  gap: 0.5rem;
+  background: rgba(12, 9, 30, 0.45);
+}
+
+.folio-tab-tongue {
+  inline-size: 4.5rem;
+  block-size: 0.42rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--folio-accent, #7c3aed), #fde68a);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--folio-accent, #7c3aed) 65%, transparent);
+}
+
+.folio-tab-line {
+  flex: 1 1 auto;
+  block-size: 1px;
+  background: linear-gradient(90deg, rgba(199, 210, 254, 0.25), transparent);
+}
+
+.folio-aura {
+  position: absolute;
+  inset-block-start: -18%;
+  inset-inline-start: -10%;
+  inline-size: 15rem;
+  block-size: 10rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--folio-accent, #7c3aed), transparent 70%);
+  opacity: 0.22;
+  filter: blur(28px);
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 320ms ease;
+}
+
+.category-card:hover .folio-aura {
+  opacity: 0.36;
+}
+
+.cover-wrap {
+  position: relative;
+  z-index: 1;
+  aspect-ratio: 5 / 3;
+  background: radial-gradient(
+    circle at 50% 40%,
+    color-mix(in srgb, var(--folio-accent, #7c3aed) 30%, rgba(20, 15, 48, 0.96)),
+    rgba(12, 9, 30, 0.98)
+  );
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.cover-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 7, 26, 0.14) 0%,
+    transparent 45%,
+    rgba(10, 7, 26, 0.78) 100%
+  );
+  pointer-events: none;
+}
+
+.cover-wrap img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.category-card:hover .cover-wrap img {
+  transform: scale(1.05);
+}
+
+.cover-fallback {
+  display: grid;
+  place-items: center;
+  inline-size: 4rem;
+  block-size: 4rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(199, 210, 254, 0.24);
+  color: #fde68a;
+}
+
+.icon-pill {
+  position: absolute;
+  inset-block-end: 0.7rem;
+  inset-inline-start: 0.75rem;
+  z-index: 2;
+  inline-size: 2.55rem;
+  block-size: 2.55rem;
+  border-radius: 50%;
+  background: rgba(22, 16, 52, 0.92);
+  color: #fde68a;
+  border: 2px solid rgba(255, 255, 255, 0.78);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.55);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.category-card:hover .icon-pill {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+.cover-count-badge {
+  position: absolute;
+  inset-block-end: 0.7rem;
+  inset-inline-end: 0.75rem;
+  z-index: 2;
+  padding: 0.24rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(12, 9, 30, 0.86);
+  border: 1px solid rgba(199, 210, 254, 0.3);
+  color: #f8f7ff;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.card-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.05rem 1.15rem 1.15rem;
+  align-content: space-between;
+}
+
+.card-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.card-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.18rem;
+  line-height: 1.32;
+  color: #ffffff;
+}
+
+.order-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18rem;
+  flex-shrink: 0;
+}
+
+.drag-handle {
+  display: inline-flex;
+  color: #c7d2fe;
+  cursor: grab;
+  padding-inline: 0.2rem;
+}
+
+.order-btn {
+  --primary: #e0e7ff;
+  --surface-alt: rgba(124, 58, 237, 0.28);
+  --pressed: #ffffff;
+}
+
+.badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(199, 210, 254, 0.24);
+  color: #e0e7ff;
+}
+
+.pill-hidden {
+  border-color: rgba(253, 230, 138, 0.62);
+  background: rgba(253, 230, 138, 0.14);
+  color: #fde68a;
+}
+
+.card-desc {
+  margin: 0;
+  color: #c7d2fe;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid rgba(199, 210, 254, 0.16);
+}
+
+.browse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-block-size: var(--target);
+  padding: 0.45rem 0.92rem;
+  border-radius: 0.85rem;
+  background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+  border: 1px solid rgba(253, 230, 138, 0.34);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    transform 180ms ease,
+    border-color 200ms ease;
+}
+
+.browse-btn:hover {
+  transform: translateY(-1px);
+  border-color: #fde68a;
+}
+
+.folio-btn {
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-alt: rgba(124, 58, 237, 0.26);
+  --primary: #e0e7ff;
+  --pressed: #ffffff;
+  --control-outline: rgba(199, 210, 254, 0.26);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .category-card,
+  .cover-wrap img,
+  .icon-pill,
+  .folio-aura {
+    transition: none;
+  }
+  .category-card:hover,
+  .category-card:hover .icon-pill {
+    transform: none;
+  }
+}

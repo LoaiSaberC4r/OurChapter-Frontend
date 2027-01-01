@@ -47,7 +47,7 @@ import { LucideX } from '@lucide/angular';
   </dialog>`,
   styles: `
     dialog {
-      border: 0;
+      border: 1px solid var(--border);
       border-radius: var(--r16);
       padding: clamp(1rem, 4vw, 2rem);
       inline-size: min(31rem, 94vi);

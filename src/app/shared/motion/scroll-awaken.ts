@@ -147,9 +147,9 @@ export class ScrollAwaken implements AfterViewInit {
         this.departing.set('none');
         return;
       }
-      if (rect.top < -48 && rect.bottom < winH * 0.34) {
+      if (rect.top < -56 && rect.bottom < winH * 0.34) {
         this.departing.set('top');
-      } else if (rect.top > winH * 0.72 && rect.bottom > winH + 48) {
+      } else if (rect.top >= winH - 12 && rect.bottom > winH + 48) {
         this.departing.set('bottom');
       } else {
         this.departing.set('none');
@@ -194,12 +194,16 @@ export class ScrollAwaken implements AfterViewInit {
             this.awake.set(false);
             this.entering.set('none');
             if (this.seenOnce) {
-              this.departing.set(entry.boundingClientRect.top < 0 ? 'top' : 'bottom');
+              if (entry.boundingClientRect.bottom <= 24) {
+                this.departing.set('top');
+              } else if (entry.boundingClientRect.top >= winH - 16) {
+                this.departing.set('bottom');
+              }
             }
           }
         }
       },
-      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' },
+      { threshold: 0.01, rootMargin: '0px 0px -8px 0px' },
     );
     this.observer.observe(this.host.nativeElement);
   }

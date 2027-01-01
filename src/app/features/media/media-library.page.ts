@@ -44,12 +44,15 @@ import {
 } from '@domains/media/index';
 import { MemoryComposerHandoff } from '@domains/memories/index';
 import type { Option } from '@shared/forms/fields';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { localPreview } from '@shared/ui/cards';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Menu } from '@shared/ui/menu';
 import { Modal } from '@shared/ui/modal';
 import { Segments } from '@shared/ui/selection';
+import { DarkroomEmblem } from './darkroom-emblem';
 import { MediaDeleteDialogComponent } from './media-delete-dialog.component';
 import { MediaDetailsDrawerComponent } from './media-details-drawer.component';
 import { MediaGroupingDialogComponent } from './media-grouping-dialog.component';
@@ -105,6 +108,9 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
     Segments,
     Menu,
     Modal,
+    ScrollAwaken,
+    LivingText,
+    DarkroomEmblem,
     UploadCenterComponent,
     VoiceRecorderComponent,
     MediaViewerComponent,
@@ -114,17 +120,44 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
     RecentlyDeletedPanelComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './media-library.page.scss',
   template: `
-    <div class="media-page oc-stack" data-testid="media-library-page">
-      <header class="page-header oc-row oc-between">
-        <div class="oc-stack heading-group">
-          <h1>{{ 'media.pageTitle' | t }}</h1>
-          <p class="lead">{{ 'media.pageSubtitle' | t }}</p>
+    <div class="media-page" data-testid="media-library-page">
+      <header class="darkroom-header" ocScrollAwaken>
+        <div class="header-identity">
+          <oc-darkroom-emblem kind="darkroom" [active]="refreshing()" />
+          <div class="heading-group">
+            <oc-living-text
+              class="whisper-line"
+              [text]="'media.darkroomWhisper' | t"
+              variant="handwritten"
+              reveal="ink"
+              [durationMs]="1600"
+            />
+            <oc-living-text
+              tag="h1"
+              class="page-title-living"
+              [text]="'media.pageTitle' | t"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="180"
+              [durationMs]="1350"
+            />
+            <oc-living-text
+              class="lead-living"
+              [text]="'media.pageSubtitle' | t"
+              variant="body"
+              reveal="rise"
+              [delayMs]="340"
+              [durationMs]="1200"
+            />
+          </div>
         </div>
 
-        <div class="oc-row header-actions">
+        <div class="header-actions">
           <button
             ocButton
+            class="cta-primary"
             data-testid="toggle-upload-panel"
             [attr.aria-expanded]="uploadOpen()"
             (click)="toggleUploadPanel()"
@@ -135,6 +168,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
           <button
             ocButton
             variant="secondary"
+            class="glass-btn"
             data-testid="toggle-voice-panel"
             [attr.aria-expanded]="voiceOpen()"
             (click)="toggleVoicePanel()"
@@ -145,6 +179,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
           <button
             ocButton
             variant="ghost"
+            class="glass-btn"
             data-testid="media-refresh"
             [loading]="refreshing()"
             (click)="refresh()"
@@ -155,14 +190,16 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
         </div>
       </header>
 
-      <oc-segments
-        id="media-view"
-        [label]="'media.viewTabsLabel' | t"
-        [options]="viewOptions()"
-        [tabs]="true"
-        [value]="activeView()"
-        (valueChange)="switchView($event)"
-      />
+      <div class="tabs-rail">
+        <oc-segments
+          id="media-view"
+          [label]="'media.viewTabsLabel' | t"
+          [options]="viewOptions()"
+          [tabs]="true"
+          [value]="activeView()"
+          (valueChange)="switchView($event)"
+        />
+      </div>
 
       @if (feedbackMessage()) {
         <oc-notice
@@ -192,7 +229,20 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
       }
 
       @if (activeView() === 'library') {
-        <section class="filter-bar oc-panel oc-stack" [attr.aria-label]="'media.searchLabel' | t">
+        <section class="console-panel" ocScrollAwaken [attr.aria-label]="'media.searchLabel' | t">
+          <div class="console-head">
+            <oc-darkroom-emblem kind="cluster" [active]="hasActiveFilters()" />
+            <h2 class="console-heading">
+              <oc-living-text
+                tag="span"
+                variant="inherit"
+                [text]="'media.consoleHeading' | t"
+                reveal="curtain"
+                [durationMs]="1250"
+              />
+            </h2>
+          </div>
+
           <div class="search-row">
             <label class="oc-sr" for="media-search-input">{{ 'media.searchLabel' | t }}</label>
             <input
@@ -208,6 +258,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
             <button
               ocButton
               variant="secondary"
+              class="glass-btn"
               data-testid="media-search-submit"
               (click)="applySearch()"
             >
@@ -218,6 +269,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
               <button
                 ocButton
                 variant="ghost"
+                class="glass-btn"
                 data-testid="media-search-clear"
                 [iconLabel]="'media.searchClear' | t"
                 (click)="clearSearch()"
@@ -227,11 +279,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
             }
           </div>
 
-          <div
-            class="oc-row filter-chips"
-            role="group"
-            [attr.aria-label]="'media.filterTypeLabel' | t"
-          >
+          <div class="filter-chips" role="group" [attr.aria-label]="'media.filterTypeLabel' | t">
             @for (kind of filterKinds; track kind) {
               <button
                 type="button"
@@ -240,6 +288,23 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
                 [attr.data-testid]="'media-filter-' + kind"
                 (click)="setKind(kind)"
               >
+                @switch (kind) {
+                  @case ('photo') {
+                    <svg lucideImage [size]="14" aria-hidden="true"></svg>
+                  }
+                  @case ('video') {
+                    <svg lucideFilm [size]="14" aria-hidden="true"></svg>
+                  }
+                  @case ('audio') {
+                    <svg lucideMusic [size]="14" aria-hidden="true"></svg>
+                  }
+                  @case ('voice') {
+                    <svg lucideMic [size]="14" aria-hidden="true"></svg>
+                  }
+                  @case ('attachment') {
+                    <svg lucideFileText [size]="14" aria-hidden="true"></svg>
+                  }
+                }
                 {{ filterLabel(kind) }}
               </button>
             }
@@ -294,6 +359,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
                 <button
                   ocButton
                   variant="ghost"
+                  class="glass-btn"
                   data-testid="media-reset-filters"
                   (click)="resetFilters()"
                 >
@@ -312,18 +378,20 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
 
         @if (selectedCount() > 0) {
           <section
-            class="selection-bar oc-panel oc-row oc-between"
+            class="selection-bar"
             role="region"
             [attr.aria-label]="'media.selectedCount' | t: { count: selectedCount() }"
             data-testid="media-selection-bar"
           >
-            <div class="oc-row">
+            <div class="selection-lead">
+              <oc-darkroom-emblem kind="cluster" [active]="true" />
               <strong data-testid="media-selected-count">
                 {{ 'media.selectedCount' | t: { count: selectedCount() } }}
               </strong>
               <button
                 ocButton
                 variant="ghost"
+                class="glass-btn"
                 data-testid="media-select-loaded"
                 (click)="selectAllLoaded()"
               >
@@ -332,6 +400,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
               <button
                 ocButton
                 variant="ghost"
+                class="glass-btn"
                 data-testid="media-clear-selection"
                 (click)="clearSelection()"
               >
@@ -344,6 +413,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
                 <button
                   ocButton
                   variant="secondary"
+                  class="glass-btn"
                   data-testid="selection-view"
                   (click)="openViewerFor(single)"
                 >
@@ -353,6 +423,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
                 <button
                   ocButton
                   variant="secondary"
+                  class="glass-btn"
                   data-testid="selection-details"
                   (click)="openDetails(single)"
                 >
@@ -362,6 +433,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
                 <button
                   ocButton
                   variant="secondary"
+                  class="glass-btn"
                   data-testid="selection-download"
                   (click)="downloadOriginal(single)"
                 >
@@ -381,6 +453,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
               @if (selectedPhotoIds().length > 0) {
                 <button
                   ocButton
+                  class="cta-primary"
                   data-testid="selection-create-memory"
                   (click)="createMemoryFromSelection()"
                 >
@@ -390,6 +463,7 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
                 <button
                   ocButton
                   variant="secondary"
+                  class="glass-btn"
                   data-testid="selection-group"
                   (click)="openGrouping()"
                 >
@@ -401,176 +475,201 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
           </section>
         }
 
-        @if (loading()) {
-          <div class="skeleton-grid" aria-busy="true" data-testid="media-loading-skeleton">
-            <span class="oc-sr" role="status">{{ 'media.loadingLibrary' | t }}</span>
-            @for (slot of skeletonSlots; track slot) {
-              <div class="skeleton-card" aria-hidden="true">
-                <div class="skeleton-thumb"></div>
-                <div class="skeleton-line"></div>
-                <div class="skeleton-line short"></div>
+        <section class="oc-stack" ocScrollAwaken>
+          @if (loading()) {
+            <div class="skeleton-grid" aria-busy="true" data-testid="media-loading-skeleton">
+              <span class="oc-sr" role="status">{{ 'media.loadingLibrary' | t }}</span>
+              @for (slot of skeletonSlots; track slot) {
+                <div class="skeleton-card" aria-hidden="true">
+                  <div class="skeleton-thumb"></div>
+                  <div class="skeleton-line"></div>
+                  <div class="skeleton-line short"></div>
+                </div>
+              }
+            </div>
+          } @else if (unauthorized()) {
+            <oc-state
+              state="unavailable"
+              [label]="'media.unauthorizedError' | t"
+              data-testid="media-unauthorized"
+            />
+          } @else if (loadError()) {
+            <oc-state
+              state="error"
+              [label]="'media.loadError' | t"
+              [actionLabel]="'common.retry' | t"
+              (action)="loadLibrary(true)"
+              data-testid="media-error"
+            />
+          } @else if (!items().length) {
+            @if (hasActiveFilters()) {
+              <div class="empty-state" data-testid="media-no-results">
+                <oc-darkroom-emblem kind="cluster" />
+                <h2>
+                  <oc-living-text
+                    tag="span"
+                    variant="inherit"
+                    [text]="'media.noResultsTitle' | t"
+                    reveal="curtain"
+                  />
+                </h2>
+                <p>{{ 'media.noResultsBody' | t }}</p>
+                <button ocButton variant="secondary" class="glass-btn" (click)="resetFilters()">
+                  {{ 'media.resetFilters' | t }}
+                </button>
+              </div>
+            } @else {
+              <div class="empty-state" data-testid="media-empty">
+                <oc-darkroom-emblem kind="darkroom" />
+                <h2>
+                  <oc-living-text
+                    tag="span"
+                    variant="inherit"
+                    [text]="'media.emptyTitle' | t"
+                    reveal="curtain"
+                  />
+                </h2>
+                <p>{{ 'media.emptyBody' | t }}</p>
+                <div class="oc-row">
+                  <button ocButton class="cta-primary" (click)="uploadOpen.set(true)">
+                    <svg lucideUpload [size]="16" aria-hidden="true"></svg>
+                    {{ 'media.uploadAction' | t }}
+                  </button>
+                  <button
+                    ocButton
+                    variant="secondary"
+                    class="glass-btn"
+                    (click)="voiceOpen.set(true)"
+                  >
+                    <svg lucideMic [size]="16" aria-hidden="true"></svg>
+                    {{ 'media.recordVoiceAction' | t }}
+                  </button>
+                </div>
               </div>
             }
-          </div>
-        } @else if (unauthorized()) {
-          <oc-state
-            state="unavailable"
-            [label]="'media.unauthorizedError' | t"
-            data-testid="media-unauthorized"
-          />
-        } @else if (loadError()) {
-          <oc-state
-            state="error"
-            [label]="'media.loadError' | t"
-            [actionLabel]="'common.retry' | t"
-            (action)="loadLibrary(true)"
-            data-testid="media-error"
-          />
-        } @else if (!items().length) {
-          @if (hasActiveFilters()) {
-            <div class="oc-panel empty-state oc-stack" data-testid="media-no-results">
-              <h2>{{ 'media.noResultsTitle' | t }}</h2>
-              <p class="oc-metadata">{{ 'media.noResultsBody' | t }}</p>
-              <button ocButton variant="secondary" (click)="resetFilters()">
-                {{ 'media.resetFilters' | t }}
-              </button>
-            </div>
           } @else {
-            <div class="oc-panel empty-state oc-stack" data-testid="media-empty">
-              <h2>{{ 'media.emptyTitle' | t }}</h2>
-              <p class="oc-metadata">{{ 'media.emptyBody' | t }}</p>
-              <div class="oc-row">
-                <button ocButton (click)="uploadOpen.set(true)">
-                  <svg lucideUpload [size]="16" aria-hidden="true"></svg>
-                  {{ 'media.uploadAction' | t }}
-                </button>
-                <button ocButton variant="secondary" (click)="voiceOpen.set(true)">
-                  <svg lucideMic [size]="16" aria-hidden="true"></svg>
-                  {{ 'media.recordVoiceAction' | t }}
-                </button>
-              </div>
+            <div class="results-meta">
+              <span class="results-pill" role="status" data-testid="media-loaded-count">
+                {{ 'media.loadedCount' | t: { count: items().length } }}
+              </span>
             </div>
-          }
-        } @else {
-          <div class="oc-row oc-between results-meta">
-            <span class="oc-metadata" role="status" data-testid="media-loaded-count">
-              {{ 'media.loadedCount' | t: { count: items().length } }}
-            </span>
-          </div>
 
-          <div class="media-grid" data-testid="media-grid">
-            @for (item of items(); track item.id; let idx = $index) {
-              <article
-                class="media-card"
-                [class.selected]="isSelected(item.id)"
-                [attr.data-testid]="'media-card-' + item.id"
-                [attr.data-kind]="item.voice ? 'voice' : item.kind"
-              >
-                <div class="thumb-wrap">
-                  <button
-                    type="button"
-                    class="thumb-trigger"
-                    [attr.aria-label]="titleOf(item)"
-                    (click)="openViewerAt(idx)"
-                  >
-                    @if (item.kind === 'photo' || item.kind === 'video') {
-                      @if (thumbOf(item.id); as src) {
-                        <img
-                          [src]="src"
-                          [alt]="previewAlt(item)"
-                          loading="lazy"
-                          (error)="markThumbFailed(item.id)"
-                        />
-                      } @else if (item.kind === 'video') {
+            <div class="media-grid" data-testid="media-grid">
+              @for (item of items(); track item.id; let idx = $index) {
+                <article
+                  class="media-card"
+                  [class.selected]="isSelected(item.id)"
+                  [attr.data-testid]="'media-card-' + item.id"
+                  [attr.data-kind]="item.voice ? 'voice' : item.kind"
+                >
+                  <div class="thumb-wrap">
+                    <button
+                      type="button"
+                      class="thumb-trigger"
+                      [attr.aria-label]="titleOf(item)"
+                      (click)="openViewerAt(idx)"
+                    >
+                      @if (item.kind === 'photo' || item.kind === 'video') {
+                        @if (thumbOf(item.id); as src) {
+                          <img
+                            [src]="src"
+                            [alt]="previewAlt(item)"
+                            loading="lazy"
+                            (error)="markThumbFailed(item.id)"
+                          />
+                        } @else if (item.kind === 'video') {
+                          <span class="kind-placeholder">
+                            <svg lucideFilm [size]="32" aria-hidden="true"></svg>
+                          </span>
+                        } @else {
+                          <span class="kind-placeholder">
+                            <svg lucideImage [size]="32" aria-hidden="true"></svg>
+                          </span>
+                        }
+                      } @else if (item.voice) {
                         <span class="kind-placeholder">
-                          <svg lucideFilm [size]="34" aria-hidden="true"></svg>
+                          <svg lucideMic [size]="32" aria-hidden="true"></svg>
+                        </span>
+                      } @else if (item.kind === 'audio') {
+                        <span class="kind-placeholder">
+                          <svg lucideMusic [size]="32" aria-hidden="true"></svg>
                         </span>
                       } @else {
                         <span class="kind-placeholder">
-                          <svg lucideImage [size]="34" aria-hidden="true"></svg>
+                          <svg lucideFileText [size]="32" aria-hidden="true"></svg>
                         </span>
                       }
-                    } @else if (item.voice) {
-                      <span class="kind-placeholder">
-                        <svg lucideMic [size]="34" aria-hidden="true"></svg>
-                      </span>
-                    } @else if (item.kind === 'audio') {
-                      <span class="kind-placeholder">
-                        <svg lucideMusic [size]="34" aria-hidden="true"></svg>
-                      </span>
-                    } @else {
-                      <span class="kind-placeholder">
-                        <svg lucideFileText [size]="34" aria-hidden="true"></svg>
-                      </span>
-                    }
-                  </button>
+                    </button>
 
-                  <button
-                    type="button"
-                    class="select-toggle"
-                    [class.checked]="isSelected(item.id)"
-                    [attr.aria-pressed]="isSelected(item.id)"
-                    [attr.aria-label]="
-                      isSelected(item.id)
-                        ? ('media.deselectItem' | t: { title: titleOf(item) })
-                        : ('media.selectItem' | t: { title: titleOf(item) })
-                    "
-                    [attr.data-testid]="'media-select-' + item.id"
-                    (click)="toggleSelect(item.id)"
-                  >
-                    @if (isSelected(item.id)) {
-                      <svg lucideCheck [size]="15" aria-hidden="true"></svg>
-                    }
-                  </button>
-
-                  <span class="type-pill">{{ kindLabel(item) }}</span>
-
-                  @if (durationLabel(item); as dur) {
-                    <span class="duration-pill" data-testid="media-duration">
-                      <bdi>{{ dur }}</bdi>
-                    </span>
-                  }
-                </div>
-
-                <div class="card-body oc-stack">
-                  <div class="oc-row oc-between card-title-row">
-                    <strong class="card-title">{{ titleOf(item) }}</strong>
-                    <oc-menu
-                      [id]="'media-menu-' + item.id"
-                      [label]="'media.cardActionsLabel' | t: { title: titleOf(item) }"
-                      [items]="cardMenuItems()"
-                      (picked)="onCardAction($event, item, idx)"
-                    />
-                  </div>
-                  <div class="card-meta oc-metadata">
-                    <span
-                      ><bdi>{{ sizeLabel(item) }}</bdi></span
+                    <button
+                      type="button"
+                      class="select-toggle"
+                      [class.checked]="isSelected(item.id)"
+                      [attr.aria-pressed]="isSelected(item.id)"
+                      [attr.aria-label]="
+                        isSelected(item.id)
+                          ? ('media.deselectItem' | t: { title: titleOf(item) })
+                          : ('media.selectItem' | t: { title: titleOf(item) })
+                      "
+                      [attr.data-testid]="'media-select-' + item.id"
+                      (click)="toggleSelect(item.id)"
                     >
-                    @if (dateLabel(item); as d) {
-                      <span
-                        ><bdi>{{ d }}</bdi></span
-                      >
+                      @if (isSelected(item.id)) {
+                        <svg lucideCheck [size]="15" aria-hidden="true"></svg>
+                      }
+                    </button>
+
+                    <span class="type-pill">{{ kindLabel(item) }}</span>
+
+                    @if (durationLabel(item); as dur) {
+                      <span class="duration-pill" data-testid="media-duration">
+                        <bdi>{{ dur }}</bdi>
+                      </span>
                     }
                   </div>
-                </div>
-              </article>
-            }
-          </div>
 
-          @if (hasMore()) {
-            <div class="load-more-row">
-              <button
-                ocButton
-                variant="secondary"
-                data-testid="media-load-more"
-                [loading]="loadingMore()"
-                (click)="loadLibrary(false)"
-              >
-                {{ (loadingMore() ? 'media.loadingMore' : 'media.loadMore') | t }}
-              </button>
+                  <div class="card-body oc-stack">
+                    <div class="oc-row oc-between card-title-row">
+                      <strong class="card-title">{{ titleOf(item) }}</strong>
+                      <oc-menu
+                        [id]="'media-menu-' + item.id"
+                        [compact]="true"
+                        [label]="'media.cardActionsLabel' | t: { title: titleOf(item) }"
+                        [items]="cardMenuItems()"
+                        (picked)="onCardAction($event, item, idx)"
+                      />
+                    </div>
+                    <div class="card-meta oc-metadata">
+                      <span
+                        ><bdi>{{ sizeLabel(item) }}</bdi></span
+                      >
+                      @if (dateLabel(item); as d) {
+                        <span
+                          ><bdi>{{ d }}</bdi></span
+                        >
+                      }
+                    </div>
+                  </div>
+                </article>
+              }
             </div>
+
+            @if (hasMore()) {
+              <div class="load-more-row">
+                <button
+                  ocButton
+                  variant="secondary"
+                  class="glass-btn"
+                  data-testid="media-load-more"
+                  [loading]="loadingMore()"
+                  (click)="loadLibrary(false)"
+                >
+                  {{ (loadingMore() ? 'media.loadingMore' : 'media.loadMore') | t }}
+                </button>
+              </div>
+            }
           }
-        }
+        </section>
       } @else {
         <oc-recently-deleted-panel (restored)="onDeletedRestored()" />
       }
@@ -601,215 +700,6 @@ const FILTER_KINDS: readonly MediaFilterKind[] = [
         <p>{{ 'media.leaveWarningBody' | t }}</p>
       </oc-modal>
     </div>
-  `,
-  styles: `
-    .media-page {
-      gap: var(--s4);
-    }
-    .heading-group {
-      gap: var(--s1);
-    }
-    .lead {
-      color: var(--muted);
-      margin: 0;
-    }
-    .header-actions {
-      gap: var(--s2);
-    }
-    .filter-bar {
-      gap: var(--s3);
-    }
-    .search-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--s2);
-      align-items: center;
-    }
-    .search-input {
-      flex: 1 1 16rem;
-    }
-    .text-input {
-      min-inline-size: 0;
-      min-block-size: var(--target);
-      padding-inline: var(--s3);
-      border: 1px solid var(--control-outline);
-      border-radius: var(--r8);
-      background: var(--surface);
-      color: var(--text);
-      font: inherit;
-    }
-    .filter-chips {
-      gap: var(--s2);
-    }
-    .advanced-filters {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
-      gap: var(--s3);
-      align-items: end;
-    }
-    .filter-field {
-      display: grid;
-      gap: var(--s1);
-    }
-    .filter-field label {
-      font-size: 0.875rem;
-      color: var(--muted);
-    }
-    .filter-reset {
-      display: flex;
-      align-items: end;
-    }
-    .range-error {
-      color: var(--danger);
-      font-size: 0.875rem;
-      margin: 0;
-    }
-    .selection-bar {
-      background: var(--surface-alt);
-      border-color: var(--primary);
-      gap: var(--s3);
-    }
-    .skeleton-grid,
-    .media-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr));
-      gap: var(--s4);
-    }
-    .skeleton-card {
-      border: 1px solid var(--border);
-      border-radius: var(--r12);
-      padding: var(--s3);
-      background: var(--surface);
-      display: grid;
-      gap: var(--s2);
-    }
-    .skeleton-thumb {
-      aspect-ratio: 1;
-      border-radius: var(--r8);
-      background: var(--surface-alt);
-    }
-    .skeleton-line {
-      block-size: 0.9rem;
-      border-radius: var(--r8);
-      background: var(--surface-alt);
-    }
-    .skeleton-line.short {
-      inline-size: 60%;
-    }
-    .empty-state {
-      text-align: center;
-      justify-items: center;
-      padding: var(--s8);
-      gap: var(--s3);
-    }
-    .media-card {
-      border: 1px solid var(--border);
-      border-radius: var(--r12);
-      background: var(--surface);
-      overflow: hidden;
-      display: grid;
-      grid-template-rows: auto 1fr;
-      transition: box-shadow var(--motion);
-    }
-    .media-card:hover {
-      box-shadow: var(--shadow);
-    }
-    .media-card.selected {
-      outline: 2px solid var(--primary);
-      border-color: var(--primary);
-    }
-    .thumb-wrap {
-      position: relative;
-      aspect-ratio: 1;
-      background: var(--surface-alt);
-      overflow: hidden;
-    }
-    .thumb-trigger {
-      inline-size: 100%;
-      block-size: 100%;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      color: var(--primary);
-    }
-    .thumb-trigger img {
-      inline-size: 100%;
-      block-size: 100%;
-      object-fit: cover;
-    }
-    .kind-placeholder {
-      display: grid;
-      place-items: center;
-      color: var(--primary);
-    }
-    .select-toggle {
-      position: absolute;
-      inset-block-start: var(--s2);
-      inset-inline-start: var(--s2);
-      inline-size: 2rem;
-      block-size: 2rem;
-      border-radius: 50%;
-      border: 2px solid var(--primary);
-      background: var(--surface);
-      color: var(--on-primary);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      padding: 0;
-    }
-    .select-toggle.checked {
-      background: var(--primary);
-    }
-    .type-pill,
-    .duration-pill {
-      position: absolute;
-      inset-block-end: var(--s2);
-      padding: 0.15rem 0.55rem;
-      border-radius: 2rem;
-      font-size: 0.75rem;
-      font-weight: 600;
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-      pointer-events: none;
-    }
-    .type-pill {
-      inset-inline-start: var(--s2);
-    }
-    .duration-pill {
-      inset-inline-end: var(--s2);
-      font-variant-numeric: tabular-nums;
-    }
-    .card-body {
-      padding: var(--s3);
-      gap: var(--s2);
-    }
-    .card-title-row {
-      gap: var(--s2);
-      align-items: center;
-    }
-    .card-title {
-      font-size: 0.9375rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      flex: 1 1 auto;
-      min-inline-size: 0;
-    }
-    .card-meta {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--s2);
-      flex-wrap: wrap;
-    }
-    .load-more-row {
-      display: flex;
-      justify-content: center;
-      padding-block: var(--s2);
-    }
   `,
 })
 export class MediaLibraryPage implements OnInit, OnDestroy, HasUnsavedChanges {
@@ -956,7 +846,6 @@ export class MediaLibraryPage implements OnInit, OnDestroy, HasUnsavedChanges {
       this.refreshing.set(true);
       this.loadLibrary(true);
     } else {
-      // Switching or letting RecentlyDeletedPanel handle its own refresh
       this.activeView.set('deleted');
     }
   }
@@ -1119,7 +1008,6 @@ export class MediaLibraryPage implements OnInit, OnDestroy, HasUnsavedChanges {
       this.viewer().open(this.items(), idx);
       return;
     }
-    // Load the specific authorized asset metadata if it is outside the currently loaded page.
     const sub = this.media.metadata(assetId).subscribe({
       next: (meta) => {
         const synthesized: MediaAsset = {

@@ -180,7 +180,13 @@ export class WorkspaceLayout implements OnDestroy {
   protected readonly topBarOnly = computed(() => this.currentUrl().startsWith('/app/books'));
   protected readonly twilight = computed(() => {
     const clean = this.currentUrl().split(/[?#]/)[0] ?? '';
-    return clean === '/app/home' || clean === '/app/settings/space';
+    return (
+      clean === '/app/home' ||
+      clean === '/app/settings/space' ||
+      clean === '/app/memories' ||
+      clean === '/app/categories' ||
+      clean === '/app/media'
+    );
   });
   protected readonly bootstrap = this.session.bootstrapState;
   protected readonly photoUrl = signal('');

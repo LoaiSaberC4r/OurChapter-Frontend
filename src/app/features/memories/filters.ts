@@ -142,7 +142,9 @@ import type { CategoryModel } from '@domains/categories/index';
       max-block-size: 90dvh;
       border: 1px solid var(--border);
       border-radius: var(--r16);
+      background: var(--surface);
       color: var(--text);
+      box-shadow: var(--glass-shadow, var(--shadow));
       padding: var(--s4);
     }
     dialog::backdrop {

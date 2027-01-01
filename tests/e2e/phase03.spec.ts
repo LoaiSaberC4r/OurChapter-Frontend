@@ -1153,3 +1153,56 @@ test('A private search and a completed job survive reauthentication after reload
   await expect(page.locator('oc-bulk [role=status]')).toContainText('1 succeeded');
   expect(writes).toBe(0);
 });
+
+test('OC-DESIGN-008: Full-Twilight scope, bespoke emblems, living calligraphy, lens sync, and live folio preview across Memories, Categories, and Media', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const state = createMockState();
+  await setupPhase03Mock(page, state);
+  await signIn(page);
+
+  // 1. /app/memories — Full-Twilight active, MemoryEmblem, slow LivingText, visual lens synced with select
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/app/memories');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.getByTestId('memories-list-page')).toBeVisible();
+  await expect(page.locator('.frame.sanctuary.twilight')).toBeVisible();
+  await expect(page.locator('oc-memory-emblem[data-kind="gallery"]')).toBeVisible();
+  await expect(page.locator('oc-living-text[data-reveal="ink"]').first()).toBeVisible();
+  await expect(page.locator('[ocscrollawaken], .oc-awaken-host').first()).toBeVisible();
+
+  await page.getByTestId('memories-lens-timeline').click();
+  await expect(page.getByTestId('memories-view')).toHaveValue('timeline');
+
+  // Un-refactored sub-route /app/memories/new MUST stay on light sanctuary (zero contrast regression)
+  await page.getByTestId('memories-create-btn').click();
+  await expect(page).toHaveURL(/\/app\/memories\/new$/);
+  await expect(page.locator('.frame.sanctuary.twilight')).toHaveCount(0);
+
+  // 2. /app/categories — Full-Twilight active, ArchiveEmblem, live folio preview in form modal
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/app/categories');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.getByTestId('categories-page')).toBeVisible();
+  await expect(page.locator('.frame.sanctuary.twilight')).toBeVisible();
+  await expect(page.locator('oc-archive-emblem[data-kind="archive"]')).toBeVisible();
+  await expect(page.locator('oc-living-text[data-reveal="ink"]').first()).toBeVisible();
+
+  await page.getByTestId('category-create-btn').click();
+  await page.getByTestId('category-name-input').fill('Starlit Dinners');
+  await expect(page.getByTestId('category-live-preview')).toContainText('Starlit Dinners');
+  await page.getByTestId('category-form-cancel').click();
+
+  // 3. /app/media — Full-Twilight active, DarkroomEmblem, slow LivingText
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/app/media');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.getByTestId('media-library-page')).toBeVisible();
+  await expect(page.locator('.frame.sanctuary.twilight')).toBeVisible();
+  await expect(page.locator('oc-darkroom-emblem[data-kind="darkroom"]')).toBeVisible();
+  await expect(page.locator('oc-living-text[data-reveal="ink"]').first()).toBeVisible();
+});

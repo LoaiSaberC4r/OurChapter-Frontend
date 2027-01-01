@@ -1,6 +1,9 @@
 {
   "pageTitle": "Media library",
   "pageSubtitle": "Your private shared collection of photos, videos, audio, voice recordings, and attachments.",
+  "darkroomWhisper": "Your private darkroom — every frame and voice kept in original clarity...",
+  "consoleHeading": "Light-Table Filter Console",
+  "vaultWhisper": "A 30-day safety vault guarding recently deleted keepsakes...",
   "viewLibrary": "Library",
   "viewDeleted": "Recently deleted",
   "viewTabsLabel": "Media views",

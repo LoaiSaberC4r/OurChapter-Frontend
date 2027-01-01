@@ -135,6 +135,24 @@ type Social = components['schemas']['Engagement'];
       }
     </section>
   }`,
+  styles: `
+    .oc-journey {
+      gap: 0.45rem;
+    }
+    .oc-journey :is(button, .action) {
+      padding: 0.3rem 0.72rem;
+      font-size: 0.82rem;
+      border-radius: 999px;
+      background: var(--social-bg, var(--surface));
+      border-color: var(--social-border, var(--border));
+      color: var(--social-fg, var(--primary));
+    }
+    .oc-journey :is(button, .action):is([aria-pressed='true'], .accent) {
+      background: var(--social-active-bg, var(--primary));
+      border-color: var(--social-active-border, transparent);
+      color: var(--social-active-fg, var(--on-primary));
+    }
+  `,
 })
 export class Discussion {
   readonly id = input.required<string>();

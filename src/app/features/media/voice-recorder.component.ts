@@ -31,6 +31,9 @@ import {
 } from '@domains/media/index';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView } from '@shared/ui/feedback';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
+import { DarkroomEmblem } from './darkroom-emblem';
 
 @Component({
   selector: 'oc-voice-recorder',
@@ -45,20 +48,32 @@ import { NoticeView } from '@shared/ui/feedback';
     LucideUpload,
     Button,
     NoticeView,
+    ScrollAwaken,
+    LivingText,
+    DarkroomEmblem,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
       class="voice-panel oc-panel oc-stack"
+      ocScrollAwaken
       aria-labelledby="voice-recorder-heading"
       data-testid="voice-recorder"
     >
       <div class="oc-stack heading-group">
         <div class="oc-row oc-between">
-          <h2 id="voice-recorder-heading" class="oc-row">
-            <svg lucideMic [size]="20" aria-hidden="true"></svg>
-            {{ 'media.voiceTitle' | t }}
-          </h2>
+          <div class="voice-head-identity">
+            <oc-darkroom-emblem kind="voice" [active]="recorder.state() === 'recording'" />
+            <h2 id="voice-recorder-heading" class="oc-row">
+              <oc-living-text
+                tag="span"
+                variant="inherit"
+                [text]="'media.voiceTitle' | t"
+                reveal="curtain"
+                [durationMs]="1250"
+              />
+            </h2>
+          </div>
           <span class="oc-metadata">
             {{ 'media.voiceMaxLimit' | t: { duration: maxDurationText() } }}
           </span>
@@ -104,6 +119,13 @@ import { NoticeView } from '@shared/ui/feedback';
               data-testid="voice-elapsed"
             >
               {{ 'media.voiceElapsed' | t: { duration: elapsedText() } }}
+            </span>
+            <span
+              class="soundwave"
+              [class.live]="recorder.state() === 'recording'"
+              aria-hidden="true"
+            >
+              <span></span><span></span><span></span><span></span><span></span><span></span>
             </span>
             @if (recorder.recording(); as captured) {
               <span class="oc-metadata">
@@ -194,8 +216,63 @@ import { NoticeView } from '@shared/ui/feedback';
     </section>
   `,
   styles: `
+    .voice-panel {
+      background: var(--glass-bg, var(--surface));
+      border-color: var(--glass-border, var(--border));
+      box-shadow: var(--glass-shadow, none);
+    }
+    .voice-head-identity {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
     .heading-group {
       gap: var(--s1);
+    }
+    .soundwave {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.22rem;
+      block-size: 1.5rem;
+    }
+    .soundwave span {
+      inline-size: 0.22rem;
+      block-size: 0.5rem;
+      border-radius: 999px;
+      background: var(--primary);
+      opacity: 0.55;
+    }
+    .soundwave.live span {
+      background: var(--danger);
+      opacity: 1;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .soundwave.live span {
+        animation: oc-voice-bar 0.72s ease-in-out infinite alternate;
+      }
+      .soundwave.live span:nth-child(2) {
+        animation-delay: 0.12s;
+      }
+      .soundwave.live span:nth-child(3) {
+        animation-delay: 0.24s;
+      }
+      .soundwave.live span:nth-child(4) {
+        animation-delay: 0.36s;
+      }
+      .soundwave.live span:nth-child(5) {
+        animation-delay: 0.18s;
+      }
+      .soundwave.live span:nth-child(6) {
+        animation-delay: 0.3s;
+      }
+    }
+    @keyframes oc-voice-bar {
+      from {
+        block-size: 0.4rem;
+      }
+      to {
+        block-size: 1.45rem;
+      }
     }
     .recorder-stage {
       padding: var(--s4);

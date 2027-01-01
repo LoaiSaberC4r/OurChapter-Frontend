@@ -27,7 +27,10 @@ import { Field, type Option } from '@shared/forms/fields';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { trimmedTextValidator } from '@shared/utils/validators';
+import { MemoryEmblem } from './memory-emblem';
 
 const PAGE_SIZE = 50;
 
@@ -47,14 +50,40 @@ const PAGE_SIZE = 50;
     NoticeView,
     StateView,
     Modal,
+    ScrollAwaken,
+    LivingText,
+    MemoryEmblem,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="tags-panel oc-stack" aria-labelledby="tags-heading" data-testid="tags-manager">
-      <div class="oc-row oc-between">
-        <div class="oc-stack heading-group">
-          <h2 id="tags-heading">{{ 'memories.tagsManagerTitle' | t }}</h2>
-          <p class="oc-metadata">{{ 'memories.tagsManagerSubtitle' | t }}</p>
+    <section
+      class="tags-panel oc-stack"
+      ocScrollAwaken
+      aria-labelledby="tags-heading"
+      data-testid="tags-manager"
+    >
+      <div class="panel-header oc-row oc-between">
+        <div class="header-identity">
+          <oc-memory-emblem kind="tags" [active]="loading()" />
+          <div class="oc-stack heading-group">
+            <oc-living-text
+              class="panel-whisper"
+              [text]="'memories.tagsWhisper' | t"
+              variant="handwritten"
+              reveal="ink"
+              [durationMs]="1500"
+            />
+            <h2 id="tags-heading">
+              <oc-living-text
+                tag="span"
+                variant="inherit"
+                [text]="'memories.tagsManagerTitle' | t"
+                reveal="curtain"
+                [durationMs]="1300"
+              />
+            </h2>
+            <p class="oc-metadata">{{ 'memories.tagsManagerSubtitle' | t }}</p>
+          </div>
         </div>
         <button
           ocButton
@@ -307,12 +336,30 @@ const PAGE_SIZE = 50;
     .tags-panel {
       gap: var(--s4);
     }
+    .panel-header {
+      padding: clamp(1rem, 2.2vw, 1.45rem);
+      border-radius: 1.35rem;
+      background: var(--glass-bg, var(--surface));
+      border: 1px solid var(--glass-border, var(--border));
+      box-shadow: var(--glass-shadow, var(--shadow));
+    }
+    .header-identity {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+    }
+    .panel-whisper {
+      color: var(--warning);
+      font-size: 0.98rem;
+    }
     .heading-group,
     .tag-text {
       gap: var(--s1);
     }
     .empty-card {
       gap: var(--s2);
+      background: var(--glass-bg, var(--surface));
+      border-color: var(--glass-border, var(--border));
     }
     .tags-list {
       list-style: none;
@@ -322,13 +369,17 @@ const PAGE_SIZE = 50;
     }
     .tag-row {
       gap: var(--s3);
+      background: var(--glass-bg, var(--surface));
+      border-color: var(--glass-border, var(--border));
+      box-shadow: var(--glass-shadow, none);
     }
     .tag-icon {
-      inline-size: 2.25rem;
-      block-size: 2.25rem;
-      border-radius: var(--r8);
+      inline-size: 2.35rem;
+      block-size: 2.35rem;
+      border-radius: 0.75rem;
       background: var(--surface-alt);
-      color: var(--primary);
+      color: var(--warning);
+      border: 1px solid var(--border);
       display: grid;
       place-items: center;
     }

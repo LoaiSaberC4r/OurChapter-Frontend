@@ -143,6 +143,44 @@ const ICON_LABELS: Readonly<Record<CategoryIconKey, MessageKey>> = {
           </oc-notice>
         }
 
+        <div
+          class="live-folio-preview"
+          [style.--preview-accent]="form.controls.color.value || '#7c3aed'"
+          data-testid="category-live-preview"
+        >
+          <span class="preview-tab-bar" aria-hidden="true"></span>
+          <div class="preview-row">
+            <div class="preview-thumb">
+              @if (effectivePreviewUrl(); as src) {
+                <img [src]="src" alt="" />
+              } @else {
+                <svg lucideImage [size]="22" aria-hidden="true"></svg>
+              }
+              <span
+                class="preview-medallion"
+                [style.background]="form.controls.color.value || null"
+                [class.colored]="!!form.controls.color.value"
+                aria-hidden="true"
+              >
+                <oc-category-icon [icon]="selectedIcon()" [size]="15" />
+              </span>
+            </div>
+            <div class="preview-meta">
+              <small class="oc-metadata">{{ 'categories.previewLabel' | t }}</small>
+              <strong class="preview-name">
+                <bdi>{{
+                  form.controls.name.value.trim() || ('categories.formNamePlaceholder' | t)
+                }}</bdi>
+              </strong>
+              @if (form.controls.description.value.trim(); as desc) {
+                <span class="oc-metadata preview-desc">
+                  <bdi>{{ desc }}</bdi>
+                </span>
+              }
+            </div>
+          </div>
+        </div>
+
         <oc-field
           id="category-name-input"
           testId="category-name-input"
@@ -358,6 +396,75 @@ const ICON_LABELS: Readonly<Record<CategoryIconKey, MessageKey>> = {
   styles: `
     .cat-form {
       gap: var(--s4);
+    }
+    .live-folio-preview {
+      display: grid;
+      gap: 0.65rem;
+      padding: 0.85rem 1rem 1rem;
+      border-radius: 1.15rem;
+      background: var(--glass-bg, var(--surface-alt));
+      border: 1px solid color-mix(in srgb, var(--preview-accent, #7c3aed) 45%, var(--border));
+      box-shadow: var(--glass-shadow, none);
+    }
+    .preview-tab-bar {
+      inline-size: 4rem;
+      block-size: 0.34rem;
+      border-radius: 999px;
+      background: var(--preview-accent, #7c3aed);
+    }
+    .preview-row {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+    .preview-thumb {
+      position: relative;
+      inline-size: 5.5rem;
+      aspect-ratio: 5 / 3;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      color: var(--primary);
+      flex-shrink: 0;
+    }
+    .preview-thumb img {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+    }
+    .preview-medallion {
+      position: absolute;
+      inset-block-end: 0.25rem;
+      inset-inline-start: 0.25rem;
+      inline-size: 1.65rem;
+      block-size: 1.65rem;
+      border-radius: 50%;
+      background: var(--surface);
+      color: var(--primary);
+      border: 1.5px solid #ffffff;
+      display: grid;
+      place-items: center;
+    }
+    .preview-medallion.colored {
+      color: #ffffff;
+    }
+    .preview-meta {
+      display: grid;
+      gap: 0.14rem;
+      min-inline-size: 0;
+    }
+    .preview-name {
+      font-family: var(--display);
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+    .preview-desc {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .picker-section {
       border: 0;

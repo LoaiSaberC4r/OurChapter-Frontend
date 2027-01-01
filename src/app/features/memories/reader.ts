@@ -76,16 +76,19 @@ import { PrivateRequests } from '@core/operations/private-requests';
   </section>`,
   styles: `
     section {
-      background: var(--bg);
-      padding: var(--s4);
-      border-radius: var(--r16);
+      background: var(--glass-bg, var(--bg));
+      border: 1px solid var(--glass-border, var(--border));
+      box-shadow: var(--glass-shadow, var(--shadow));
+      padding: clamp(1rem, 2.5vw, 1.65rem);
+      border-radius: 1.45rem;
       overflow: auto;
     }
     .spread {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
-      box-shadow: var(--shadow);
-      border-radius: var(--r16);
+      box-shadow: var(--glass-shadow, var(--shadow));
+      border: 1px solid var(--glass-border, var(--border));
+      border-radius: 1.25rem;
       overflow: hidden;
     }
     .spread img {
@@ -100,12 +103,22 @@ import { PrivateRequests } from '@core/operations/private-requests';
     }
     .spread .sheet {
       border-radius: 0;
+      border: 0;
       align-content: center;
-      padding: clamp(1rem, 5vw, 4rem);
+      padding: clamp(1.25rem, 5vw, 3.75rem);
     }
     .cover .sheet {
-      background: var(--primary);
-      color: var(--on-primary);
+      background: linear-gradient(145deg, #2b1d66 0%, #4338ca 58%, #6d28d9 100%);
+      color: #ffffff;
+    }
+    .cover .sheet h2 {
+      color: #fde68a;
+    }
+    .cover .sheet button {
+      background: #ffffff;
+      color: #181436;
+      border-color: rgba(253, 230, 138, 0.7);
+      font-weight: 700;
     }
     .actions {
       justify-content: center;

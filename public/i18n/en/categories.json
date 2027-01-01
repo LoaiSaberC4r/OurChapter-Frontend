@@ -1,6 +1,10 @@
 {
   "pageTitle": "Categories",
   "pageSubtitle": "Organize your shared memories into meaningful chapters with custom icons, colors, and covers.",
+  "archiveWhisper": "Chapters of your story bound in an illuminated archive...",
+  "filterHeading": "Chapter Index & Order",
+  "previewLabel": "Live folio preview",
+  "recoveryWhisper": "Deleted chapters stay safely recoverable for 30 days...",
   "viewActive": "Active categories",
   "viewDeleted": "Recently deleted",
   "viewTabsLabel": "Category views",
