@@ -28,29 +28,96 @@ import {
 import { WorkspaceShell } from './workspace-shell';
 
 const MEMBER_ITEMS: readonly NavigationItem[] = [
-  { path: '/app/home', label: 'navigation.home', scope: 'member', primary: true },
-  { path: '/app/memories', label: 'navigation.memories', scope: 'member', primary: true },
-  { path: '/app/categories', label: 'navigation.categories', scope: 'member', primary: true },
-  { path: '/app/media', label: 'navigation.media', scope: 'member', primary: true },
-  { path: '/app/books', label: 'books.library', scope: 'member', primary: true },
-  { path: '/app/journey', label: 'memories.journey', scope: 'member', primary: false },
-  { path: '/app/notifications', label: 'memories.inbox', scope: 'member', primary: false },
-  { path: '/app/capsules', label: 'memories.capsules', scope: 'member', primary: false },
-  { path: '/app/recovery', label: 'memories.recovery', scope: 'member', primary: false },
-  { path: '/app/settings/space', label: 'navigation.space', scope: 'member', primary: false },
-  { path: '/app/settings/profile', label: 'navigation.profile', scope: 'account', primary: false },
+  { path: '/app/home', label: 'navigation.home', scope: 'member', primary: true, icon: 'home' },
+  {
+    path: '/app/memories',
+    label: 'navigation.memories',
+    scope: 'member',
+    primary: true,
+    icon: 'memories',
+  },
+  {
+    path: '/app/categories',
+    label: 'navigation.categories',
+    scope: 'member',
+    primary: true,
+    icon: 'categories',
+  },
+  { path: '/app/media', label: 'navigation.media', scope: 'member', primary: true, icon: 'media' },
+  { path: '/app/books', label: 'books.library', scope: 'member', primary: true, icon: 'books' },
+  {
+    path: '/app/journey',
+    label: 'memories.journey',
+    scope: 'member',
+    primary: false,
+    icon: 'journey',
+  },
+  {
+    path: '/app/notifications',
+    label: 'memories.inbox',
+    scope: 'member',
+    primary: false,
+    icon: 'inbox',
+  },
+  {
+    path: '/app/capsules',
+    label: 'memories.capsules',
+    scope: 'member',
+    primary: false,
+    icon: 'capsules',
+  },
+  {
+    path: '/app/recovery',
+    label: 'memories.recovery',
+    scope: 'member',
+    primary: false,
+    icon: 'recovery',
+  },
+  {
+    path: '/app/settings/space',
+    label: 'navigation.space',
+    scope: 'member',
+    primary: false,
+    icon: 'space',
+  },
+  {
+    path: '/app/settings/profile',
+    label: 'navigation.profile',
+    scope: 'account',
+    primary: false,
+    icon: 'profile',
+  },
   {
     path: '/app/settings/security',
     label: 'navigation.security',
     scope: 'account',
     primary: false,
+    icon: 'security',
   },
 ];
 
 const UNPAIRED_ITEMS: readonly NavigationItem[] = [
-  { path: '/onboarding', label: 'navigation.onboarding', scope: 'account', primary: true },
-  { path: '/app/settings/profile', label: 'navigation.profile', scope: 'account', primary: true },
-  { path: '/app/settings/security', label: 'navigation.security', scope: 'account', primary: true },
+  {
+    path: '/onboarding',
+    label: 'navigation.onboarding',
+    scope: 'account',
+    primary: true,
+    icon: 'onboarding',
+  },
+  {
+    path: '/app/settings/profile',
+    label: 'navigation.profile',
+    scope: 'account',
+    primary: true,
+    icon: 'profile',
+  },
+  {
+    path: '/app/settings/security',
+    label: 'navigation.security',
+    scope: 'account',
+    primary: true,
+    icon: 'security',
+  },
 ];
 
 @Component({

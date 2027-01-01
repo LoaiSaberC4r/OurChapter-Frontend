@@ -15,7 +15,10 @@ import { I18n, TranslatePipe } from '@core/i18n/i18n';
         stroke-linejoin="round"
         stroke-width="2.25"
       />
-      <path d="M21 22Q10 15 14 11Q17 8 21 13Q25 8 28 11Q32 15 21 22" fill="#b97262" />
+      <path
+        d="M21 22Q10 15 14 11Q17 8 21 13Q25 8 28 11Q32 15 21 22"
+        fill="var(--brand-accent, #7c3aed)"
+      />
     </svg>
     {{ 'common.title' | t }}
   </a>`,

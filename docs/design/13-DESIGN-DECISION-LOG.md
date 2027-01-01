@@ -224,6 +224,19 @@ Every significant design decision **MUST** be recorded here using the standard s
 - **Related References:** [04-PROFILE-AND-SECURITY-EXPERIENCE.md](./experiences/04-PROFILE-AND-SECURITY-EXPERIENCE.md), `DD-009`, `DD-011`.
 - **Superseded Decision:** Supersedes Phase 01 plain `ProfileSettingsPage`, `SecuritySettingsPage`, and `SettingsNav` presentation.
 
+### DD-015 — Workspace Sanctuary Shell & Living Memory Sanctuary Home Experience (`OC-DESIGN-006`)
+- **Date:** 2027-01-01
+- **Status:** `Approved`
+- **Context:** Authenticated couple screens (`/app/home`, `/app/settings/profile`, `/app/settings/security`) previously sat inside the legacy Phase 0–05 brown/beige `NavigationFrame` sidebar/header, and `S09 /app/home` rendered as a flat SaaS dashboard dominated by 7 uniform KPI boxes, redundant shortcut pills, identical card grids, and an obsolete Phase 01 `phase-note` banner.
+- **Decision:** Upgrade `WorkspaceShell` (`NavigationFrame` for non-admin workspaces + `NotificationBell`) into the **Velvet Midnight Indigo Sanctuary Shell** (with Lucide route icons, luminous active indicator, couple portrait chip, frosted glass top bar, mobile floating dock, and animated unread bell while leaving `[admin]="true"` isolated), transform `S09 /app/home` into **The Living Memory Sanctuary** (`SanctuaryHero` with time-of-day atmosphere, couple-color halo, candlelight sheen, Dual-Orbit Couple Crest, self-drawing Milestone Thread; Living Signals Strip with animated Wax-Seal Capsule Beacon; `LivingMemoryWall` interactive spotlight gallery; `JourneyConstellation` self-drawing SVG arc with star-to-stat coupling and On This Day Time-Echoes; `CategoryFolios`; and `TactileBookshelf` 3D standing volumes), and remove the obsolete `phase-note` banner.
+- **Rationale:** Gives `/app/home` a unique, deeply alive daily sanctuary identity grounded 100% in real couple data while unifying the authenticated Workspace shell with `OC-DESIGN-002`–`005`, adding `0` new dependencies and `0 B` to the initial main bundle.
+- **Alternatives Considered:** Concept B (*Editorial Chronicle Broadsheet*, rejected as too static); Concept C (*Twilight Memory Desk*, rejected for daily eye fatigue and narrow-viewport reflow risks); keeping legacy brown/beige `NavigationFrame` (rejected as causing visual jarring across `/app/*`).
+- **Scope:** `src/app/layouts/{access.ts,identity.ts,navigation-frame.*,notification-bell.ts,workspace-shell/workspace-layout.ts}`, `src/app/features/workspace/*`, `public/i18n/{ar,en}/workspace.json`, `tests/e2e/phase01.spec.ts`.
+- **Impact:** Unifies authenticated Workspace navigation and completes `S09 /app/home` with full `ADR 003`, WCAG 2.2 AA, reduced-motion, and E2E selector compatibility without altering Admin Portal or backend contracts.
+- **Approval Source:** Product Owner collaborative concept & living-motion review and explicit execution authorization on `2027-01-01`.
+- **Related References:** [05-WORKSPACE-HOME-EXPERIENCE.md](./experiences/05-WORKSPACE-HOME-EXPERIENCE.md), `DD-009`, `DD-011`, `DD-R01`.
+- **Superseded Decision:** Supersedes Phase 01 plain `DashboardPage` and legacy brown/beige Workspace `NavigationFrame` presentation.
+
 ---
 
 ## 3. Rejected Decisions

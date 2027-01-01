@@ -781,3 +781,76 @@ test('OC-DESIGN-004 & OC-DESIGN-005: Living Book onboarding mirror, Celestial Pr
   await expect(page.locator('oc-security-vault-lock .device-orb')).toHaveCount(2);
   await expect(page.getByTestId('totp-status-badge')).toBeVisible();
 });
+
+test('OC-DESIGN-006 Living Memory Sanctuary Home & Velvet Shell: spotlight switching, constellation star coupling, capsule beacon, 3D shelf, AR/EN toggle', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('oc.locale', 'ar'));
+  const state = defaultState({ language: 'ar', spaceActive: true });
+  await installMockBackend(page, state);
+  await page.route('**/api/v1/memories*', (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: '44444444-4444-4444-4444-444444444441',
+            title: 'غروب على النيل',
+            date: '2025-10-12',
+            location: 'القاهرة',
+            primary: null,
+          },
+          {
+            id: '44444444-4444-4444-4444-444444444442',
+            title: 'صباح الإسكندرية',
+            date: '2025-11-04',
+            location: 'الإسكندرية',
+            primary: null,
+          },
+        ],
+        total: 2,
+      },
+    }),
+  );
+  await page.route('**/api/v1/capsules*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: '77777777-7777-4777-8777-777777777771',
+          title: 'رسالة العام الأول',
+          state: 'available',
+          available: true,
+        },
+      ],
+    }),
+  );
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signInViaUi(page);
+  await expect(page).toHaveURL(/\/app\/home$/);
+
+  // Velvet Sanctuary Shell & Living Hearth Hero
+  await expect(page.locator('oc-navigation-frame > .frame.sanctuary > aside')).toBeVisible();
+  await expect(page.locator('oc-sanctuary-hero')).toBeVisible();
+  await expect(page.getByTestId('couple-overview')).toContainText(state.spaceName);
+  await expect(page.getByTestId('capsule-ready-beacon')).toBeVisible();
+  await expect(page.locator('.phase-note')).toHaveCount(0);
+
+  // Interactive Living Memory Spotlight cycles across memories
+  await expect(page.getByTestId('memory-spotlight')).toContainText('غروب على النيل');
+  await page.getByTestId('spotlight-next').click();
+  await expect(page.getByTestId('memory-spotlight')).toContainText('صباح الإسكندرية');
+  await page.getByTestId('spotlight-prev').click();
+  await expect(page.getByTestId('memory-spotlight')).toContainText('غروب على النيل');
+
+  // Interactive Journey Constellation & 3D Bookshelf
+  const firstStat = page.locator('oc-journey-constellation .stat-pill').first();
+  await firstStat.click();
+  await expect(firstStat).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('oc-tactile-bookshelf .book-volume')).toHaveCount(1);
+
+  // Instant in-place AR RTL -> EN LTR toggle preserves route and live sections
+  await page.getByTestId('language').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.getByTestId('memory-spotlight')).toContainText('غروب على النيل');
+});
