@@ -10,6 +10,7 @@ import {
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { LucideGlobe } from '@lucide/angular';
 import { I18n, TranslatePipe, type MessageKey } from '@core/i18n/i18n';
+import { BookSwipe } from '@shared/motion/book-swipe';
 import { MotionPreferencesService } from '@shared/motion/motion';
 import { AuthBookStateService, type AuthChapter } from './auth-book.state';
 import { BookArtwork } from './book-artwork';
@@ -44,6 +45,7 @@ const CHAPTER_BADGE: Record<AuthChapter, MessageKey> = {
     BookArtwork,
     BookEmotionalPage,
     PageCurlCanvas,
+    BookSwipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -124,7 +126,12 @@ const CHAPTER_BADGE: Record<AuthChapter, MessageKey> = {
           </div>
         }
 
-        <div class="oc-paper-stack">
+        <div
+          class="oc-paper-stack"
+          ocBookSwipe
+          (swipeNext)="turnCorner()"
+          (swipePrev)="turnCorner()"
+        >
           @if (motion.ambientActive()) {
             <div class="oc-paper-ambient-sheen" aria-hidden="true"></div>
           }

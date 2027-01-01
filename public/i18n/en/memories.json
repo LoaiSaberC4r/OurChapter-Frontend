@@ -440,5 +440,20 @@
   "recoverySubtitle": "Restore memories, categories, media, and books in one step, or review early permanent deletions requiring both partners.",
   "recoveryStreamTitle": "Items resting in recovery",
   "composerWhisper": "Craft each detail of this moment so it stays luminous between you",
-  "detailWhisper": "A cherished moment illuminated and preserved on your shared gallery wall"
+  "detailWhisper": "A cherished moment illuminated and preserved on your shared gallery wall",
+  "bookChaptersLabel": "Memory book chapters",
+  "bookTabStory": "Photo & Story",
+  "bookTabKeepsakes": "Album & Keepsakes",
+  "bookTabNotes": "Notes & Margins",
+  "bookNoStoryYet": "This photograph speaks for itself — add your written story anytime you wish.",
+  "bookMarginNotesTitle": "Reactions & margin notes",
+  "bookNextSpread": "Turn to next page",
+  "bookTurnControls": "Book page navigation",
+  "bookSwipeHint": "Swipe left or right to flip pages",
+  "composerStepStory": "Cover & Story",
+  "composerStepPhotos": "Photo Album",
+  "composerStepCategories": "Categories & Tags",
+  "composerStepKeepsakes": "Keepsakes & Seal",
+  "composerLiveCoverLabel": "Live memory cover preview",
+  "composerReadinessTitle": "Ready to seal this memory"
 }

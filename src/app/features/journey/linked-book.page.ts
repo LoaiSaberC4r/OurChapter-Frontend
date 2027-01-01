@@ -15,6 +15,7 @@ import { LiveResource } from '@core/realtime/live-resource';
 import { MediaDomain } from '@domains/media/index';
 import { WorkspaceDomain } from '@domains/workspace/index';
 import type { components } from '@generated/api';
+import { BookSwipe } from '@shared/motion/book-swipe';
 import { ScrollAwaken } from '@shared/motion/scroll-awaken';
 import { LivingText } from '@shared/typography/living-text';
 import { StateView } from '@shared/ui/feedback';
@@ -23,7 +24,15 @@ import { JourneyEmblem } from './journey-emblem';
 @Component({
   selector: 'oc-linked-book',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, RouterLink, ScrollAwaken, LivingText, StateView, JourneyEmblem],
+  imports: [
+    TranslatePipe,
+    RouterLink,
+    BookSwipe,
+    ScrollAwaken,
+    LivingText,
+    StateView,
+    JourneyEmblem,
+  ],
   template: `<section class="linked-sanctuary" data-testid="linked-book-page">
     <a class="back-pill" routerLink="/app/journey">{{ 'memories.journey' | t }}</a>
     @if (io.loading()) {
@@ -76,7 +85,13 @@ import { JourneyEmblem } from './journey-emblem';
         }
       </header>
       @if (page(); as item) {
-        <article class="glass-panel" ocScrollAwaken>
+        <article
+          class="glass-panel"
+          ocScrollAwaken
+          ocBookSwipe
+          (swipeNext)="index.update(next)"
+          (swipePrev)="index.update(previous)"
+        >
           <div class="actions-row">
             <button
               type="button"

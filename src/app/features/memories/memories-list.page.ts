@@ -1259,7 +1259,7 @@ export class MemoriesListPage implements OnInit, OnDestroy {
     for (const row of rows) {
       if (!row.primary || existing[row.primary]) continue;
       const assetId = row.primary;
-      const sub = this.media.acquirePreview(assetId, 'small').subscribe({
+      const sub = this.media.acquirePreview(assetId, 'preview').subscribe({
         next: (url) => {
           if (this.items().some((x) => x.primary === assetId) || this.viewMode() === 'book')
             this.previewUrls.update((cur) => ({ ...cur, [assetId]: url }));

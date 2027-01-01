@@ -67,14 +67,87 @@ header {
   font-size: 13px;
 }
 .tools {
-  flex: 0 0 clamp(256px, 21vw, 320px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 0 0 clamp(248px, 20vw, 304px);
   border-radius: 0;
   overflow: auto;
   padding: 14px;
 }
+.tools > * {
+  flex-shrink: 0;
+}
 .end {
-  flex-basis: clamp(270px, 22vw, 340px);
+  flex-basis: clamp(264px, 21vw, 326px);
   border-inline-start: 1px solid var(--bk-line);
+}
+.tools-head {
+  position: sticky;
+  inset-block-start: -14px;
+  background: var(--bk-panel);
+  z-index: 4;
+  padding-block: 8px;
+  margin-block-start: -6px;
+  border-block-end: 1px solid var(--bk-line);
+}
+.insert-group,
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.group-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #fde68a;
+  opacity: 0.9;
+}
+.font-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.font-choice {
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  min-block-size: 56px;
+  text-align: center;
+}
+.font-sample {
+  font-size: 18px;
+  line-height: 1.25;
+}
+.font-name {
+  font-size: 11px;
+  font-family: var(--font-sans, inherit);
+  opacity: 0.85;
+}
+.size-stepper {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.size-stepper input {
+  text-align: center;
+  min-inline-size: 0;
+}
+.studio-accordion {
+  border: 1px solid var(--bk-line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: rgba(14, 10, 36, 0.36);
+}
+.studio-accordion summary {
+  cursor: pointer;
+  font-weight: 600;
+  list-style-position: inside;
+}
+.studio-accordion[open] > :not(summary) {
+  margin-block-start: 10px;
 }
 .thumbs,
 .coords,
@@ -210,6 +283,11 @@ main {
   justify-content: center;
   overflow: auto;
   max-block-size: 22dvh;
+  gap: 6px;
+}
+.controls button {
+  padding: 6px 10px;
+  font-size: 13px;
 }
 .viewport {
   flex: 1;
@@ -219,6 +297,7 @@ main {
   align-items: safe center;
   grid-template-columns: minmax(0, 1fr);
   touch-action: none;
+  padding: 32px 18px 18px;
 }
 .paper-wrap {
   position: relative;
@@ -271,13 +350,13 @@ main {
 }
 footer.strip {
   background: var(--bk-panel);
-  flex: 0 0 132px;
+  flex: 0 0 112px;
   border-block-start: 1px solid var(--bk-line);
 }
 footer.strip button {
-  max-block-size: 118px;
+  max-block-size: 98px;
   padding: 4px;
-  flex-basis: 72px;
+  flex-basis: 68px;
 }
 .focus footer,
 .focus .tools,
@@ -336,6 +415,9 @@ footer.strip button {
   }
   main {
     min-block-size: 0;
+  }
+  .viewport {
+    padding: 0;
   }
   .desk:not(.focus) .workspace:has(.tools) main {
     padding-block-end: min(22dvh, 26%);

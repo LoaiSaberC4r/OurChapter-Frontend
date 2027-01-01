@@ -828,9 +828,10 @@ test('Memories: unified composer, primary photo rule, concurrent 409 conflict, d
   await page.getByTestId('memory-title-input').fill('Desert Stargazing');
   await page.getByTestId('memory-date-input').fill('2026-05-12');
   await page.getByTestId('memory-location-input').fill('Siwa');
-  await page.getByTestId('composer-cat-' + CAT_DEFAULT).click();
+  await expect(page.getByTestId('composer-live-cover')).toContainText('Desert Stargazing');
 
-  // Add the photos in separate picker sessions. The first choice is automatic.
+  // Flip to Page 2 (Photos) and add photos in separate picker sessions. The first choice is automatic.
+  await page.getByTestId('composer-tab-1').click();
   await page.getByTestId('composer-pick-photos').click();
   const openPicker = page.locator('dialog[open]');
   await openPicker.getByTestId(`picker-item-${PHOTO_1}`).locator('button.tile-select').click();
@@ -844,9 +845,14 @@ test('Memories: unified composer, primary photo rule, concurrent 409 conflict, d
   await page.getByTestId(`set-primary-${PHOTO_2}`).click();
   await expect(page.getByTestId('composer-primary-required')).toHaveCount(0);
 
-  // Add tag & HTTPS external link
+  // Flip to Page 3 (Categories & Tags)
+  await page.getByTestId('composer-tab-2').click();
+  await page.getByTestId('composer-cat-' + CAT_DEFAULT).click();
   await page.getByTestId('composer-tag-input').fill('Stargazing');
   await page.getByTestId('composer-tag-add').click();
+
+  // Flip to Page 4 (Extras & HTTPS External Links)
+  await page.getByTestId('composer-tab-3').click();
   await page.getByTestId('composer-link-input').fill('http://insecure.example');
   await page.getByTestId('composer-link-add').click();
   await expect(page.getByTestId('composer-link-error')).toBeVisible();
@@ -925,7 +931,9 @@ test('Media Library to Memory & Grouping Acceptance calls POST /media/grouping/a
   await expect(page).toHaveURL(/\/app\/memories\/new$/);
   await expect(page.getByTestId('composer-grouping-notice')).toBeVisible();
   await page.getByTestId('memory-title-input').fill('Grouped Weekend');
+  await page.getByTestId('composer-tab-1').click();
   await page.getByTestId(`set-primary-${PHOTO_1}`).click();
+  await page.getByTestId('composer-tab-2').click();
   await page.getByTestId('composer-cat-' + CAT_DEFAULT).click();
   await page.getByTestId('composer-submit').click();
 
@@ -1035,7 +1043,7 @@ for (const locale of ['en', 'ar'] as const) {
         ['memories?view=timeline', 'oc-social'],
         ['memories?view=category', 'oc-explore-filters'],
         ['memories?view=book', 'oc-auto-reader'],
-        ['memories/' + MEM_1, 'oc-social textarea'],
+        ['memories/' + MEM_1, 'oc-memory-detail-page .memory-book-assembly'],
         ['notifications', 'oc-notification-settings'],
         ['journey?mode=map', 'oc-journey-page .atlas'],
         ['capsules/new', 'oc-capsules form'],
@@ -1067,6 +1075,19 @@ for (const locale of ['en', 'ar'] as const) {
             locale + ' ' + path,
           )
           .toEqual([]);
+        if (path === 'memories/' + MEM_1) {
+          await page.getByTestId('detail-spread-tab-notes').click();
+          await expect(page.locator('oc-social textarea').first()).toBeVisible();
+          const notesChecks = await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+            .analyze();
+          expect
+            .soft(
+              notesChecks.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+              locale + ' ' + path + ' notes-spread',
+            )
+            .toEqual([]);
+        }
         const dir = process.env['OC_SYNTHETIC_EVIDENCE'];
         if (dir) await mkdir(dir, { recursive: true });
         for (const width of [1366, 390, 320]) {
@@ -1431,14 +1452,20 @@ test('OC-DESIGN-010: Complete Full-Twilight Sanctuary across Memory Composer/Det
 
   for (const [path, rootSelector, emblemSelector, snapName] of [
     [
+      '/app/memories',
+      '[data-testid="memories-list-page"]',
+      'oc-memory-emblem[data-kind="gallery"]',
+      'ar-memories-folio-1440.png',
+    ],
+    [
       '/app/memories/new',
-      '[data-testid="memory-composer-page"]',
+      '[data-testid="composer-living-book"]',
       'oc-memory-craft-emblem[data-kind="desk"]',
       'ar-memory-composer-1440.png',
     ],
     [
       `/app/memories/${memoryId}`,
-      '[data-testid="memory-detail-page"]',
+      '[data-testid="memory-living-book"]',
       'oc-memory-craft-emblem[data-kind="frame"]',
       'ar-memory-detail-1440.png',
     ],

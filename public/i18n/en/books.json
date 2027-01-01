@@ -382,5 +382,17 @@
   "wizardWhisper": "Begin a new volume of your story in the craft that feels closest to you",
   "versionsWhisper": "Every saved checkpoint preserves how your book grew page by page",
   "exportWhisper": "Prepare a crisp print-ready edition with verified margins and clarity",
-  "scanWhisper": "A private doorway leading safely from printed pages back to your living memory"
+  "scanWhisper": "A private doorway leading safely from printed pages back to your living memory",
+  "resizeHandle": "Drag to resize",
+  "insertBasics": "Essentials",
+  "insertDecor": "Decor & Keepsakes",
+  "insertAudio": "Voice & Music",
+  "sectionEffects": "Effects & Motion",
+  "sectionPrecision": "Fine Numeric Positioning",
+  "fontSmaller": "Decrease font size",
+  "fontLarger": "Increase font size",
+  "fontSmallerMark": "A−",
+  "fontLargerMark": "A+",
+  "boldMark": "B",
+  "italicMark": "I"
 }

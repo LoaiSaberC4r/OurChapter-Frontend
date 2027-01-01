@@ -9,6 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { LucideHeart, LucideMessageCircle, LucideSparkles } from '@lucide/angular';
 import { SessionCoordinator } from '@core/auth/session';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { PrivateRequests } from '@core/operations/private-requests';
@@ -20,31 +21,54 @@ type Social = components['schemas']['Engagement'];
 
 @Component({
   selector: 'oc-social',
-  imports: [TranslatePipe, FormsModule],
+  imports: [TranslatePipe, FormsModule, LucideHeart, LucideSparkles, LucideMessageCircle],
   template: ` @if (summary(); as s) {
     <section
       class="oc-journey"
       [class.is-expanded]="expanded()"
+      [class.is-compact]="compact()"
+      [class.is-paper]="paper()"
       [attr.aria-label]="'memories.reactions' | t"
     >
       <div class="actions">
         <button
           type="button"
+          class="social-btn"
           [disabled]="io.busy()"
           [attr.aria-pressed]="!!s.personal"
+          [attr.aria-label]="'memories.mine' | t"
+          [attr.title]="'memories.mine' | t"
           (click)="favorite('favorite', s.personal)"
         >
-          {{ 'memories.mine' | t }}
+          <svg lucideHeart [size]="15" aria-hidden="true"></svg>
+          @if (!compact()) {
+            <span>{{ 'memories.mine' | t }}</span>
+          }
         </button>
         <button
           type="button"
+          class="social-btn"
           [disabled]="io.busy()"
           [attr.aria-pressed]="!!s.shared"
+          [attr.aria-label]="'memories.shared' | t"
+          [attr.title]="'memories.shared' | t"
           (click)="favorite('shared-favorite', s.shared)"
         >
-          {{ 'memories.shared' | t }}
+          <svg lucideSparkles [size]="15" aria-hidden="true"></svg>
+          @if (!compact()) {
+            <span>{{ 'memories.shared' | t }}</span>
+          }
         </button>
-        <small>{{ 'memories.comments' | t }} · {{ i18n.number(+s.comments) }}</small>
+        <span
+          class="comment-count"
+          [attr.aria-label]="('memories.comments' | t) + ' ' + i18n.number(+s.comments)"
+        >
+          <svg lucideMessageCircle [size]="14" aria-hidden="true"></svg>
+          @if (!compact()) {
+            <span>{{ 'memories.comments' | t }} ·</span>
+          }
+          <span>{{ i18n.number(+s.comments) }}</span>
+        </span>
       </div>
       <div class="actions">
         @for (icon of icons; track icon) {
@@ -151,6 +175,41 @@ type Social = components['schemas']['Engagement'];
       border: 1px solid var(--glass-border, var(--border));
       box-shadow: var(--glass-shadow, none);
     }
+    .oc-journey.is-paper {
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      color: #1b1640;
+      --social-bg: rgba(79, 70, 229, 0.08);
+      --social-border: rgba(79, 70, 229, 0.24);
+      --social-fg: #261e56;
+      --social-active-bg: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+      --social-active-border: #4338ca;
+      --social-active-fg: #ffffff;
+    }
+    .oc-journey.is-paper h2 {
+      color: #151034;
+    }
+    .oc-journey.is-paper .sheet {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(79, 70, 229, 0.16);
+      color: #1b1640;
+      border-radius: 0.9rem;
+    }
+    .oc-journey.is-paper small {
+      color: #524a78;
+    }
+    .oc-journey.is-paper label {
+      color: #261e56;
+    }
+    .oc-journey.is-paper textarea {
+      background: #ffffff;
+      color: #151034;
+      border: 1px solid rgba(79, 70, 229, 0.28);
+      border-radius: 0.85rem;
+    }
     .oc-journey h2 {
       margin: 0;
       font-family: var(--display);
@@ -161,12 +220,30 @@ type Social = components['schemas']['Engagement'];
       border-color: rgba(199, 210, 254, 0.2);
     }
     .oc-journey :is(button, .action) {
-      padding: 0.35rem 0.8rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      padding: 0.35rem 0.78rem;
       font-size: 0.84rem;
       border-radius: 999px;
       background: var(--social-bg, rgba(255, 255, 255, 0.08));
       border-color: var(--social-border, rgba(199, 210, 254, 0.28));
       color: var(--social-fg, #e0e7ff);
+    }
+    .oc-journey.is-compact .social-btn {
+      padding: 0.38rem;
+      min-inline-size: 2.35rem;
+      min-block-size: 2.35rem;
+    }
+    .oc-journey .comment-count {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--social-fg, #c7d2fe);
+      padding-inline: 0.35rem;
     }
     .oc-journey :is(button, .action):is([aria-pressed='true'], .accent) {
       background: var(--social-active-bg, linear-gradient(135deg, #4338ca 0%, #7c3aed 100%));
@@ -184,6 +261,8 @@ export class Discussion {
   readonly id = input.required<string>();
   readonly summary = input<Social | null>();
   readonly expanded = input(false);
+  readonly compact = input(false);
+  readonly paper = input(false);
   readonly changed = output<void>();
   readonly i18n = inject(I18n);
   readonly user = inject(SessionCoordinator).account;

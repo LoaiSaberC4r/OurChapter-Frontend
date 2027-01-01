@@ -1068,7 +1068,37 @@ test('Studio, playback, curved page turn and private QR work across browsers @sm
   const env = await prepare(page);
   await go(page, root + '/studio', 'oc-studio .paper-wrap .hit');
   await expect(page.locator('oc-studio .tools.start')).toBeVisible();
+  // On 1280px laptop viewport, only one panel opens at a time; selecting text opens Edit + on-canvas handles.
+  await page.locator('.paper-wrap [data-kind=text] .hit').click();
   await expect(page.locator('oc-studio .tools.end')).toBeVisible();
+  await expect(page.locator('oc-studio .font-picker .font-choice')).toHaveCount(3);
+  const seHandle = page.locator('oc-studio [data-handle="se"]');
+  const rotHandle = page.locator('oc-studio [data-handle="rotate"]');
+  await expect(seHandle).toBeVisible();
+  await expect(rotHandle).toBeVisible();
+  const seBox = await seHandle.boundingBox();
+  if (!seBox) throw new Error('Resize handle missing');
+  await page.mouse.move(seBox.x + seBox.width / 2, seBox.y + seBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(seBox.x + seBox.width / 2 + 28, seBox.y + seBox.height / 2 + 18, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await expect(page.locator('oc-studio header button.history').first()).toBeEnabled();
+  const rotBox = await rotHandle.boundingBox();
+  if (!rotBox) throw new Error('Rotate handle missing');
+  await page.mouse.move(rotBox.x + rotBox.width / 2, rotBox.y + rotBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rotBox.x + rotBox.width / 2 + 26, rotBox.y + rotBox.height / 2 + 6, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  // Undo twice and let autosave settle before navigating to Reader.
+  await page.locator('oc-studio header button.history').first().click();
+  await page.locator('oc-studio header button.history').first().click();
+  await expect(page.locator('oc-studio header [role=status]')).toHaveText('Saved', {
+    timeout: 8000,
+  });
 
   await go(page, root + '/read', 'oc-book-reader .paper');
   const spread = page.locator('oc-book-reader .spread');

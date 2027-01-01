@@ -41,3 +41,16 @@
 - **Strict `ADR 003` & `ADR 009` Compliance:** Physical book canvases keep `#fff5e3` paper and `dir="ltr"` exact geometry; `/qr/:id` reveals zero private details before authentication; zero new `localStorage`/`sessionStorage` keys.
 - **WCAG 2.2 AA & Bilingual Parity:** Full AR RTL + EN LTR matching dictionaries (`memories.json`, `books.json`), CSS logical properties, `>= 44×44 px` touch targets across Studio/Reader/Export mobile viewports, `prefers-reduced-motion: reduce`, and crisp contrast inside white print/QR preview boxes.
 - **Bundle & Style Budgets:** Zero new npm dependencies; consolidated `.cover` rules in `src/styles/_books.scss` reduce stylesheet duplication to stay comfortably under the `750 kB` initial bundle warning threshold.
+
+---
+
+## 3. `OC-DESIGN-011` (`DD-021`) Living Book & Canva-Simple Studio Craft Upgrade
+
+Following live Product Owner inspection on `2027-01-02`, the experience was further elevated across six targeted dimensions:
+
+1. **Proactive In-Memory Session Refresh (`SessionCoordinator`):** Tracks access token expiry strictly in RAM and schedules silent refresh ~90s prior to expiry (plus on tab visibility return) with zero browser storage and zero blind mutation replay (`ADR 003`).
+2. **Universal Mobile Horizontal Book Swipe (`[ocBookSwipe]`):** RTL/LTR-aware horizontal touch swipe wired across `MemoryDetailPage`, `MemoryComposerPage`, `AutomaticReader`, `LinkedBookPage`, and `LivingBookShell` alongside Previous/Next controls.
+3. **Uncropped Velvet Keepsake Book Folio Card (`S10`):** Upgrades previews to `'preview'` quality, displays photos 100% uncropped (`object-fit: contain`) over blurred Ambilight, adds hardcover spine/gold-thread/page-edges/silk-ribbon craft, and simplifies card social controls to quiet compact icon pills.
+4. **Warm-Paper Flippable Living Book (`S12`):** Open two-page Warm Ivory Paper spread (`#FFFBF2`/`#FAF4E8`) with `<oc-page-curl-overlay>`, breathing corner page-turn, silk chapter ribbons, uncropped mounted photos with gold corners, vintage keepsake tickets, and ruled-paper `oc-social` margin notes.
+5. **4-Page Flippable Living Authoring Book (`S11`):** Four warm-paper authoring spreads with live Velvet Cover Preview, completion-checked silk tabs, `'preview'` uncropped photos, readiness seal, and automatic page-flip to missing required fields on submit.
+6. **Canva-Simple Book Studio (`S17`):** Fixes Chromium `.tools` label overlap (`display: grid` on `.bookspace label` + flex column `.tools`), sets single-panel laptop mode below `1440px` with larger default paper scale (`0.0058`), adds 8 on-canvas resize handles + top `↻` rotate handle (hidden on QR) + proportional text corner scaling + live measurement pill + double-click text edit, adds a Word-style visual font picker across all backend-allowed families (`serif`, `sans-serif`, `monospace`) with italic Arabic padding (`0.45cqw`), adds a contextual quick action toolbar above the sheet, and organizes advanced effects and rounded numeric coordinates into `<details class="studio-accordion">`.

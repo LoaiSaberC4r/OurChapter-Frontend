@@ -460,5 +460,20 @@
   "recoverySubtitle": "استعيدا الذكريات والفئات والوسائط والكتب بضغطةٍ واحدة، أو راجعا طلبات الحذف النهائي التي تتطلب موافقة الشريكين معًا.",
   "recoveryStreamTitle": "الأمانات القابلة للاستعادة",
   "composerWhisper": "دوّنا تفاصيل اللحظة بحبّ لتبقى حيّة بينكما مهما مرّ الزمن",
-  "detailWhisper": "ذكرى محفوظة بالضوء والحكاية على جدار رحلتكما المشتركة"
+  "detailWhisper": "ذكرى محفوظة بالضوء والحكاية على جدار رحلتكما المشتركة",
+  "bookChaptersLabel": "فصول كتاب الذكرى",
+  "bookTabStory": "الحكاية والصورة",
+  "bookTabKeepsakes": "الألبوم والمقتنيات",
+  "bookTabNotes": "المشاعر والهوامش",
+  "bookNoStoryYet": "الصورة هنا تحكي ما يكفي… ويمكنكما إضافة حكاية لهذه اللحظة متى شئتما.",
+  "bookMarginNotesTitle": "تفاعلات وتعليقات على هامش الذكرى",
+  "bookNextSpread": "اقلب إلى الصفحة التالية",
+  "bookTurnControls": "التنقل بين صفحات الكتاب",
+  "bookSwipeHint": "اسحب يمينًا أو يسارًا لتقليب الصفحات",
+  "composerStepStory": "الغلاف والحكاية",
+  "composerStepPhotos": "ألبوم الصور",
+  "composerStepCategories": "الفئات والوسوم",
+  "composerStepKeepsakes": "المقتنيات والختم",
+  "composerLiveCoverLabel": "معاينة حية لغلاف الذكرى",
+  "composerReadinessTitle": "جاهزية حفظ الذكرى"
 }

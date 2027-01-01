@@ -16,6 +16,8 @@ import {
   LucideArrowLeft,
   LucideArrowUp,
   LucideCheck,
+  LucideChevronLeft,
+  LucideChevronRight,
   LucideFileText,
   LucideFilm,
   LucideImage,
@@ -79,6 +81,8 @@ import {
   VoiceRecorderComponent,
 } from '@features/media/index';
 import { Field } from '@shared/forms/fields';
+import { BookSwipe } from '@shared/motion/book-swipe';
+import { PageCurlOverlay, type PageCurlEvent } from '@shared/motion/page-curl';
 import { ScrollAwaken } from '@shared/motion/scroll-awaken';
 import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
@@ -130,6 +134,8 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
     LucideArrowLeft,
     LucideArrowUp,
     LucideArrowDown,
+    LucideChevronLeft,
+    LucideChevronRight,
     LucideCheck,
     LucideImage,
     LucideUpload,
@@ -151,6 +157,8 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
     VoiceRecorderComponent,
     CategoryFormDialogComponent,
     CategoryIconComponent,
+    BookSwipe,
+    PageCurlOverlay,
     ScrollAwaken,
     LivingText,
     MemoryCraftEmblem,
@@ -159,7 +167,7 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
   styleUrl: './memory-composer.page.scss',
   template: `
     <div class="composer-page oc-stack" data-testid="memory-composer-page">
-      <header class="sanctuary-header" ocScrollAwaken>
+      <header class="top-bar">
         <a
           class="back-link oc-row"
           [routerLink]="returnToMedia() ? ['/app/media'] : ['/app/memories']"
@@ -175,7 +183,7 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
               class="whisper-line"
               variant="handwritten"
               reveal="ink"
-              [durationMs]="1600"
+              [durationMs]="1550"
               [text]="'memories.composerWhisper' | t"
             />
             <oc-living-text
@@ -183,17 +191,9 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
               class="page-title-living"
               variant="display"
               reveal="curtain"
-              [delayMs]="180"
+              [delayMs]="150"
               [durationMs]="1350"
               [text]="pageHeading() | t"
-            />
-            <oc-living-text
-              class="lead"
-              variant="body"
-              reveal="rise"
-              [delayMs]="340"
-              [durationMs]="1200"
-              [text]="'memories.composerSubtitle' | t"
             />
           </div>
         </div>
@@ -310,6 +310,35 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
           </oc-notice>
         }
 
+        <!-- 4 Silk Bookmark Ribbons -->
+        <nav
+          class="book-bookmarks"
+          role="tablist"
+          [attr.aria-label]="'memories.bookChaptersLabel' | t"
+        >
+          @for (tab of bookTabs; track tab.index) {
+            <button
+              type="button"
+              role="tab"
+              class="bookmark-tab"
+              [class.is-complete]="isStepComplete(tab.index)"
+              [class.has-error]="submitted() && isStepMissing(tab.index)"
+              [attr.aria-selected]="step() === tab.index"
+              [attr.data-testid]="'composer-tab-' + tab.index"
+              (click)="goToStep(tab.index)"
+            >
+              <span class="tab-badge">
+                @if (isStepComplete(tab.index)) {
+                  <svg lucideCheck [size]="13" aria-hidden="true"></svg>
+                } @else {
+                  {{ numericOf(tab.index + 1) }}
+                }
+              </span>
+              <span>{{ tab.label | t }}</span>
+            </button>
+          }
+        </nav>
+
         <form
           class="composer-form oc-stack"
           [formGroup]="form"
@@ -318,725 +347,833 @@ const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
           novalidate
           data-testid="memory-composer-form"
         >
-          <!-- Section 1: Basics -->
-          <section
-            class="craft-panel oc-stack"
-            ocScrollAwaken
-            aria-labelledby="composer-basics-heading"
-          >
-            <div class="section-head">
-              <oc-memory-craft-emblem kind="basics" />
-              <oc-living-text
-                tag="h2"
-                headingId="composer-basics-heading"
-                class="section-title"
-                variant="display"
-                reveal="curtain"
-                [delayMs]="100"
-                [durationMs]="1300"
-                [text]="'memories.sectionBasics' | t"
-              />
-            </div>
-            <div class="basics-grid">
-              <oc-field
-                id="memory-title-input"
-                testId="memory-title-input"
-                [label]="'memories.fieldTitleLabel' | t"
-                [hint]="'memories.fieldTitlePlaceholder' | t"
-                [control]="form.controls.title"
-                [required]="true"
-                [maxLength]="200"
-                [error]="titleError()"
-              />
-              <oc-field
-                id="memory-date-input"
-                testId="memory-date-input"
-                type="date"
-                [label]="'memories.fieldDateLabel' | t"
-                [control]="form.controls.date"
-                [required]="true"
-                [error]="dateError()"
-              />
-              <oc-field
-                id="memory-location-input"
-                testId="memory-location-input"
-                [label]="'memories.fieldLocationLabel' | t"
-                [hint]="'memories.fieldLocationPlaceholder' | t"
-                [control]="form.controls.location"
-                [maxLength]="500"
-                [error]="locationError()"
-              />
-            </div>
-            <details class="pin-details oc-stack">
-              <summary>{{ 'memories.pin' | t }}</summary>
-              <div class="pin-picker" dir="ltr">
-                <button
-                  type="button"
-                  class="picker-map"
-                  [attr.aria-label]="'memories.pin' | t"
-                  (click)="pin($event)"
-                >
-                  <img src="land.svg" alt="" />
-                </button>
-                @if (
-                  form.controls.latitude.value !== null && form.controls.longitude.value !== null
-                ) {
-                  <span
-                    class="point"
-                    [style.inset-inline-start.%]="
-                      (180 + (form.controls.longitude.value ?? 0)) / 3.6
-                    "
-                    [style.inset-block-start.%]="(90 - (form.controls.latitude.value ?? 0)) / 1.8"
-                  ></span>
-                }
-              </div>
-              <div class="coord-grid">
-                <label class="coord-label"
-                  ><span>{{ 'memories.latitude' | t }}</span>
-                  <input
-                    class="text-input"
-                    type="number"
-                    min="-90"
-                    max="90"
-                    step="any"
-                    formControlName="latitude"
-                    #lat
-                /></label>
-                <label class="coord-label"
-                  ><span>{{ 'memories.longitude' | t }}</span>
-                  <input
-                    class="text-input"
-                    type="number"
-                    min="-180"
-                    max="180"
-                    step="any"
-                    formControlName="longitude"
-                /></label>
-                <button
-                  type="button"
-                  class="oc-btn secondary"
-                  (click)="form.patchValue({ latitude: null, longitude: null })"
-                >
-                  {{ 'memories.remove' | t }}
-                </button>
-              </div>
-            </details>
-            <oc-field
-              id="memory-description-input"
-              testId="memory-description-input"
-              type="textarea"
-              [rows]="4"
-              [label]="'memories.fieldDescriptionLabel' | t"
-              [hint]="'memories.fieldDescriptionPlaceholder' | t"
-              [control]="form.controls.description"
-              [maxLength]="20000"
-              [error]="descriptionError()"
-            />
-          </section>
-
-          <!-- Section 2: Photos -->
-          <section
-            class="craft-panel oc-stack"
-            ocScrollAwaken
-            aria-labelledby="composer-photos-heading"
-            data-testid="composer-photos-section"
-          >
-            <div class="oc-row oc-between">
-              <div class="section-head">
-                <oc-memory-craft-emblem
-                  kind="photos"
-                  [active]="photoUploadManager.hasActiveUploads()"
-                />
-                <div class="oc-stack section-copy">
-                  <oc-living-text
-                    tag="h2"
-                    headingId="composer-photos-heading"
-                    class="section-title"
-                    variant="display"
-                    reveal="curtain"
-                    [delayMs]="100"
-                    [durationMs]="1300"
-                    [text]="'memories.sectionPhotos' | t"
-                  />
-                  <p class="oc-metadata">{{ 'memories.photosRequirement' | t }}</p>
-                </div>
-              </div>
-              <div class="oc-row">
-                <button
-                  ocButton
-                  type="button"
-                  variant="secondary"
-                  data-testid="composer-pick-photos"
-                  [blocked]="photoIds().length >= maxPhotos"
-                  (click)="openPhotoPicker()"
-                >
-                  <svg lucideImage [size]="16" aria-hidden="true"></svg>
-                  {{ 'memories.photosChooseLibrary' | t }}
-                </button>
-                <button
-                  ocButton
-                  type="button"
-                  variant="secondary"
-                  data-testid="composer-toggle-photo-upload"
-                  [attr.aria-expanded]="photoUploadOpen()"
-                  [blocked]="photoIds().length >= maxPhotos"
-                  (click)="photoUploadOpen.update((v) => !v)"
-                >
-                  <svg lucideUpload [size]="16" aria-hidden="true"></svg>
-                  {{ 'memories.photosUploadNew' | t }}
-                </button>
-              </div>
-            </div>
-
-            @if (photoUploadOpen()) {
-              <oc-upload-center
-                scope="shared"
-                [manager]="photoUploadManager"
-                [accept]="photoAccept"
-                [compact]="true"
-                (assetReady)="onPhotoUploaded($event)"
-                (viewExisting)="onPhotoUploaded($event)"
-              />
-            }
-
-            @if (photoUploadManager.hasActiveUploads()) {
-              <oc-notice tone="warning" data-testid="composer-photo-upload-pending">
-                {{ 'memories.photosPendingUploadWarning' | t }}
-              </oc-notice>
-            }
-
-            @if (photoIds().length === 0) {
-              <div
-                class="empty-box"
-                [class.error-box]="submitted()"
-                data-testid="composer-photos-empty"
-              >
-                <p [attr.role]="submitted() ? 'alert' : null">
-                  {{ 'memories.photosEmpty' | t }}
-                </p>
-              </div>
-            } @else {
-              <div class="oc-row oc-between">
-                <span class="oc-metadata" role="status" data-testid="composer-photos-count">
-                  {{ 'memories.photosCount' | t: { count: photoIds().length } }}
-                </span>
-                @if (photoIds().length === 1) {
-                  <span class="oc-metadata" data-testid="composer-auto-primary-note">
-                    {{ 'memories.photosAutoPrimaryNote' | t }}
-                  </span>
-                }
-              </div>
-
-              @if (needsPrimarySelection()) {
-                <oc-notice tone="warning" data-testid="composer-primary-required">
-                  {{ 'memories.photosSelectPrimaryPrompt' | t }}
-                </oc-notice>
+          <div class="authoring-book-assembly" data-testid="composer-living-book" ocScrollAwaken>
+            <div
+              class="authoring-book-paper"
+              ocBookSwipe
+              (swipeNext)="turnStep(1)"
+              (swipePrev)="turnStep(-1)"
+            >
+              @if (step() !== 1) {
+                <div class="book-spine-shadow" aria-hidden="true"></div>
               }
+              <oc-page-curl-overlay [curl]="curl()" />
 
-              <ul class="photo-list" data-testid="composer-photo-list">
-                @for (photoId of photoIds(); track photoId; let idx = $index) {
-                  <li
-                    class="photo-item"
-                    [class.is-primary]="primaryPhotoId() === photoId"
-                    [attr.data-testid]="'composer-photo-' + photoId"
-                  >
-                    <div class="photo-thumb">
-                      @if (previewOf(photoId); as src) {
-                        <img [src]="src" alt="" loading="lazy" />
+              @switch (step()) {
+                <!-- Page 1: Live Memory Cover Preview + Story Basics -->
+                @case (0) {
+                  <div class="book-spread">
+                    <section class="book-page preview-stage" data-testid="composer-live-cover">
+                      <span class="paper-muted">{{ 'memories.composerLiveCoverLabel' | t }}</span>
+                      <div
+                        class="live-folio-cover"
+                        [style.--ribbon-color]="firstSelectedCategory()?.color || '#4f46e5'"
+                      >
+                        <span class="live-folio-spine" aria-hidden="true"></span>
+                        @if (firstSelectedCategory(); as firstCat) {
+                          <span class="live-folio-ribbon" aria-hidden="true">
+                            <bdi>{{ firstCat.name }}</bdi>
+                          </span>
+                        }
+                        <div class="live-photo-plate">
+                          @if (liveCoverPhoto(); as src) {
+                            <img class="live-photo-bg" [src]="src" alt="" aria-hidden="true" />
+                            <img class="live-photo-main" [src]="src" alt="" />
+                          } @else {
+                            <div class="live-photo-empty">
+                              <svg lucideImage [size]="30" aria-hidden="true"></svg>
+                              <span>{{ 'memories.sectionPhotos' | t }}</span>
+                            </div>
+                          }
+                        </div>
+                        <div class="live-cover-meta">
+                          @if (liveDate()) {
+                            <span>{{ formatCivil(liveDate()) }}</span>
+                          }
+                          @if (liveLocation()) {
+                            <span
+                              >· <bdi>{{ liveLocation() }}</bdi></span
+                            >
+                          }
+                        </div>
+                        <h2 class="live-cover-title">
+                          <bdi>{{ liveTitle() || ('memories.fieldTitlePlaceholder' | t) }}</bdi>
+                        </h2>
+                        @if (liveDescription()) {
+                          <p class="live-cover-excerpt" dir="auto">{{ liveDescription() }}</p>
+                        }
+                      </div>
+                    </section>
+
+                    <section class="book-page" aria-labelledby="composer-basics-heading">
+                      <div class="page-section-head">
+                        <oc-memory-craft-emblem kind="basics" />
+                        <h2 id="composer-basics-heading" class="section-title">
+                          {{ 'memories.sectionBasics' | t }}
+                        </h2>
+                      </div>
+                      <div class="basics-grid">
+                        <oc-field
+                          id="memory-title-input"
+                          testId="memory-title-input"
+                          [label]="'memories.fieldTitleLabel' | t"
+                          [hint]="'memories.fieldTitlePlaceholder' | t"
+                          [control]="form.controls.title"
+                          [required]="true"
+                          [maxLength]="200"
+                          [error]="titleError()"
+                        />
+                        <oc-field
+                          id="memory-date-input"
+                          testId="memory-date-input"
+                          type="date"
+                          [label]="'memories.fieldDateLabel' | t"
+                          [control]="form.controls.date"
+                          [required]="true"
+                          [error]="dateError()"
+                        />
+                        <oc-field
+                          id="memory-location-input"
+                          testId="memory-location-input"
+                          [label]="'memories.fieldLocationLabel' | t"
+                          [hint]="'memories.fieldLocationPlaceholder' | t"
+                          [control]="form.controls.location"
+                          [maxLength]="500"
+                          [error]="locationError()"
+                        />
+                      </div>
+                      <details class="pin-details oc-stack">
+                        <summary>{{ 'memories.pin' | t }}</summary>
+                        <div class="pin-picker" dir="ltr">
+                          <button
+                            type="button"
+                            class="picker-map"
+                            [attr.aria-label]="'memories.pin' | t"
+                            (click)="pin($event)"
+                          >
+                            <img src="land.svg" alt="" />
+                          </button>
+                          @if (
+                            form.controls.latitude.value !== null &&
+                            form.controls.longitude.value !== null
+                          ) {
+                            <span
+                              class="point"
+                              [style.inset-inline-start.%]="
+                                (180 + (form.controls.longitude.value ?? 0)) / 3.6
+                              "
+                              [style.inset-block-start.%]="
+                                (90 - (form.controls.latitude.value ?? 0)) / 1.8
+                              "
+                            ></span>
+                          }
+                        </div>
+                        <div class="coord-grid">
+                          <label class="coord-label"
+                            ><span>{{ 'memories.latitude' | t }}</span>
+                            <input
+                              class="text-input"
+                              type="number"
+                              min="-90"
+                              max="90"
+                              step="any"
+                              formControlName="latitude"
+                              #lat
+                          /></label>
+                          <label class="coord-label"
+                            ><span>{{ 'memories.longitude' | t }}</span>
+                            <input
+                              class="text-input"
+                              type="number"
+                              min="-180"
+                              max="180"
+                              step="any"
+                              formControlName="longitude"
+                          /></label>
+                          <button
+                            type="button"
+                            class="oc-btn secondary"
+                            (click)="form.patchValue({ latitude: null, longitude: null })"
+                          >
+                            {{ 'memories.remove' | t }}
+                          </button>
+                        </div>
+                      </details>
+                      <oc-field
+                        id="memory-description-input"
+                        testId="memory-description-input"
+                        type="textarea"
+                        [rows]="4"
+                        [label]="'memories.fieldDescriptionLabel' | t"
+                        [hint]="'memories.fieldDescriptionPlaceholder' | t"
+                        [control]="form.controls.description"
+                        [maxLength]="20000"
+                        [error]="descriptionError()"
+                      />
+                    </section>
+                  </div>
+                }
+
+                <!-- Page 2: Uncropped Photo Album -->
+                @case (1) {
+                  <div class="book-spread single-wide">
+                    <section
+                      class="book-page"
+                      aria-labelledby="composer-photos-heading"
+                      data-testid="composer-photos-section"
+                    >
+                      <div class="oc-row oc-between">
+                        <div class="page-section-head">
+                          <oc-memory-craft-emblem
+                            kind="photos"
+                            [active]="photoUploadManager.hasActiveUploads()"
+                          />
+                          <div class="oc-stack" style="gap: 0.2rem">
+                            <h2 id="composer-photos-heading" class="section-title">
+                              {{ 'memories.sectionPhotos' | t }}
+                            </h2>
+                            <p class="paper-muted">{{ 'memories.photosRequirement' | t }}</p>
+                          </div>
+                        </div>
+                        <div class="oc-row">
+                          <button
+                            ocButton
+                            type="button"
+                            variant="secondary"
+                            data-testid="composer-pick-photos"
+                            [blocked]="photoIds().length >= maxPhotos"
+                            (click)="openPhotoPicker()"
+                          >
+                            <svg lucideImage [size]="16" aria-hidden="true"></svg>
+                            {{ 'memories.photosChooseLibrary' | t }}
+                          </button>
+                          <button
+                            ocButton
+                            type="button"
+                            variant="secondary"
+                            data-testid="composer-toggle-photo-upload"
+                            [attr.aria-expanded]="photoUploadOpen()"
+                            [blocked]="photoIds().length >= maxPhotos"
+                            (click)="photoUploadOpen.update((v) => !v)"
+                          >
+                            <svg lucideUpload [size]="16" aria-hidden="true"></svg>
+                            {{ 'memories.photosUploadNew' | t }}
+                          </button>
+                        </div>
+                      </div>
+
+                      @if (photoUploadOpen()) {
+                        <oc-upload-center
+                          scope="shared"
+                          [manager]="photoUploadManager"
+                          [accept]="photoAccept"
+                          [compact]="true"
+                          (assetReady)="onPhotoUploaded($event)"
+                          (viewExisting)="onPhotoUploaded($event)"
+                        />
+                      }
+
+                      @if (photoUploadManager.hasActiveUploads()) {
+                        <oc-notice tone="warning" data-testid="composer-photo-upload-pending">
+                          {{ 'memories.photosPendingUploadWarning' | t }}
+                        </oc-notice>
+                      }
+
+                      @if (photoIds().length === 0) {
+                        <div
+                          class="empty-box"
+                          [class.error-box]="submitted()"
+                          data-testid="composer-photos-empty"
+                        >
+                          <p [attr.role]="submitted() ? 'alert' : null">
+                            {{ 'memories.photosEmpty' | t }}
+                          </p>
+                        </div>
                       } @else {
-                        <svg lucideImage [size]="24" aria-hidden="true"></svg>
+                        <div class="oc-row oc-between">
+                          <span
+                            class="paper-muted"
+                            role="status"
+                            data-testid="composer-photos-count"
+                          >
+                            {{ 'memories.photosCount' | t: { count: photoIds().length } }}
+                          </span>
+                          @if (photoIds().length === 1) {
+                            <span class="paper-muted" data-testid="composer-auto-primary-note">
+                              {{ 'memories.photosAutoPrimaryNote' | t }}
+                            </span>
+                          }
+                        </div>
+
+                        @if (needsPrimarySelection()) {
+                          <oc-notice tone="warning" data-testid="composer-primary-required">
+                            {{ 'memories.photosSelectPrimaryPrompt' | t }}
+                          </oc-notice>
+                        }
+
+                        <ul class="photo-list" data-testid="composer-photo-list">
+                          @for (photoId of photoIds(); track photoId; let idx = $index) {
+                            <li
+                              class="photo-item"
+                              [class.is-primary]="primaryPhotoId() === photoId"
+                              [attr.data-testid]="'composer-photo-' + photoId"
+                            >
+                              <div class="photo-thumb">
+                                @if (previewOf(photoId); as src) {
+                                  <img [src]="src" alt="" loading="lazy" />
+                                } @else {
+                                  <svg lucideImage [size]="24" aria-hidden="true"></svg>
+                                }
+                                @if (primaryPhotoId() === photoId) {
+                                  <span class="primary-badge" data-testid="primary-photo-badge">
+                                    <svg lucideStar [size]="14" aria-hidden="true"></svg>
+                                    {{ 'memories.photosPrimaryBadge' | t }}
+                                  </span>
+                                }
+                              </div>
+                              <div class="photo-controls oc-row oc-between">
+                                @if (primaryPhotoId() !== photoId) {
+                                  <button
+                                    ocButton
+                                    type="button"
+                                    variant="secondary"
+                                    [attr.data-testid]="'set-primary-' + photoId"
+                                    (click)="selectPrimary(photoId)"
+                                  >
+                                    <svg lucideStar [size]="14" aria-hidden="true"></svg>
+                                    {{ 'memories.photosSetPrimary' | t }}
+                                  </button>
+                                } @else {
+                                  <span class="paper-muted">{{
+                                    'memories.photosPrimaryBadge' | t
+                                  }}</span>
+                                }
+                                <div class="oc-row">
+                                  <button
+                                    ocButton
+                                    type="button"
+                                    variant="ghost"
+                                    [attr.data-testid]="'photo-move-up-' + photoId"
+                                    [iconLabel]="'memories.photosMoveEarlier' | t"
+                                    [blocked]="idx === 0"
+                                    (click)="movePhoto(idx, idx - 1)"
+                                  >
+                                    <svg lucideArrowUp [size]="15" aria-hidden="true"></svg>
+                                  </button>
+                                  <button
+                                    ocButton
+                                    type="button"
+                                    variant="ghost"
+                                    [attr.data-testid]="'photo-move-down-' + photoId"
+                                    [iconLabel]="'memories.photosMoveLater' | t"
+                                    [blocked]="idx === photoIds().length - 1"
+                                    (click)="movePhoto(idx, idx + 1)"
+                                  >
+                                    <svg lucideArrowDown [size]="15" aria-hidden="true"></svg>
+                                  </button>
+                                  <button
+                                    ocButton
+                                    type="button"
+                                    variant="ghost"
+                                    [attr.data-testid]="'photo-remove-' + photoId"
+                                    [iconLabel]="'memories.photosRemove' | t"
+                                    (click)="removePhoto(photoId)"
+                                  >
+                                    <svg lucideTrash2 [size]="15" aria-hidden="true"></svg>
+                                  </button>
+                                </div>
+                              </div>
+                            </li>
+                          }
+                        </ul>
                       }
-                      @if (primaryPhotoId() === photoId) {
-                        <span class="primary-badge" data-testid="primary-photo-badge">
-                          <svg lucideStar [size]="14" aria-hidden="true"></svg>
-                          {{ 'memories.photosPrimaryBadge' | t }}
-                        </span>
-                      }
-                    </div>
-                    <div class="photo-controls oc-row oc-between">
-                      @if (primaryPhotoId() !== photoId) {
+                    </section>
+                  </div>
+                }
+
+                <!-- Page 3: Categories & Tags -->
+                @case (2) {
+                  <div class="book-spread">
+                    <section
+                      class="book-page"
+                      aria-labelledby="composer-categories-heading"
+                      data-testid="composer-categories-section"
+                    >
+                      <div class="oc-row oc-between">
+                        <div class="page-section-head">
+                          <oc-memory-craft-emblem kind="categories" />
+                          <div class="oc-stack" style="gap: 0.15rem">
+                            <h2 id="composer-categories-heading" class="section-title">
+                              {{ 'memories.sectionCategories' | t }}
+                            </h2>
+                            <p class="paper-muted">{{ 'memories.categoriesRequirement' | t }}</p>
+                          </div>
+                        </div>
                         <button
                           ocButton
                           type="button"
                           variant="secondary"
-                          [attr.data-testid]="'set-primary-' + photoId"
-                          (click)="selectPrimary(photoId)"
+                          data-testid="composer-create-category-btn"
+                          (click)="openInlineCategoryDialog()"
                         >
-                          <svg lucideStar [size]="14" aria-hidden="true"></svg>
-                          {{ 'memories.photosSetPrimary' | t }}
+                          <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                          {{ 'memories.categoriesCreateInline' | t }}
                         </button>
-                      } @else {
-                        <span class="oc-metadata">{{ 'memories.photosPrimaryBadge' | t }}</span>
+                      </div>
+
+                      <div class="oc-row oc-between">
+                        <label class="oc-sr" for="composer-cat-search">
+                          {{ 'memories.categoriesSearchLabel' | t }}
+                        </label>
+                        <input
+                          id="composer-cat-search"
+                          type="search"
+                          class="text-input cat-search-input"
+                          data-testid="composer-category-search"
+                          [value]="categorySearch()"
+                          [placeholder]="'memories.categoriesSearchPlaceholder' | t"
+                          (input)="categorySearch.set(inputValue($event))"
+                        />
+                        <span class="paper-muted" data-testid="composer-categories-count">
+                          {{
+                            'memories.categoriesSelectedCount'
+                              | t: { count: selectedCategoryIds().length }
+                          }}
+                        </span>
+                      </div>
+
+                      @if (preservedHiddenCategories().length) {
+                        <div
+                          class="oc-row preserved-hidden"
+                          data-testid="composer-hidden-categories"
+                        >
+                          <span class="paper-muted"
+                            >{{ 'memories.categoriesHiddenPreserved' | t }}:</span
+                          >
+                          @for (cat of preservedHiddenCategories(); track cat.id) {
+                            <oc-chip
+                              [label]="cat.name"
+                              [removeLabel]="'common.close' | t"
+                              (remove)="toggleCategory(cat.id)"
+                            />
+                          }
+                        </div>
                       }
+
+                      @if (
+                        !filteredSelectableCategories().length && !selectedCategoryIds().length
+                      ) {
+                        <p class="paper-muted">{{ 'memories.categoriesEmpty' | t }}</p>
+                      } @else {
+                        <div
+                          class="category-choices"
+                          role="group"
+                          [attr.aria-label]="'memories.sectionCategories' | t"
+                          data-testid="composer-category-choices"
+                        >
+                          @for (cat of filteredSelectableCategories(); track cat.id) {
+                            <button
+                              type="button"
+                              class="cat-choice-btn"
+                              [attr.aria-pressed]="isCategorySelected(cat.id)"
+                              [attr.data-testid]="'composer-cat-' + cat.id"
+                              [style.border-color]="
+                                isCategorySelected(cat.id) ? cat.color || 'var(--primary)' : null
+                              "
+                              (click)="toggleCategory(cat.id)"
+                            >
+                              @if (isCategorySelected(cat.id)) {
+                                <svg lucideCheck [size]="15" aria-hidden="true"></svg>
+                              }
+                              @if (categoryArtworkOf(cat); as art) {
+                                <img
+                                  class="cat-choice-art"
+                                  [src]="art"
+                                  alt=""
+                                  width="24"
+                                  height="24"
+                                />
+                              } @else if (cat.icon) {
+                                <oc-category-icon [icon]="cat.icon" [size]="16" />
+                              }
+                              <bdi>{{ cat.name }}</bdi>
+                            </button>
+                          }
+                        </div>
+                      }
+
+                      @if (submitted() && selectedCategoryIds().length === 0) {
+                        <p role="alert" class="field-err" data-testid="composer-categories-error">
+                          {{ 'memories.categoriesRequirement' | t }}
+                        </p>
+                      }
+                    </section>
+
+                    <section
+                      class="book-page"
+                      aria-labelledby="composer-tags-heading"
+                      data-testid="composer-tags-section"
+                    >
+                      <div class="page-section-head">
+                        <oc-memory-craft-emblem kind="tags" />
+                        <h2 id="composer-tags-heading" class="section-title">
+                          {{ 'memories.sectionTags' | t }}
+                        </h2>
+                      </div>
+
+                      <div class="inline-add-row">
+                        <label class="oc-sr" for="composer-tag-input">
+                          {{ 'memories.tagsInputLabel' | t }}
+                        </label>
+                        <input
+                          id="composer-tag-input"
+                          type="text"
+                          class="text-input"
+                          data-testid="composer-tag-input"
+                          [value]="tagDraft()"
+                          [placeholder]="'memories.tagsInputPlaceholder' | t"
+                          [attr.maxlength]="100"
+                          (input)="onTagInput($event)"
+                          (keydown.enter)="addTagFromInput($event)"
+                        />
+                        <button
+                          ocButton
+                          type="button"
+                          variant="secondary"
+                          data-testid="composer-tag-add"
+                          [blocked]="!tagDraft().trim() || tags().length >= maxTags"
+                          (click)="addTagFromInput()"
+                        >
+                          <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                          {{ 'memories.tagsAddAction' | t }}
+                        </button>
+                      </div>
+
+                      @if (tagHint()) {
+                        <p class="paper-muted" role="status">{{ tagHint() }}</p>
+                      }
+
+                      @if (tagSuggestions().length) {
+                        <div
+                          class="oc-row suggestions-row"
+                          role="group"
+                          [attr.aria-label]="'memories.tagsSuggestionsLabel' | t"
+                          data-testid="composer-tag-suggestions"
+                        >
+                          <span class="paper-muted"
+                            >{{ 'memories.tagsSuggestionsLabel' | t }}:</span
+                          >
+                          @for (sug of tagSuggestions(); track sug.id) {
+                            <button
+                              type="button"
+                              class="oc-chip"
+                              [attr.data-testid]="'tag-suggestion-' + sug.id"
+                              (click)="addTagValue(sug.name)"
+                            >
+                              <bdi>{{ sug.name }}</bdi>
+                            </button>
+                          }
+                        </div>
+                      }
+
+                      @if (tags().length) {
+                        <div class="oc-row selected-tags" data-testid="composer-selected-tags">
+                          @for (tag of tags(); track tag) {
+                            <oc-chip
+                              [label]="tag"
+                              [removeLabel]="'memories.tagsRemoveLabel' | t: { tag: tag }"
+                              (remove)="removeTag(tag)"
+                            />
+                          }
+                        </div>
+                      }
+                    </section>
+                  </div>
+                }
+
+                <!-- Page 4: Additional Media, External Links & Readiness Seal -->
+                @case (3) {
+                  <div class="book-spread">
+                    <section
+                      class="book-page"
+                      aria-labelledby="composer-extras-heading"
+                      data-testid="composer-extras-section"
+                    >
+                      <div class="page-section-head">
+                        <oc-memory-craft-emblem
+                          kind="extras"
+                          [active]="voiceActive() || extraUploadManager.hasActiveUploads()"
+                        />
+                        <div class="oc-stack" style="gap: 0.15rem">
+                          <h2 id="composer-extras-heading" class="section-title">
+                            {{ 'memories.sectionExtras' | t }}
+                          </h2>
+                          <p class="paper-muted">{{ 'memories.extrasHint' | t }}</p>
+                        </div>
+                      </div>
                       <div class="oc-row">
                         <button
                           ocButton
                           type="button"
-                          variant="ghost"
-                          [attr.data-testid]="'photo-move-up-' + photoId"
-                          [iconLabel]="'memories.photosMoveEarlier' | t"
-                          [blocked]="idx === 0"
-                          (click)="movePhoto(idx, idx - 1)"
+                          variant="secondary"
+                          data-testid="composer-pick-extras"
+                          [blocked]="extraItems().length >= maxExtras"
+                          (click)="openExtrasPicker()"
                         >
-                          <svg lucideArrowUp [size]="15" aria-hidden="true"></svg>
+                          {{ 'memories.extrasChooseLibrary' | t }}
                         </button>
                         <button
                           ocButton
                           type="button"
-                          variant="ghost"
-                          [attr.data-testid]="'photo-move-down-' + photoId"
-                          [iconLabel]="'memories.photosMoveLater' | t"
-                          [blocked]="idx === photoIds().length - 1"
-                          (click)="movePhoto(idx, idx + 1)"
+                          variant="secondary"
+                          data-testid="composer-toggle-extra-upload"
+                          [attr.aria-expanded]="extraUploadOpen()"
+                          [blocked]="extraItems().length >= maxExtras"
+                          (click)="extraUploadOpen.update((v) => !v)"
                         >
-                          <svg lucideArrowDown [size]="15" aria-hidden="true"></svg>
+                          <svg lucideUpload [size]="16" aria-hidden="true"></svg>
+                          {{ 'memories.extrasUploadNew' | t }}
                         </button>
                         <button
                           ocButton
                           type="button"
-                          variant="ghost"
-                          [attr.data-testid]="'photo-remove-' + photoId"
-                          [iconLabel]="'memories.photosRemove' | t"
-                          (click)="removePhoto(photoId)"
+                          variant="secondary"
+                          data-testid="composer-toggle-voice"
+                          [attr.aria-expanded]="voiceOpen()"
+                          [blocked]="extraItems().length >= maxExtras"
+                          (click)="voiceOpen.update((v) => !v)"
                         >
-                          <svg lucideTrash2 [size]="15" aria-hidden="true"></svg>
+                          <svg lucideMic [size]="16" aria-hidden="true"></svg>
+                          {{ 'memories.extrasRecordVoice' | t }}
                         </button>
                       </div>
-                    </div>
-                  </li>
+
+                      @if (extraUploadOpen()) {
+                        <oc-upload-center
+                          scope="shared"
+                          [manager]="extraUploadManager"
+                          [accept]="allMediaAccept"
+                          [compact]="true"
+                          (assetReady)="onExtraUploaded($event)"
+                          (viewExisting)="onExtraUploaded($event)"
+                        />
+                      }
+
+                      @if (voiceOpen()) {
+                        <oc-voice-recorder
+                          (uploadRecording)="onVoiceRecorded($event)"
+                          (activeStateChange)="voiceActive.set($event)"
+                        />
+                      }
+
+                      @if (extraUploadManager.hasActiveUploads()) {
+                        <oc-notice tone="warning">
+                          {{ 'memories.photosPendingUploadWarning' | t }}
+                        </oc-notice>
+                      }
+
+                      @if (!extraItems().length) {
+                        <p class="paper-muted">{{ 'memories.extrasEmpty' | t }}</p>
+                      } @else {
+                        <ul class="extras-list oc-stack" data-testid="composer-extras-list">
+                          @for (item of extraItems(); track item.id) {
+                            <li
+                              class="extra-row oc-row oc-between"
+                              [attr.data-testid]="'extra-' + item.id"
+                            >
+                              <div class="oc-row">
+                                <span class="extra-icon" aria-hidden="true">
+                                  @if (item.kind === 'video') {
+                                    <svg lucideFilm [size]="18"></svg>
+                                  } @else if (item.voice) {
+                                    <svg lucideMic [size]="18"></svg>
+                                  } @else if (item.kind === 'audio') {
+                                    <svg lucideMusic [size]="18"></svg>
+                                  } @else {
+                                    <svg lucideFileText [size]="18"></svg>
+                                  }
+                                </span>
+                                <span>
+                                  <bdi>{{ extraLabel(item) }}</bdi>
+                                </span>
+                              </div>
+                              <button
+                                ocButton
+                                type="button"
+                                variant="ghost"
+                                [attr.data-testid]="'extra-remove-' + item.id"
+                                [iconLabel]="'memories.extrasRemove' | t"
+                                (click)="removeExtra(item.id)"
+                              >
+                                <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
+                              </button>
+                            </li>
+                          }
+                        </ul>
+                      }
+                    </section>
+
+                    <section
+                      class="book-page"
+                      aria-labelledby="composer-links-heading"
+                      data-testid="composer-links-section"
+                    >
+                      <div class="page-section-head">
+                        <oc-memory-craft-emblem kind="links" />
+                        <div class="oc-stack" style="gap: 0.15rem">
+                          <h2 id="composer-links-heading" class="section-title">
+                            {{ 'memories.sectionLinks' | t }}
+                          </h2>
+                          <p class="paper-muted">{{ 'memories.linksHint' | t }}</p>
+                        </div>
+                      </div>
+
+                      <div class="inline-add-row">
+                        <label class="oc-sr" for="composer-link-input">
+                          {{ 'memories.linksInputLabel' | t }}
+                        </label>
+                        <input
+                          id="composer-link-input"
+                          type="url"
+                          dir="ltr"
+                          class="text-input"
+                          data-testid="composer-link-input"
+                          [value]="linkDraft()"
+                          [placeholder]="'memories.linksInputPlaceholder' | t"
+                          (input)="onLinkInput($event)"
+                          (keydown.enter)="addLink($event)"
+                        />
+                        <button
+                          ocButton
+                          type="button"
+                          variant="secondary"
+                          data-testid="composer-link-add"
+                          [blocked]="!linkDraft().trim() || links().length >= maxLinks"
+                          (click)="addLink()"
+                        >
+                          <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                          {{ 'memories.linksAddAction' | t }}
+                        </button>
+                      </div>
+
+                      @if (linkError()) {
+                        <p role="alert" class="field-err" data-testid="composer-link-error">
+                          {{ linkError() }}
+                        </p>
+                      }
+
+                      @if (links().length) {
+                        <ul class="extras-list oc-stack" data-testid="composer-links-list">
+                          @for (url of links(); track url) {
+                            <li class="extra-row oc-row oc-between">
+                              <div class="oc-row link-item-info">
+                                <span class="provider-pill">{{ linkProviderLabel(url) | t }}</span>
+                                <span dir="ltr" class="link-url"
+                                  ><bdi>{{ url }}</bdi></span
+                                >
+                              </div>
+                              <button
+                                ocButton
+                                type="button"
+                                variant="ghost"
+                                [iconLabel]="'memories.linksRemoveLabel' | t"
+                                (click)="removeLink(url)"
+                              >
+                                <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
+                              </button>
+                            </li>
+                          }
+                        </ul>
+                      }
+
+                      <div class="readiness-seal">
+                        <strong class="section-title">{{
+                          'memories.composerReadinessTitle' | t
+                        }}</strong>
+                        <button
+                          type="button"
+                          class="readiness-item"
+                          [class.is-ready]="isStepComplete(0)"
+                          (click)="goToStep(0)"
+                        >
+                          <span>{{ 'memories.composerStepStory' | t }}</span>
+                          <span>{{ isStepComplete(0) ? '✓' : '•' }}</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="readiness-item"
+                          [class.is-ready]="isStepComplete(1)"
+                          (click)="goToStep(1)"
+                        >
+                          <span>{{ 'memories.composerStepPhotos' | t }}</span>
+                          <span>{{ isStepComplete(1) ? '✓' : '•' }}</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="readiness-item"
+                          [class.is-ready]="isStepComplete(2)"
+                          (click)="goToStep(2)"
+                        >
+                          <span>{{ 'memories.composerStepCategories' | t }}</span>
+                          <span>{{ isStepComplete(2) ? '✓' : '•' }}</span>
+                        </button>
+                      </div>
+                    </section>
+                  </div>
                 }
-              </ul>
-            }
-          </section>
-
-          <!-- Section 3: Categories -->
-          <section
-            class="craft-panel oc-stack"
-            ocScrollAwaken
-            aria-labelledby="composer-categories-heading"
-            data-testid="composer-categories-section"
-          >
-            <div class="oc-row oc-between">
-              <div class="section-head">
-                <oc-memory-craft-emblem kind="categories" />
-                <div class="oc-stack section-copy">
-                  <oc-living-text
-                    tag="h2"
-                    headingId="composer-categories-heading"
-                    class="section-title"
-                    variant="display"
-                    reveal="curtain"
-                    [delayMs]="100"
-                    [durationMs]="1300"
-                    [text]="'memories.sectionCategories' | t"
-                  />
-                  <p class="oc-metadata">{{ 'memories.categoriesRequirement' | t }}</p>
-                </div>
-              </div>
-              <button
-                ocButton
-                type="button"
-                variant="secondary"
-                data-testid="composer-create-category-btn"
-                (click)="openInlineCategoryDialog()"
-              >
-                <svg lucidePlus [size]="16" aria-hidden="true"></svg>
-                {{ 'memories.categoriesCreateInline' | t }}
-              </button>
+              }
             </div>
+          </div>
 
-            <div class="oc-row oc-between">
-              <label class="oc-sr" for="composer-cat-search">
-                {{ 'memories.categoriesSearchLabel' | t }}
-              </label>
-              <input
-                id="composer-cat-search"
-                type="search"
-                class="text-input cat-search-input"
-                data-testid="composer-category-search"
-                [value]="categorySearch()"
-                [placeholder]="'memories.categoriesSearchPlaceholder' | t"
-                (input)="categorySearch.set(inputValue($event))"
-              />
-              <span class="oc-metadata" data-testid="composer-categories-count">
-                {{
-                  'memories.categoriesSelectedCount' | t: { count: selectedCategoryIds().length }
-                }}
+          <!-- Book Clasp Navigation & Submit Bar -->
+          <footer class="composer-footer">
+            <div class="page-turn-controls">
+              <button
+                type="button"
+                class="book-turn-btn"
+                data-testid="composer-prev-page"
+                [disabled]="step() === 0"
+                (click)="turnStep(-1)"
+              >
+                <svg lucideChevronLeft [size]="16" class="oc-direction" aria-hidden="true"></svg>
+                <span>{{ 'common.previous' | t }}</span>
+              </button>
+              <span class="page-step-label" role="status">
+                {{ 'memories.pageOf' | t: { page: numericOf(step() + 1), total: numericOf(4) } }}
               </span>
-            </div>
-
-            @if (preservedHiddenCategories().length) {
-              <div class="oc-row preserved-hidden" data-testid="composer-hidden-categories">
-                <span class="oc-metadata">{{ 'memories.categoriesHiddenPreserved' | t }}:</span>
-                @for (cat of preservedHiddenCategories(); track cat.id) {
-                  <oc-chip
-                    [label]="cat.name"
-                    [removeLabel]="'common.close' | t"
-                    (remove)="toggleCategory(cat.id)"
-                  />
-                }
-              </div>
-            }
-
-            @if (!filteredSelectableCategories().length && !selectedCategoryIds().length) {
-              <p class="oc-metadata">{{ 'memories.categoriesEmpty' | t }}</p>
-            } @else {
-              <div
-                class="category-choices"
-                role="group"
-                [attr.aria-label]="'memories.sectionCategories' | t"
-                data-testid="composer-category-choices"
+              <button
+                type="button"
+                class="book-turn-btn"
+                data-testid="composer-next-page"
+                [disabled]="step() === 3"
+                (click)="turnStep(1)"
               >
-                @for (cat of filteredSelectableCategories(); track cat.id) {
-                  <button
-                    type="button"
-                    class="cat-choice-btn"
-                    [attr.aria-pressed]="isCategorySelected(cat.id)"
-                    [attr.data-testid]="'composer-cat-' + cat.id"
-                    [style.border-color]="
-                      isCategorySelected(cat.id) ? cat.color || 'var(--primary)' : null
-                    "
-                    (click)="toggleCategory(cat.id)"
-                  >
-                    @if (isCategorySelected(cat.id)) {
-                      <svg lucideCheck [size]="15" aria-hidden="true"></svg>
-                    }
-                    @if (categoryArtworkOf(cat); as art) {
-                      <img class="cat-choice-art" [src]="art" alt="" width="24" height="24" />
-                    } @else if (cat.icon) {
-                      <oc-category-icon [icon]="cat.icon" [size]="16" />
-                    }
-                    <bdi>{{ cat.name }}</bdi>
-                  </button>
-                }
-              </div>
-            }
-
-            @if (submitted() && selectedCategoryIds().length === 0) {
-              <p role="alert" class="field-err" data-testid="composer-categories-error">
-                {{ 'memories.categoriesRequirement' | t }}
-              </p>
-            }
-          </section>
-
-          <!-- Section 4: Tags -->
-          <section
-            class="craft-panel oc-stack"
-            ocScrollAwaken
-            aria-labelledby="composer-tags-heading"
-            data-testid="composer-tags-section"
-          >
-            <div class="section-head">
-              <oc-memory-craft-emblem kind="tags" />
-              <oc-living-text
-                tag="h2"
-                headingId="composer-tags-heading"
-                class="section-title"
-                variant="display"
-                reveal="curtain"
-                [delayMs]="100"
-                [durationMs]="1300"
-                [text]="'memories.sectionTags' | t"
-              />
+                <span>{{ 'common.next' | t }}</span>
+                <svg lucideChevronRight [size]="16" class="oc-direction" aria-hidden="true"></svg>
+              </button>
             </div>
 
-            <div class="inline-add-row">
-              <label class="oc-sr" for="composer-tag-input">
-                {{ 'memories.tagsInputLabel' | t }}
-              </label>
-              <input
-                id="composer-tag-input"
-                type="text"
-                class="text-input"
-                data-testid="composer-tag-input"
-                [value]="tagDraft()"
-                [placeholder]="'memories.tagsInputPlaceholder' | t"
-                [attr.maxlength]="100"
-                (input)="onTagInput($event)"
-                (keydown.enter)="addTagFromInput($event)"
-              />
+            <div class="submit-actions">
               <button
                 ocButton
                 type="button"
                 variant="secondary"
-                data-testid="composer-tag-add"
-                [blocked]="!tagDraft().trim() || tags().length >= maxTags"
-                (click)="addTagFromInput()"
+                data-testid="composer-cancel"
+                [blocked]="saving()"
+                (click)="navigateBack()"
               >
-                <svg lucidePlus [size]="16" aria-hidden="true"></svg>
-                {{ 'memories.tagsAddAction' | t }}
+                {{ 'memories.cancelAction' | t }}
               </button>
-            </div>
-
-            @if (tagHint()) {
-              <p class="oc-metadata" role="status">{{ tagHint() }}</p>
-            }
-
-            @if (tagSuggestions().length) {
-              <div
-                class="oc-row suggestions-row"
-                role="group"
-                [attr.aria-label]="'memories.tagsSuggestionsLabel' | t"
-                data-testid="composer-tag-suggestions"
-              >
-                <span class="oc-metadata">{{ 'memories.tagsSuggestionsLabel' | t }}:</span>
-                @for (sug of tagSuggestions(); track sug.id) {
-                  <button
-                    type="button"
-                    class="oc-chip"
-                    [attr.data-testid]="'tag-suggestion-' + sug.id"
-                    (click)="addTagValue(sug.name)"
-                  >
-                    <bdi>{{ sug.name }}</bdi>
-                  </button>
-                }
-              </div>
-            }
-
-            @if (tags().length) {
-              <div class="oc-row selected-tags" data-testid="composer-selected-tags">
-                @for (tag of tags(); track tag) {
-                  <oc-chip
-                    [label]="tag"
-                    [removeLabel]="'memories.tagsRemoveLabel' | t: { tag: tag }"
-                    (remove)="removeTag(tag)"
-                  />
-                }
-              </div>
-            }
-          </section>
-
-          <!-- Section 5: Additional Media -->
-          <section
-            class="craft-panel oc-stack"
-            ocScrollAwaken
-            aria-labelledby="composer-extras-heading"
-            data-testid="composer-extras-section"
-          >
-            <div class="oc-row oc-between">
-              <div class="section-head">
-                <oc-memory-craft-emblem
-                  kind="extras"
-                  [active]="voiceActive() || extraUploadManager.hasActiveUploads()"
-                />
-                <div class="oc-stack section-copy">
-                  <oc-living-text
-                    tag="h2"
-                    headingId="composer-extras-heading"
-                    class="section-title"
-                    variant="display"
-                    reveal="curtain"
-                    [delayMs]="100"
-                    [durationMs]="1300"
-                    [text]="'memories.sectionExtras' | t"
-                  />
-                  <p class="oc-metadata">{{ 'memories.extrasHint' | t }}</p>
-                </div>
-              </div>
-              <div class="oc-row">
-                <button
-                  ocButton
-                  type="button"
-                  variant="secondary"
-                  data-testid="composer-pick-extras"
-                  [blocked]="extraItems().length >= maxExtras"
-                  (click)="openExtrasPicker()"
-                >
-                  {{ 'memories.extrasChooseLibrary' | t }}
-                </button>
-                <button
-                  ocButton
-                  type="button"
-                  variant="secondary"
-                  data-testid="composer-toggle-extra-upload"
-                  [attr.aria-expanded]="extraUploadOpen()"
-                  [blocked]="extraItems().length >= maxExtras"
-                  (click)="extraUploadOpen.update((v) => !v)"
-                >
-                  <svg lucideUpload [size]="16" aria-hidden="true"></svg>
-                  {{ 'memories.extrasUploadNew' | t }}
-                </button>
-                <button
-                  ocButton
-                  type="button"
-                  variant="secondary"
-                  data-testid="composer-toggle-voice"
-                  [attr.aria-expanded]="voiceOpen()"
-                  [blocked]="extraItems().length >= maxExtras"
-                  (click)="voiceOpen.update((v) => !v)"
-                >
-                  <svg lucideMic [size]="16" aria-hidden="true"></svg>
-                  {{ 'memories.extrasRecordVoice' | t }}
-                </button>
-              </div>
-            </div>
-
-            @if (extraUploadOpen()) {
-              <oc-upload-center
-                scope="shared"
-                [manager]="extraUploadManager"
-                [accept]="allMediaAccept"
-                [compact]="true"
-                (assetReady)="onExtraUploaded($event)"
-                (viewExisting)="onExtraUploaded($event)"
-              />
-            }
-
-            @if (voiceOpen()) {
-              <oc-voice-recorder
-                (uploadRecording)="onVoiceRecorded($event)"
-                (activeStateChange)="voiceActive.set($event)"
-              />
-            }
-
-            @if (extraUploadManager.hasActiveUploads()) {
-              <oc-notice tone="warning">
-                {{ 'memories.photosPendingUploadWarning' | t }}
-              </oc-notice>
-            }
-
-            @if (!extraItems().length) {
-              <p class="oc-metadata">{{ 'memories.extrasEmpty' | t }}</p>
-            } @else {
-              <ul class="extras-list oc-stack" data-testid="composer-extras-list">
-                @for (item of extraItems(); track item.id) {
-                  <li class="extra-row oc-row oc-between" [attr.data-testid]="'extra-' + item.id">
-                    <div class="oc-row">
-                      <span class="extra-icon" aria-hidden="true">
-                        @if (item.kind === 'video') {
-                          <svg lucideFilm [size]="18"></svg>
-                        } @else if (item.voice) {
-                          <svg lucideMic [size]="18"></svg>
-                        } @else if (item.kind === 'audio') {
-                          <svg lucideMusic [size]="18"></svg>
-                        } @else {
-                          <svg lucideFileText [size]="18"></svg>
-                        }
-                      </span>
-                      <span>
-                        <bdi>{{ extraLabel(item) }}</bdi>
-                      </span>
-                    </div>
-                    <button
-                      ocButton
-                      type="button"
-                      variant="ghost"
-                      [attr.data-testid]="'extra-remove-' + item.id"
-                      [iconLabel]="'memories.extrasRemove' | t"
-                      (click)="removeExtra(item.id)"
-                    >
-                      <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
-                    </button>
-                  </li>
-                }
-              </ul>
-            }
-          </section>
-
-          <!-- Section 6: External Links -->
-          <section
-            class="craft-panel oc-stack"
-            ocScrollAwaken
-            aria-labelledby="composer-links-heading"
-            data-testid="composer-links-section"
-          >
-            <div class="section-head">
-              <oc-memory-craft-emblem kind="links" />
-              <div class="oc-stack section-copy">
-                <oc-living-text
-                  tag="h2"
-                  headingId="composer-links-heading"
-                  class="section-title"
-                  variant="display"
-                  reveal="curtain"
-                  [delayMs]="100"
-                  [durationMs]="1300"
-                  [text]="'memories.sectionLinks' | t"
-                />
-                <p class="oc-metadata">{{ 'memories.linksHint' | t }}</p>
-              </div>
-            </div>
-
-            <div class="inline-add-row">
-              <label class="oc-sr" for="composer-link-input">
-                {{ 'memories.linksInputLabel' | t }}
-              </label>
-              <input
-                id="composer-link-input"
-                type="url"
-                dir="ltr"
-                class="text-input"
-                data-testid="composer-link-input"
-                [value]="linkDraft()"
-                [placeholder]="'memories.linksInputPlaceholder' | t"
-                (input)="onLinkInput($event)"
-                (keydown.enter)="addLink($event)"
-              />
               <button
                 ocButton
-                type="button"
-                variant="secondary"
-                data-testid="composer-link-add"
-                [blocked]="!linkDraft().trim() || links().length >= maxLinks"
-                (click)="addLink()"
+                kind="submit"
+                data-testid="composer-submit"
+                [loading]="saving()"
+                [blocked]="saving() || hasPendingUploads() || replayed()"
               >
-                <svg lucidePlus [size]="16" aria-hidden="true"></svg>
-                {{ 'memories.linksAddAction' | t }}
+                {{ submitLabel() | t }}
               </button>
             </div>
-
-            @if (linkError()) {
-              <p role="alert" class="field-err" data-testid="composer-link-error">
-                {{ linkError() }}
-              </p>
-            }
-
-            @if (links().length) {
-              <ul class="extras-list oc-stack" data-testid="composer-links-list">
-                @for (url of links(); track url) {
-                  <li class="extra-row oc-row oc-between">
-                    <div class="oc-row link-item-info">
-                      <span class="provider-pill">{{ linkProviderLabel(url) | t }}</span>
-                      <span dir="ltr" class="link-url"
-                        ><bdi>{{ url }}</bdi></span
-                      >
-                    </div>
-                    <button
-                      ocButton
-                      type="button"
-                      variant="ghost"
-                      [iconLabel]="'memories.linksRemoveLabel' | t"
-                      (click)="removeLink(url)"
-                    >
-                      <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
-                    </button>
-                  </li>
-                }
-              </ul>
-            }
-          </section>
-
-          <!-- Submit bar -->
-          <footer class="composer-footer craft-panel oc-row oc-between">
-            <button
-              ocButton
-              type="button"
-              variant="secondary"
-              data-testid="composer-cancel"
-              [blocked]="saving()"
-              (click)="navigateBack()"
-            >
-              {{ 'memories.cancelAction' | t }}
-            </button>
-            <button
-              ocButton
-              kind="submit"
-              data-testid="composer-submit"
-              [loading]="saving()"
-              [blocked]="saving() || hasPendingUploads() || replayed()"
-            >
-              {{ submitLabel() | t }}
-            </button>
           </footer>
         </form>
       }
@@ -1102,6 +1239,77 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
 
   protected readonly photoUploadManager = this.media.createUploadManager();
   protected readonly extraUploadManager = this.media.createUploadManager();
+
+  protected readonly step = signal<0 | 1 | 2 | 3>(0);
+  protected readonly curl = signal<PageCurlEvent | null>(null);
+  private curlSeq = 0;
+
+  protected readonly bookTabs: readonly { index: 0 | 1 | 2 | 3; label: MessageKey }[] = [
+    { index: 0, label: 'memories.composerStepStory' },
+    { index: 1, label: 'memories.composerStepPhotos' },
+    { index: 2, label: 'memories.composerStepCategories' },
+    { index: 3, label: 'memories.composerStepKeepsakes' },
+  ];
+
+  protected readonly liveTitle = signal('');
+  protected readonly liveDate = signal(todayCivilDate());
+  protected readonly liveLocation = signal('');
+  protected readonly liveDescription = signal('');
+
+  protected readonly liveCoverPhoto = computed(() => {
+    const pid = this.primaryPhotoId() ?? this.photoIds()[0];
+    return pid ? this.previewOf(pid) : null;
+  });
+
+  protected readonly firstSelectedCategory = computed(() => {
+    const chosen = new Set(this.selectedCategoryIds());
+    return this.allCategories().find((c) => chosen.has(c.id)) ?? null;
+  });
+
+  protected goToStep(target: 0 | 1 | 2 | 3): void {
+    const cur = this.step();
+    if (target === cur) return;
+    this.curl.set({ seq: ++this.curlSeq, direction: target > cur ? 'forward' : 'backward' });
+    this.step.set(target);
+  }
+
+  protected turnStep(delta: 1 | -1): void {
+    const next = Math.max(0, Math.min(3, this.step() + delta)) as 0 | 1 | 2 | 3;
+    this.goToStep(next);
+  }
+
+  protected isStepComplete(index: 0 | 1 | 2 | 3): boolean {
+    switch (index) {
+      case 0:
+        return this.liveTitle().trim().length > 0 && this.liveDate().trim().length > 0;
+      case 1:
+        return this.photoIds().length > 0 && !!this.primaryPhotoId();
+      case 2:
+        return this.selectedCategoryIds().length > 0;
+      case 3:
+        return this.extraItems().length > 0 || this.links().length > 0;
+    }
+  }
+
+  protected isStepMissing(index: 0 | 1 | 2 | 3): boolean {
+    return index < 3 && !this.isStepComplete(index);
+  }
+
+  protected formatCivil(value: string): string {
+    try {
+      return this.i18n.civil(value);
+    } catch {
+      return value;
+    }
+  }
+
+  private syncLivePreview(): void {
+    const raw = this.form.getRawValue();
+    this.liveTitle.set(raw.title);
+    this.liveDate.set(raw.date);
+    this.liveLocation.set(raw.location);
+    this.liveDescription.set(raw.description);
+  }
 
   protected readonly mode = signal<ComposerMode>('create');
   protected readonly memoryId = signal<string | null>(null);
@@ -1268,9 +1476,11 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
     }
 
     const formSub = this.form.valueChanges.subscribe(() => {
+      this.syncLivePreview();
       this.dirty.set(true);
       this.invalidateTicketIfChanged();
     });
+    this.syncLivePreview();
     this.track(formSub);
 
     const tagSub = this.tagQuery$
@@ -1668,6 +1878,16 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
     if (!this.isDraftValid()) {
       this.saveBannerTone.set('danger');
       this.saveBanner.set(this.i18n.t('memories.validationSummary'));
+      if (this.form.invalid || !this.form.controls.date.value.trim()) {
+        this.goToStep(0);
+      } else if (
+        this.photoIds().length === 0 ||
+        !reconcilePrimaryPhoto(this.photoIds(), this.primaryPhotoId())
+      ) {
+        this.goToStep(1);
+      } else if (this.selectedCategoryIds().length === 0) {
+        this.goToStep(2);
+      }
       return;
     }
 
@@ -1875,6 +2095,7 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
     );
 
     this.hydratePhotoPreviews(photos);
+    this.syncLivePreview();
   }
 
   protected pin(event: MouseEvent) {
@@ -1941,7 +2162,7 @@ export class MemoryComposerPage implements OnInit, OnDestroy, HasUnsavedChanges 
     const existing = this.photoPreviews();
     for (const id of ids) {
       if (existing[id]) continue;
-      const sub = this.media.acquirePreview(id, 'small').subscribe({
+      const sub = this.media.acquirePreview(id, 'preview').subscribe({
         next: (url) => this.photoPreviews.update((cur) => ({ ...cur, [id]: url })),
         error: () => {
           /* fallback icon shown */
