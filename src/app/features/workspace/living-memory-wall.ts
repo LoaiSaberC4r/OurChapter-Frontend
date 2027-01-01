@@ -24,6 +24,7 @@ import { MotionPreferencesService } from '@shared/motion/motion';
 import { LivingText } from '@shared/typography/living-text';
 import { localPreview } from '@shared/ui/cards';
 import { StateView } from '@shared/ui/feedback';
+import { SanctuaryEmblem } from './sanctuary-emblem';
 
 @Component({
   selector: 'oc-living-memory-wall',
@@ -32,6 +33,7 @@ import { StateView } from '@shared/ui/feedback';
     TranslatePipe,
     LivingText,
     StateView,
+    SanctuaryEmblem,
     LucideCalendar,
     LucideChevronLeft,
     LucideChevronRight,
@@ -49,11 +51,30 @@ import { StateView } from '@shared/ui/feedback';
       data-testid="memories-section"
     >
       <div class="wall-head">
-        <div class="head-titles">
-          <h2 id="recent-memories-heading">{{ 'workspace.recentMemoriesTitle' | t }}</h2>
-          <p class="wall-sub">{{ 'workspace.recentMemoriesWhisper' | t }}</p>
+        <div class="head-cluster">
+          <oc-sanctuary-emblem kind="aperture" />
+          <div class="head-titles">
+            <oc-living-text
+              tag="h2"
+              headingId="recent-memories-heading"
+              class="section-title"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="100"
+              [durationMs]="1350"
+              [text]="'workspace.recentMemoriesTitle' | t"
+            />
+            <oc-living-text
+              class="wall-sub"
+              variant="body"
+              reveal="ink"
+              [delayMs]="320"
+              [durationMs]="1750"
+              [text]="'workspace.recentMemoriesWhisper' | t"
+            />
+          </div>
         </div>
-        <a routerLink="/app/memories" class="oc-btn ghost">
+        <a routerLink="/app/memories" class="twilight-link">
           {{ 'workspace.recentMemoriesViewAll' | t }}
         </a>
       </div>
@@ -77,12 +98,16 @@ import { StateView } from '@shared/ui/feedback';
         />
       } @else if (memories().length) {
         <div class="wall-layout" [class.single]="memories().length === 1">
-          <!-- Featured Living Spotlight Print -->
+          <!-- Photo-Reactive Ambilight Featured Spotlight Print -->
           @if (activeMemory(); as featured) {
             <article class="spotlight-stage" data-testid="memory-spotlight">
+              @if (previewOf(featured.primary); as glowSrc) {
+                <img class="spotlight-ambilight" [src]="glowSrc" alt="" aria-hidden="true" />
+              }
+
               <div class="spotlight-bar">
                 <span class="spotlight-kicker">
-                  <svg lucideSparkles [size]="14" aria-hidden="true"></svg>
+                  <svg class="kicker-spark" lucideSparkles [size]="14" aria-hidden="true"></svg>
                   {{ 'workspace.spotlightLabel' | t }}
                 </span>
                 @if (memories().length > 1) {
@@ -147,6 +172,7 @@ import { StateView } from '@shared/ui/feedback';
                         <svg lucideImage [size]="38"></svg>
                       </span>
                     }
+                    <span class="spotlight-glint" aria-hidden="true"></span>
                   </button>
 
                   <div class="spotlight-caption">
@@ -156,6 +182,8 @@ import { StateView } from '@shared/ui/feedback';
                         tag="span"
                         variant="cinematic"
                         reveal="ink"
+                        [delayMs]="180"
+                        [durationMs]="1550"
                         [replayKey]="replayTick()"
                         [text]="item.title"
                       />
@@ -173,11 +201,7 @@ import { StateView } from '@shared/ui/feedback';
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      class="oc-btn spotlight-open"
-                      (click)="openMemory.emit(item.id)"
-                    >
+                    <button type="button" class="spotlight-open" (click)="openMemory.emit(item.id)">
                       <svg lucideEye [size]="16" aria-hidden="true"></svg>
                       <span>{{ 'workspace.spotlightOpen' | t }}</span>
                     </button>
@@ -187,7 +211,7 @@ import { StateView } from '@shared/ui/feedback';
             </article>
           }
 
-          <!-- Archival Print Collage -->
+          <!-- Smoked Velvet Archival Print Collage -->
           @if (memories().length > 1) {
             <div class="prints-grid">
               @for (item of memories(); track item.id; let idx = $index) {
@@ -218,6 +242,7 @@ import { StateView } from '@shared/ui/feedback';
                           <svg lucideImage [size]="24"></svg>
                         </span>
                       }
+                      <span class="print-sheen" aria-hidden="true"></span>
                     </span>
                     <span class="print-info">
                       <bdi class="print-title">{{ item.title }}</bdi>
@@ -237,7 +262,7 @@ import { StateView } from '@shared/ui/feedback';
             <svg lucideImage [size]="30"></svg>
           </div>
           <p>{{ 'workspace.recentMemoriesEmpty' | t }}</p>
-          <a routerLink="/app/memories/new" class="oc-btn">
+          <a routerLink="/app/memories/new" class="spotlight-open">
             <svg lucidePlus [size]="16" aria-hidden="true"></svg>
             {{ 'workspace.recentMemoriesEmptyCta' | t }}
           </a>

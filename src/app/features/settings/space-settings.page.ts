@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   OnDestroy,
@@ -35,49 +36,78 @@ import {
 } from '@domains/media/index';
 import { PartnerInvitationPanel } from '@features/invitations/index';
 import { MediaPickerDialogComponent } from '@features/media/index';
-import { Field, type Option } from '@shared/forms/fields';
+import type { Option } from '@shared/forms/fields';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
-import { PhotoUploader } from '@shared/ui/photo-uploader';
 import {
   civilDateValidator,
   hexColorValidator,
   trimmedTextValidator,
 } from '@shared/utils/validators';
+import { AtelierEmblem } from './atelier-emblem';
 import { SettingsNav } from './settings-nav';
+import { SpaceAtmosphereComponent } from './space-atmosphere';
+import { SpaceMilestonesComponent } from './space-milestones';
+import { SpaceStageComponent } from './space-stage';
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 @Component({
   selector: 'oc-space-settings-page',
   imports: [
     ReactiveFormsModule,
     TranslatePipe,
-    Field,
     Button,
     NoticeView,
     StateView,
     Modal,
-    PhotoUploader,
+    LivingText,
+    ScrollAwaken,
     MediaPickerDialogComponent,
     PartnerInvitationPanel,
     SettingsNav,
+    AtelierEmblem,
+    SpaceStageComponent,
+    SpaceMilestonesComponent,
+    SpaceAtmosphereComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="settings-page oc-stack">
-      <oc-settings-nav />
+    <div class="space-atelier" [style.--atelier-accent]="liveAccent()">
+      <oc-settings-nav [twilight]="true" />
 
-      <div class="oc-row oc-between">
-        <div class="oc-stack heading-group">
-          <h1>{{ 'settings.spaceTitle' | t }}</h1>
-          <p class="lead">{{ 'settings.spaceSubtitle' | t }}</p>
+      <header class="atelier-header" ocScrollAwaken>
+        <div class="header-copy">
+          <oc-living-text
+            tag="h1"
+            class="atelier-title"
+            variant="display"
+            reveal="curtain"
+            [delayMs]="80"
+            [durationMs]="1350"
+            [text]="'settings.spaceTitle' | t"
+          />
+          <oc-living-text
+            class="atelier-whisper"
+            variant="handwritten"
+            reveal="ink"
+            [delayMs]="260"
+            [durationMs]="1750"
+            [text]="'settings.spaceWhisper' | t"
+          />
+          <oc-living-text
+            class="atelier-lead"
+            variant="body"
+            reveal="ink"
+            [delayMs]="460"
+            [durationMs]="1850"
+            [text]="'settings.spaceSubtitle' | t"
+          />
         </div>
-        @if (serverSpace(); as current) {
-          <span class="version-pill" data-testid="space-version">
-            {{ 'settings.spaceVersionBadge' | t: { version: numberOf(current.version) } }}
-          </span>
-        }
-      </div>
+      </header>
 
       @if (loading()) {
         <oc-state state="loading" [label]="'common.loading' | t" />
@@ -91,7 +121,7 @@ import { SettingsNav } from './settings-nav';
       } @else if (serverSpace(); as current) {
         @if (conflictState(); as conflict) {
           <section
-            class="oc-panel conflict-panel oc-stack"
+            class="conflict-atelier oc-stack"
             role="region"
             aria-labelledby="conflict-heading"
             data-testid="space-conflict"
@@ -99,7 +129,7 @@ import { SettingsNav } from './settings-nav';
             <oc-notice tone="warning">
               <strong id="conflict-heading">{{ 'settings.conflictTitle' | t }}</strong>
             </oc-notice>
-            <p>
+            <p class="conflict-lead">
               {{ 'settings.conflictBody' | t: { version: numberOf(conflict.server.version) } }}
             </p>
             @if (conflict.diffs.length) {
@@ -128,7 +158,7 @@ import { SettingsNav } from './settings-nav';
                 </table>
               </div>
             }
-            <div class="oc-row">
+            <div class="conflict-actions">
               <button
                 ocButton
                 data-testid="conflict-retry"
@@ -140,6 +170,7 @@ import { SettingsNav } from './settings-nav';
               <button
                 ocButton
                 variant="secondary"
+                class="conflict-secondary"
                 data-testid="conflict-load-server"
                 [blocked]="saving()"
                 (click)="acceptServerState()"
@@ -150,231 +181,116 @@ import { SettingsNav } from './settings-nav';
           </section>
         }
 
-        <section class="oc-panel oc-stack" aria-labelledby="space-form-heading">
-          <h2 id="space-form-heading" class="oc-sr">{{ 'settings.spaceTitle' | t }}</h2>
+        <form class="atelier-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+          <!-- Block 1: Full-Width Ambilight Couple Identity Stage -->
+          <oc-space-stage
+            ocScrollAwaken
+            [draftName]="draftName()"
+            [draftStory]="draftStory()"
+            [storyEmptyText]="'settings.spaceStoryPreviewEmpty' | t"
+            [version]="numberOf(current.version)"
+            [active]="current.active"
+            [accentColor]="liveAccent()"
+            [themeLabel]="activeThemeLabel()"
+            [auroraPulse]="auroraPulse()"
+            [previewUrl]="activePreviewUrl()"
+            [pickedPhotoId]="pickedPhotoId()"
+            [saving]="saving()"
+            [accept]="accept"
+            [uploader]="uploader"
+            [uploadStatusLabel]="uploadStatusLabel()"
+            [uploadErrorText]="uploadErrorText()"
+            (pickFromLibrary)="openPhotoLibraryPicker()"
+            (clearPicked)="clearPickedPhoto()"
+            (filePicked)="onFilePicked($event)"
+          />
 
-          @if (statusMessage()) {
-            <oc-notice [tone]="statusTone()">{{ statusMessage() }}</oc-notice>
-          }
+          <!-- Block 2: Luminous Milestone Constellation Ribbon -->
+          <oc-space-milestones
+            ocScrollAwaken
+            [since]="form.controls.since"
+            [engagement]="form.controls.engagement"
+            [wedding]="form.controls.wedding"
+            [specialDate]="form.controls.specialDate"
+            [formTick]="formTick()"
+            [accentColor]="liveAccent()"
+          />
 
-          @if (hasUnsavedChanges()) {
-            <oc-notice tone="warning">{{ 'settings.unsavedNotice' | t }}</oc-notice>
-          }
+          <!-- Block 3 & 4: Illuminated Manuscript & Atmosphere/Color Orbs Workshop -->
+          <oc-space-atmosphere
+            ocScrollAwaken
+            [name]="form.controls.name"
+            [story]="form.controls.story"
+            [theme]="form.controls.theme"
+            [color]="form.controls.color"
+            [themeOptions]="themeOptions()"
+            [accentColor]="liveAccent()"
+            [formTick]="formTick()"
+            (colorAurora)="triggerAurora()"
+          />
 
-          <form class="oc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
-            <oc-field
-              id="space-name"
-              type="text"
-              testId="space-name"
-              [label]="'onboarding.nameLabel' | t"
-              [help]="'onboarding.nameHelp' | t"
-              [control]="form.controls.name"
-              [required]="true"
-              [maxLength]="120"
-              [error]="nameError()"
-            />
-
-            <div class="oc-stack photo-section">
-              <h3>{{ 'settings.spacePhotoTitle' | t }}</h3>
-              <small class="oc-metadata">{{ 'settings.spacePhotoHelp' | t }}</small>
-              <div class="oc-row">
-                <button
-                  ocButton
-                  variant="secondary"
-                  data-testid="space-photo-library-btn"
-                  [blocked]="uploader.inProgress() || saving()"
-                  (click)="openPhotoLibraryPicker()"
-                >
-                  {{ 'settings.spacePhotoChooseLibrary' | t }}
-                </button>
-                @if (pickedPhotoId()) {
-                  <button
-                    ocButton
-                    variant="ghost"
-                    data-testid="space-photo-clear-picked"
-                    (click)="clearPickedPhoto()"
-                  >
-                    {{ 'settings.spacePhotoClearSelection' | t }}
-                  </button>
-                }
-              </div>
-              @if (pickedPhotoId()) {
-                <oc-notice tone="info" data-testid="space-photo-picked-notice">
-                  {{ 'settings.spacePhotoSelectedFromLibrary' | t }}
-                </oc-notice>
+          <!-- Living Wax-Seal Save Bar -->
+          <section
+            ocScrollAwaken
+            class="save-bar"
+            [class.is-dirty]="hasUnsavedChanges()"
+            [class.is-sealed]="sealedPulse()"
+            aria-labelledby="space-save-bar-label"
+          >
+            <div class="save-bar-notices">
+              @if (statusMessage()) {
+                <oc-notice [tone]="statusTone()">{{ statusMessage() }}</oc-notice>
               }
-              <oc-photo-uploader
-                [preview]="activePreviewUrl()"
-                [previewAlt]="'workspace.couplePhotoAlt' | t"
-                [emptyLabel]="'onboarding.photoEmpty' | t"
-                [pickerLabel]="'settings.spacePhotoPicker' | t"
-                [accept]="accept"
-                [hint]="'onboarding.photoHint' | t"
-                [fileName]="uploader.fileName()"
-                [status]="uploader.status()"
-                [statusLabel]="uploadStatusLabel()"
-                [percent]="uploader.percent()"
-                [errorText]="uploadErrorText()"
-                [canCancel]="uploader.canCancel()"
-                [canRetry]="uploader.canRetry()"
-                [pauseLabel]="'onboarding.photoPause' | t"
-                [resumeLabel]="'onboarding.photoResume' | t"
-                [cancelLabel]="'onboarding.photoCancel' | t"
-                [retryLabel]="'onboarding.photoRetry' | t"
-                [checkLabel]="'onboarding.photoCheck' | t"
-                (filePicked)="onFilePicked($event)"
-                (pauseUpload)="uploader.pause()"
-                (resumeUpload)="uploader.resume()"
-                (cancelUpload)="uploader.cancel()"
-                (retryUpload)="uploader.retry()"
-                (checkStatus)="uploader.check()"
-              />
-              @if (uploader.inProgress()) {
-                <small class="oc-metadata">{{ 'settings.spacePhotoPendingWarning' | t }}</small>
+              @if (hasUnsavedChanges()) {
+                <oc-notice tone="warning">{{ 'settings.unsavedNotice' | t }}</oc-notice>
               }
             </div>
 
-            <div class="dates-grid">
-              <div class="date-item oc-stack">
-                <oc-field
-                  id="space-since"
-                  type="date"
-                  testId="space-since"
-                  [label]="'onboarding.sinceLabel' | t"
-                  [control]="form.controls.since"
-                  [error]="dateError(form.controls.since)"
-                />
-                @if (form.controls.since.value) {
-                  <button
-                    type="button"
-                    class="oc-btn ghost clear-btn"
-                    (click)="form.controls.since.setValue('')"
-                  >
-                    {{ 'onboarding.clearDate' | t }}
-                  </button>
-                }
+            <div class="save-bar-row">
+              <div class="seal-copy">
+                <span class="wax-seal-icon" aria-hidden="true">
+                  <svg viewBox="0 0 44 44" class="seal-svg">
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r="18"
+                      [attr.fill]="sealedPulse() ? '#047857' : '#5b21b6'"
+                      stroke="#fde68a"
+                      stroke-width="1.6"
+                    />
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r="13"
+                      fill="none"
+                      stroke="rgba(253,230,138,0.65)"
+                      stroke-width="1"
+                      stroke-dasharray="3 2"
+                    />
+                    <path
+                      d="M22 14 L24 19.5 L29.5 21.5 L24 23.5 L22 29 L20 23.5 L14.5 21.5 L20 19.5 Z"
+                      fill="#fde68a"
+                    />
+                  </svg>
+                </span>
+                <div class="seal-text">
+                  <strong id="space-save-bar-label">
+                    @if (sealedPulse()) {
+                      {{ 'settings.spaceSavedSeal' | t }}
+                    } @else if (hasUnsavedChanges()) {
+                      {{ 'settings.spaceSaveDirtyHint' | t }}
+                    } @else {
+                      {{ 'settings.saveSpace' | t }}
+                    }
+                  </strong>
+                  <small>{{ 'settings.spaceSaveBarHint' | t }}</small>
+                </div>
               </div>
 
-              <div class="date-item oc-stack">
-                <oc-field
-                  id="space-engagement"
-                  type="date"
-                  testId="space-engagement"
-                  [label]="'onboarding.engagementLabel' | t"
-                  [control]="form.controls.engagement"
-                  [error]="dateError(form.controls.engagement)"
-                />
-                @if (form.controls.engagement.value) {
-                  <button
-                    type="button"
-                    class="oc-btn ghost clear-btn"
-                    (click)="form.controls.engagement.setValue('')"
-                  >
-                    {{ 'onboarding.clearDate' | t }}
-                  </button>
-                }
-              </div>
-
-              <div class="date-item oc-stack">
-                <oc-field
-                  id="space-wedding"
-                  type="date"
-                  testId="space-wedding"
-                  [label]="'onboarding.weddingLabel' | t"
-                  [control]="form.controls.wedding"
-                  [error]="dateError(form.controls.wedding)"
-                />
-                @if (form.controls.wedding.value) {
-                  <button
-                    type="button"
-                    class="oc-btn ghost clear-btn"
-                    (click)="form.controls.wedding.setValue('')"
-                  >
-                    {{ 'onboarding.clearDate' | t }}
-                  </button>
-                }
-              </div>
-
-              <div class="date-item oc-stack">
-                <oc-field
-                  id="space-special"
-                  type="date"
-                  testId="space-special"
-                  [label]="'onboarding.specialDateLabel' | t"
-                  [control]="form.controls.specialDate"
-                  [error]="dateError(form.controls.specialDate)"
-                />
-                @if (form.controls.specialDate.value) {
-                  <button
-                    type="button"
-                    class="oc-btn ghost clear-btn"
-                    (click)="form.controls.specialDate.setValue('')"
-                  >
-                    {{ 'onboarding.clearDate' | t }}
-                  </button>
-                }
-              </div>
-            </div>
-
-            <oc-field
-              id="space-story"
-              type="textarea"
-              testId="space-story"
-              [rows]="5"
-              [label]="'onboarding.storyLabel' | t"
-              [help]="'onboarding.storyHelp' | t"
-              [control]="form.controls.story"
-              [maxLength]="20000"
-              [error]="storyError()"
-            />
-
-            @if (themeOptions().length > 1) {
-              <oc-field
-                id="space-theme"
-                type="select"
-                testId="space-theme"
-                [label]="'onboarding.themeLabel' | t"
-                [control]="form.controls.theme"
-                [options]="themeOptions()"
-              />
-            } @else {
-              <small class="oc-metadata">{{ 'onboarding.themeCatalogEmpty' | t }}</small>
-            }
-
-            <div class="oc-row color-row">
-              <oc-field
-                id="space-color"
-                type="text"
-                dir="ltr"
-                testId="space-color"
-                [label]="'onboarding.colorLabel' | t"
-                [help]="'onboarding.colorHelp' | t"
-                [control]="form.controls.color"
-                [maxLength]="7"
-                [error]="colorError()"
-              />
-              <input
-                type="color"
-                class="swatch"
-                [attr.aria-label]="'onboarding.colorLabel' | t"
-                [value]="swatchColor()"
-                (input)="onColorPick($event)"
-              />
-              @if (form.controls.color.value) {
-                <button
-                  type="button"
-                  class="oc-btn ghost"
-                  (click)="form.controls.color.setValue('')"
-                >
-                  {{ 'onboarding.clearColor' | t }}
-                </button>
-              }
-            </div>
-
-            <div class="oc-row">
               <button
                 ocButton
                 kind="submit"
+                class="seal-submit-btn"
                 data-testid="space-save"
                 [loading]="saving()"
                 [blocked]="uploader.inProgress()"
@@ -382,10 +298,39 @@ import { SettingsNav } from './settings-nav';
                 {{ (saving() ? 'settings.savingSpace' : 'settings.saveSpace') | t }}
               </button>
             </div>
-          </form>
-        </section>
+          </section>
+        </form>
 
-        <oc-partner-invitation-panel [active]="current.active" (membershipChanged)="loadSpace()" />
+        <!-- Block 5: Intertwined Partner Keys & Invitation Sanctuary -->
+        <div class="partner-block" ocScrollAwaken>
+          <div class="partner-block-head">
+            <oc-atelier-emblem kind="keys" [accentColor]="liveAccent()" />
+            <div class="partner-copy">
+              <oc-living-text
+                tag="h2"
+                class="partner-heading"
+                variant="display"
+                reveal="curtain"
+                [delayMs]="100"
+                [durationMs]="1350"
+                [text]="'settings.spacePartnerTitle' | t"
+              />
+              <oc-living-text
+                class="partner-sub"
+                variant="body"
+                reveal="ink"
+                [delayMs]="320"
+                [durationMs]="1750"
+                [text]="'settings.spacePartnerSub' | t"
+              />
+            </div>
+          </div>
+          <oc-partner-invitation-panel
+            [active]="current.active"
+            variant="twilight"
+            (membershipChanged)="loadSpace()"
+          />
+        </div>
       }
 
       <oc-media-picker-dialog
@@ -409,76 +354,7 @@ import { SettingsNav } from './settings-nav';
       </oc-modal>
     </div>
   `,
-  styles: `
-    .settings-page {
-      max-inline-size: 48rem;
-    }
-    .heading-group {
-      gap: var(--s2);
-    }
-    .lead {
-      color: var(--muted);
-    }
-    .version-pill {
-      padding: 0.25rem 0.75rem;
-      border-radius: 2rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 0.8125rem;
-      font-weight: 600;
-      align-self: start;
-    }
-    .photo-section {
-      gap: var(--s2);
-    }
-    .dates-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-      gap: var(--s4);
-    }
-    .date-item {
-      gap: var(--s1);
-    }
-    .clear-btn {
-      justify-self: start;
-      min-block-size: 2.25rem;
-      padding-inline: var(--s2);
-    }
-    .color-row {
-      align-items: end;
-    }
-    .swatch {
-      inline-size: var(--target);
-      block-size: var(--target);
-      border: 1px solid var(--control-outline);
-      border-radius: var(--r8);
-      padding: 0.2rem;
-      background: var(--surface);
-      cursor: pointer;
-    }
-    .conflict-panel {
-      border-color: var(--warning);
-    }
-    .table-wrap {
-      overflow-x: auto;
-    }
-    table {
-      inline-size: 100%;
-      border-collapse: collapse;
-    }
-    th,
-    td {
-      text-align: start;
-      padding: var(--s2) var(--s3);
-      border-block-end: 1px solid var(--border);
-      font-size: 0.9375rem;
-    }
-    thead th {
-      color: var(--muted);
-      font-size: 0.8125rem;
-    }
-  `,
+  styleUrl: './space-settings.page.scss',
 })
 export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly couple = inject(CoupleDomain);
@@ -486,6 +362,7 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly session = inject(SessionCoordinator);
   private readonly i18n = inject(I18n);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly unsavedModal = viewChild.required<Modal>('unsavedModal');
   protected readonly photoPicker = viewChild.required<MediaPickerDialogComponent>('photoPicker');
@@ -504,6 +381,9 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
     readonly diffs: readonly SpaceFieldDifference[];
   } | null>(null);
   protected readonly pickedPhotoId = signal<string | null>(null);
+  protected readonly formTick = signal(0);
+  protected readonly auroraPulse = signal(false);
+  protected readonly sealedPulse = signal(false);
 
   private readonly savedPhotoUrl = signal('');
   private readonly pickedPhotoUrl = signal('');
@@ -512,6 +392,8 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
   private pickedPhotoHandle?: PrivateMediaHandle;
   private pickedPhotoSub?: Subscription;
   private leaveResolver?: (allow: boolean) => void;
+  private auroraTimer?: ReturnType<typeof setTimeout>;
+  private sealedTimer?: ReturnType<typeof setTimeout>;
 
   protected readonly activePreviewUrl = computed(
     () => this.pickedPhotoUrl() || this.uploader.previewUrl() || this.savedPhotoUrl(),
@@ -532,6 +414,22 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
     specialDate: new FormControl('', { nonNullable: true, validators: [civilDateValidator()] }),
     theme: new FormControl('', { nonNullable: true }),
     color: new FormControl('', { nonNullable: true, validators: [hexColorValidator()] }),
+  });
+
+  protected readonly draftName = computed(() => {
+    this.formTick();
+    return this.form.controls.name.value.trim();
+  });
+
+  protected readonly draftStory = computed(() => {
+    this.formTick();
+    return this.form.controls.story.value.trim();
+  });
+
+  protected readonly liveAccent = computed(() => {
+    this.formTick();
+    const raw = this.form.controls.color.value.trim();
+    return HEX_COLOR.test(raw) ? raw : '#7C3AED';
   });
 
   protected readonly themeOptions = computed<readonly Option[]>(() => {
@@ -556,6 +454,22 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
       ...preserved,
     ];
   });
+
+  protected readonly activeThemeLabel = computed(() => {
+    this.formTick();
+    const current = this.form.controls.theme.value;
+    const match = this.themeOptions().find((opt) => opt.value === current);
+    return match?.label ?? '';
+  });
+
+  constructor() {
+    const sub = this.form.valueChanges.subscribe(() => this.formTick.update((n) => n + 1));
+    this.destroyRef.onDestroy(() => {
+      sub.unsubscribe();
+      if (this.auroraTimer) clearTimeout(this.auroraTimer);
+      if (this.sealedTimer) clearTimeout(this.sealedTimer);
+    });
+  }
 
   async ngOnInit() {
     await this.loadSpace();
@@ -593,6 +507,7 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
       theme: space.theme ?? '',
       color: space.color ?? '',
     });
+    this.formTick.update((n) => n + 1);
     this.loadSavedPhoto(space.photoId);
   }
 
@@ -610,7 +525,26 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
     });
   }
 
+  protected triggerAurora() {
+    this.auroraPulse.set(false);
+    if (this.auroraTimer) clearTimeout(this.auroraTimer);
+    queueMicrotask(() => {
+      this.auroraPulse.set(true);
+      this.auroraTimer = setTimeout(() => this.auroraPulse.set(false), 920);
+    });
+  }
+
+  private triggerSealedPulse() {
+    this.sealedPulse.set(false);
+    if (this.sealedTimer) clearTimeout(this.sealedTimer);
+    queueMicrotask(() => {
+      this.sealedPulse.set(true);
+      this.sealedTimer = setTimeout(() => this.sealedPulse.set(false), 1800);
+    });
+  }
+
   protected hasUnsavedChanges(): boolean {
+    this.formTick();
     const baseline = this.serverSpace();
     if (!baseline) return false;
     if (this.pickedPhotoId() && this.pickedPhotoId() !== baseline.photoId) {
@@ -734,44 +668,6 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
     }
   }
 
-  protected nameError(): string {
-    const control = this.form.controls.name;
-    if (!control.touched && !control.dirty) return '';
-    if (control.hasError('required')) return this.i18n.t('onboarding.validationNameRequired');
-    if (control.hasError('maxLength')) return this.i18n.t('onboarding.validationNameMax');
-    return '';
-  }
-
-  protected storyError(): string {
-    const control = this.form.controls.story;
-    if (!control.touched && !control.dirty) return '';
-    return control.hasError('maxlength') ? this.i18n.t('onboarding.validationStoryMax') : '';
-  }
-
-  protected dateError(control: FormControl<string>): string {
-    if (!control.touched && !control.dirty) return '';
-    return control.hasError('civilDate') ? this.i18n.t('onboarding.validationDateInvalid') : '';
-  }
-
-  protected colorError(): string {
-    const control = this.form.controls.color;
-    if (!control.touched && !control.dirty) return '';
-    return control.hasError('hexColor') ? this.i18n.t('onboarding.validationColorInvalid') : '';
-  }
-
-  protected swatchColor(): string {
-    const value = this.form.controls.color.value.trim();
-    return /^#[0-9a-fA-F]{6}$/.test(value) ? value : '#725448';
-  }
-
-  protected onColorPick(event: Event) {
-    const target = event.target;
-    if (target instanceof HTMLInputElement) {
-      this.form.controls.color.setValue(target.value.toUpperCase());
-      this.form.controls.color.markAsDirty();
-    }
-  }
-
   protected diffFieldLabel(field: SpaceDiffField): string {
     switch (field) {
       case 'name':
@@ -848,6 +744,7 @@ export class SpaceSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges {
       this.applyServerSpace(refreshed);
       this.statusTone.set('success');
       this.statusMessage.set(this.i18n.t('settings.spaceSaved'));
+      this.triggerSealedPulse();
     } catch (error) {
       const mapped = mapApiError(error);
       if (mapped.status === 409) {

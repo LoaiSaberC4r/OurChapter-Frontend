@@ -47,9 +47,25 @@ const FIRST_OCCASION: CapsuleOccasion = OCCASIONS[0];
         <div class="cap-copy" [style.transform]="copyTransform()">
           <p class="cap-eyebrow cap-reveal cap-d1">{{ 'common.landingCapsuleEyebrow' | t }}</p>
           <h2 id="capsule-heading" class="cap-reveal cap-d2">
-            {{ 'common.landingCapsuleTitle' | t }}
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="curtain"
+              [delayMs]="120"
+              [durationMs]="1350"
+              [text]="'common.landingCapsuleTitle' | t"
+            />
           </h2>
-          <p class="cap-subtitle cap-reveal cap-d3">{{ 'common.landingCapsuleSubtitle' | t }}</p>
+          <p class="cap-subtitle cap-reveal cap-d3">
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="ink"
+              [delayMs]="340"
+              [durationMs]="1800"
+              [text]="'common.landingCapsuleSubtitle' | t"
+            />
+          </p>
 
           <div class="cap-picker cap-reveal cap-d3">
             <p class="cap-pick-label">{{ 'common.landingCapsulePickLabel' | t }}</p>

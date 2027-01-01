@@ -86,9 +86,25 @@ const FIRST_MILESTONE: TimelineMilestone = MILESTONES[0];
       <header class="tl-header" [style.transform]="headerTransform()">
         <p class="tl-eyebrow tl-reveal tl-d1">{{ 'common.landingTimelineEyebrow' | t }}</p>
         <h2 id="timeline-heading" class="tl-reveal tl-d2">
-          {{ 'common.landingTimelineTitle' | t }}
+          <oc-living-text
+            tag="span"
+            variant="inherit"
+            reveal="curtain"
+            [delayMs]="120"
+            [durationMs]="1350"
+            [text]="'common.landingTimelineTitle' | t"
+          />
         </h2>
-        <p class="tl-subtitle tl-reveal tl-d3">{{ 'common.landingTimelineSubtitle' | t }}</p>
+        <p class="tl-subtitle tl-reveal tl-d3">
+          <oc-living-text
+            tag="span"
+            variant="inherit"
+            reveal="ink"
+            [delayMs]="340"
+            [durationMs]="1800"
+            [text]="'common.landingTimelineSubtitle' | t"
+          />
+        </p>
       </header>
 
       <div class="tl-grid">

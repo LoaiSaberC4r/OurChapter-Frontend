@@ -17,6 +17,7 @@ import { applyFieldErrors, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { Choice, Field } from '@shared/forms/fields';
 import { MotionPreferencesService } from '@shared/motion/motion';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, ToastService } from '@shared/ui/feedback';
 import { defaultDeviceLabel, emailValidator, trimmedTextValidator } from '@shared/utils/validators';
@@ -30,14 +31,41 @@ import {
 
 @Component({
   selector: 'oc-login-page',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, Field, Choice, Button, NoticeView],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    TranslatePipe,
+    Field,
+    Choice,
+    LivingText,
+    Button,
+    NoticeView,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="oc-book-form-page" aria-labelledby="login-heading">
       <div class="oc-book-page-header">
         <span class="oc-book-chapter-kicker">{{ 'auth.chapterLoginBadge' | t }}</span>
-        <h1 id="login-heading">{{ 'auth.loginWelcomeHeading' | t }}</h1>
-        <p class="oc-book-lead">{{ 'auth.loginWelcomeSubtitle' | t }}</p>
+        <h1 id="login-heading">
+          <oc-living-text
+            tag="span"
+            variant="inherit"
+            reveal="curtain"
+            [delayMs]="100"
+            [durationMs]="1350"
+            [text]="'auth.loginWelcomeHeading' | t"
+          />
+        </h1>
+        <p class="oc-book-lead">
+          <oc-living-text
+            tag="span"
+            variant="inherit"
+            reveal="ink"
+            [delayMs]="340"
+            [durationMs]="1750"
+            [text]="'auth.loginWelcomeSubtitle' | t"
+          />
+        </p>
       </div>
 
       @if (bannerText()) {

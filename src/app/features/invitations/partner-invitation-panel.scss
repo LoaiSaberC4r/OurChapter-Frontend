@@ -2,11 +2,12 @@
   border-radius: 1.25rem;
 }
 
-.invite-panel.atelier {
+.invite-panel.atelier,
+.invite-panel.twilight {
   padding: clamp(1.25rem, 3vw, 1.75rem);
-  background: linear-gradient(155deg, #251e4f 0%, #171336 100%);
-  border: 1px solid rgba(196, 181, 253, 0.28);
-  box-shadow: 0 26px 60px -18px rgba(4, 3, 14, 0.78);
+  background: linear-gradient(155deg, rgba(28, 21, 64, 0.94) 0%, rgba(16, 12, 40, 0.96) 100%);
+  border: 1px solid rgba(196, 181, 253, 0.26);
+  box-shadow: 0 26px 60px -24px rgba(4, 3, 14, 0.88);
   color: #f8f7ff;
 }
 
@@ -22,12 +23,17 @@
   font-size: 1rem;
 }
 
-.invite-panel.atelier h2 {
+.invite-panel.atelier h2,
+.invite-panel.twilight h2,
+.invite-panel.atelier .invite-title,
+.invite-panel.twilight .invite-title {
   color: #ffffff;
   font-family: var(--display);
+  font-size: clamp(1.35rem, 2.5vw, 1.65rem);
 }
 
-.invite-panel.atelier .lead {
+.invite-panel.atelier .lead,
+.invite-panel.twilight .lead {
   color: #e0e7ff;
 }
 
@@ -37,6 +43,47 @@
   background: #ffffff;
   color: #111827;
   border: 1px solid rgba(67, 56, 202, 0.14);
+}
+
+.twilight-paper {
+  padding: clamp(1rem, 2.5vw, 1.35rem);
+  border-radius: 1.05rem;
+  background: rgba(12, 9, 30, 0.68);
+  color: #f8f7ff;
+  border: 1px solid rgba(199, 210, 254, 0.2);
+  --surface: rgba(14, 10, 34, 0.92);
+  --surface-alt: rgba(124, 58, 237, 0.22);
+  --text: #f8f7ff;
+  --muted: #c7d2fe;
+  --control-outline: rgba(199, 210, 254, 0.34);
+  --focus: #fde68a;
+  --danger: #fca5a5;
+  color-scheme: dark;
+}
+
+.twilight-paper .pending-card {
+  background: rgba(30, 22, 70, 0.72);
+  border-color: rgba(199, 210, 254, 0.24);
+  border-inline-start-color: #fde68a;
+  color: #f8f7ff;
+}
+
+.twilight-paper .pending-badge {
+  background: rgba(253, 230, 138, 0.16);
+  border-color: rgba(253, 230, 138, 0.44);
+  color: #fde68a;
+}
+
+.twilight-paper .detail-row {
+  border-block-end-color: rgba(199, 210, 254, 0.16);
+}
+
+.twilight-paper .detail-row dt {
+  color: #c7d2fe;
+}
+
+.twilight-paper .detail-row dd {
+  color: #ffffff;
 }
 
 .wax-medallion {

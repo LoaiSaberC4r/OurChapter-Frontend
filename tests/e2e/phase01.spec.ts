@@ -773,7 +773,7 @@ test('OC-DESIGN-004 & OC-DESIGN-005: Living Book onboarding mirror, Celestial Pr
   await expect(page.locator('oc-celestial-timepiece')).toContainText('ليلى');
   await expect(page.locator('oc-celestial-timepiece')).toContainText('Africa/Cairo');
   await page.getByTestId('profile-save').click();
-  await expect(page.locator('oc-notice')).toBeVisible();
+  await expect(page.locator('oc-notice [data-tone="success"]')).toBeVisible();
 
   // Navigate to Security Settings -> Concentric Vault Lock renders exact active device orbs
   await spaNavigate(page, '/app/settings/security');
@@ -853,4 +853,65 @@ test('OC-DESIGN-006 Living Memory Sanctuary Home & Velvet Shell: spotlight switc
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.getByTestId('memory-spotlight')).toContainText('غروب على النيل');
+});
+
+test('OC-DESIGN-007 Twilight Canopy Header v2, Animated Home Emblems & Living Space Settings Atelier', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('oc.locale', 'ar'));
+  const state = defaultState({
+    language: 'ar',
+    spaceActive: true,
+    displayName: '',
+    email: 'NOOR.KAREEM@EXAMPLE.TEST',
+  });
+  await installMockBackend(page, state);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  await signInViaUi(page);
+  await expect(page).toHaveURL(/\/app\/home$/);
+
+  // Route-scoped Full-Twilight canvas + Canopy Header v2 (compact lowercase handle, never ALL CAPS email)
+  await expect(page.locator('oc-navigation-frame > .frame.sanctuary.twilight')).toBeVisible();
+  const accountBtn = page.locator('oc-menu .canopy-trigger');
+  await expect(accountBtn).toContainText('noor.kareem');
+  await expect(accountBtn).not.toContainText('NOOR.KAREEM');
+  await expect(accountBtn).not.toContainText('@example.test');
+  await expect(page.locator('oc-sanctuary-emblem').first()).toBeVisible();
+  // DD-017: Slow calligraphic LivingText + Enter/Exit ScrollAwaken active across Home blocks
+  await expect(page.locator('oc-living-text[data-reveal="ink"]').first()).toBeVisible();
+  await expect(page.locator('oc-living-text[data-reveal="curtain"]').first()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(page.locator('oc-sanctuary-hero.is-departing-top')).toHaveCount(1);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('oc-sanctuary-hero.is-awake')).toHaveCount(1);
+
+  // Opening Velvet Identity Popover shows full lowercase email and iconified items
+  await accountBtn.click();
+  await expect(page.locator('.velvet-panel .pop-email')).toContainText('noor.kareem@example.test');
+  await expect(page.locator('.velvet-panel .icon-well')).toHaveCount(4);
+  await page.keyboard.press('Escape');
+
+  // Navigate to Space Settings -> Full-Twilight Living Sanctuary Atelier
+  await spaNavigate(page, '/app/settings/space');
+  await expect(page.locator('oc-navigation-frame > .frame.sanctuary.twilight')).toBeVisible();
+  await expect(page.locator('oc-space-stage')).toBeVisible();
+  await expect(page.locator('oc-atelier-emblem')).toHaveCount(5);
+
+  // Live manuscript mirror, 3D color orb aurora & milestone constellation days badge
+  await page.getByTestId('space-name').fill('نور وكريم للأبد');
+  await expect(page.locator('oc-space-stage')).toContainText('نور وكريم للأبد');
+  await page.getByTestId('space-since').fill('2023-06-14');
+  await expect(page.getByTestId('space-days-together')).toBeVisible();
+  await page.locator('oc-space-atmosphere .color-orb[data-orb-hex="#D97706"]').click();
+  await expect(page.getByTestId('space-color')).toHaveValue('#D97706');
+
+  // Save seals cleanly and increments version
+  await page.getByTestId('space-save').click();
+  await expect(page.locator('oc-notice [data-tone="success"]')).toBeVisible();
+
+  // Light-surface Profile Settings cleanly opts out of .twilight canvas
+  await spaNavigate(page, '/app/settings/profile');
+  await expect(page.locator('oc-navigation-frame > .frame.sanctuary.twilight')).toHaveCount(0);
 });

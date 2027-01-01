@@ -78,6 +78,9 @@ const HERO_MOTES: readonly { x: string; y: string; size: string; delay: string; 
       (pointerleave)="resetPointer()"
     >
       <div class="hearth-ambient" aria-hidden="true">
+        @if (safePhoto(); as ambilightSrc) {
+          <img class="photo-ambilight" [src]="ambilightSrc" alt="" />
+        }
         <div class="couple-aura"></div>
         <div class="candle-sheen"></div>
         <div class="refresh-sheen"></div>
@@ -164,11 +167,20 @@ const HERO_MOTES: readonly { x: string; y: string; size: string; delay: string; 
               class="greeting-whisper"
               variant="handwritten"
               reveal="ink"
+              [delayMs]="120"
+              [durationMs]="1750"
               [text]="greetingKey() | t"
             />
-            <h2 id="couple-overview-heading" class="couple-title">
-              <bdi>{{ space().name }}</bdi>
-            </h2>
+            <oc-living-text
+              tag="h2"
+              headingId="couple-overview-heading"
+              class="couple-title"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="280"
+              [durationMs]="1400"
+              [text]="space().name"
+            />
 
             <div class="status-row">
               <span
@@ -186,9 +198,14 @@ const HERO_MOTES: readonly { x: string; y: string; size: string; delay: string; 
 
             <div class="story-box">
               @if (space().story) {
-                <p class="story-copy">
-                  <bdi>{{ displayedStory() }}</bdi>
-                </p>
+                <oc-living-text
+                  class="story-copy"
+                  variant="editorial"
+                  reveal="ink"
+                  [delayMs]="480"
+                  [durationMs]="1850"
+                  [text]="displayedStory()"
+                />
                 @if (isLongStory()) {
                   <button
                     type="button"
@@ -202,7 +219,14 @@ const HERO_MOTES: readonly { x: string; y: string; size: string; delay: string; 
                   </button>
                 }
               } @else {
-                <p class="story-empty">{{ 'workspace.storyEmpty' | t }}</p>
+                <oc-living-text
+                  class="story-empty"
+                  variant="body"
+                  reveal="ink"
+                  [delayMs]="460"
+                  [durationMs]="1650"
+                  [text]="'workspace.storyEmpty' | t"
+                />
               }
             </div>
           </div>
@@ -243,6 +267,7 @@ const HERO_MOTES: readonly { x: string; y: string; size: string; delay: string; 
                     stroke-width="2"
                     stroke-linecap="round"
                   />
+                  <circle class="thread-comet" cx="8" cy="6" r="3.2" fill="#fde68a" />
                 </svg>
 
                 <dl class="milestone-list">

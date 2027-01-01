@@ -46,6 +46,7 @@ import { NoticeView, ToastService } from '@shared/ui/feedback';
 import { CategoryFolios } from './category-folios';
 import { JourneyConstellation } from './journey-constellation';
 import { LivingMemoryWall } from './living-memory-wall';
+import { SanctuaryEmblem } from './sanctuary-emblem';
 import { SanctuaryHero, type RecordedDateItem, type UpcomingMilestone } from './sanctuary-hero';
 import { ScrollAwaken } from './scroll-awaken';
 import { TactileBookshelf } from './tactile-bookshelf';
@@ -76,6 +77,7 @@ function civilDaysBetween(fromIso: string, toIso: string): number {
     NoticeView,
     LivingText,
     PartnerInvitationPanel,
+    SanctuaryEmblem,
     SanctuaryHero,
     LivingMemoryWall,
     JourneyConstellation,
@@ -86,24 +88,38 @@ function civilDaysBetween(fromIso: string, toIso: string): number {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sanctuary-home">
-      <div class="sanctuary-topbar">
-        <div class="topbar-copy">
-          <h1>{{ 'workspace.homeTitle' | t }}</h1>
-          <oc-living-text
-            class="topbar-whisper"
-            variant="handwritten"
-            reveal="ink"
-            [text]="'workspace.sanctuaryWhisper' | t"
-          />
+      <div class="sanctuary-topbar" ocScrollAwaken>
+        <div class="topbar-head">
+          <oc-sanctuary-emblem kind="hearth" />
+          <div class="topbar-copy">
+            <oc-living-text
+              tag="h1"
+              class="home-heading"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="80"
+              [durationMs]="1350"
+              [text]="'workspace.homeTitle' | t"
+            />
+            <oc-living-text
+              class="topbar-whisper"
+              variant="handwritten"
+              reveal="ink"
+              [delayMs]="260"
+              [durationMs]="1750"
+              [text]="'workspace.sanctuaryWhisper' | t"
+            />
+          </div>
         </div>
         <button
           ocButton
           variant="secondary"
+          class="twilight-refresh-btn"
           data-testid="dashboard-refresh"
           [loading]="refreshing()"
           (click)="refreshAll()"
         >
-          <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
+          <svg class="refresh-ic" lucideRefreshCw [size]="16" aria-hidden="true"></svg>
           {{ (refreshing() ? 'workspace.refreshing' : 'workspace.refresh') | t }}
         </button>
       </div>
@@ -120,6 +136,7 @@ function civilDaysBetween(fromIso: string, toIso: string): number {
 
       @if (space(); as current) {
         <oc-sanctuary-hero
+          ocScrollAwaken
           [space]="current"
           [photoUrl]="couplePhotoUrl()"
           [recordedDates]="recordedDates()"
@@ -129,8 +146,9 @@ function civilDaysBetween(fromIso: string, toIso: string): number {
 
         @if (!current.active) {
           <oc-partner-invitation-panel
+            ocScrollAwaken
             [active]="false"
-            variant="atelier"
+            variant="twilight"
             (membershipChanged)="refreshAll()"
           />
         }

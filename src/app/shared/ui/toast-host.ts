@@ -129,13 +129,18 @@ import { ToastService, type ToastMessage } from './feedback';
   styles: `
     .oc-toast-region {
       position: fixed;
-      inset-block-start: clamp(4.25rem, 7svh, 5rem);
+      inset-block-end: clamp(1rem, 3svh, 1.75rem);
       inset-inline-end: clamp(0.85rem, 2.5vw, 1.5rem);
       z-index: 1200;
       display: grid;
       gap: 0.65rem;
       inline-size: min(24rem, calc(100vw - 1.7rem));
       pointer-events: none;
+    }
+    @media (max-width: 47.99rem) {
+      .oc-toast-region {
+        inset-block-end: calc(4.75rem + env(safe-area-inset-bottom));
+      }
     }
     .oc-toast {
       pointer-events: auto;

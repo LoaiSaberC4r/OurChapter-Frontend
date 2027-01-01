@@ -2,10 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, input, signal } from '@an
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { LucideEye, LucideEyeOff } from '@lucide/angular';
 
+export type MenuIcon = 'profile' | 'security' | 'space' | 'admin' | 'signout';
+
 export interface Option {
   readonly value: string;
   readonly label: string;
   readonly disabled?: boolean;
+  readonly subtitle?: string;
+  readonly icon?: MenuIcon;
+  readonly tone?: 'gold' | 'indigo' | 'violet' | 'rose';
 }
 
 @Component({

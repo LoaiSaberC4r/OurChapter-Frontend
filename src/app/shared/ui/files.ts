@@ -54,7 +54,7 @@ import { localPreview } from './cards';
       border-radius: var(--r8);
       min-height: var(--target);
       color: var(--primary);
-      background: white;
+      background: var(--surface, #ffffff);
       cursor: pointer;
       padding: 0 0.75rem;
     }

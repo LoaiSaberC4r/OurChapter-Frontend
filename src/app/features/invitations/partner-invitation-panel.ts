@@ -47,33 +47,54 @@ type LoadState = 'idle' | 'loading' | 'loaded' | 'error';
       class="invite-panel oc-stack"
       [class.oc-panel]="variant() === 'workspace'"
       [class.atelier]="variant() === 'atelier'"
+      [class.twilight]="variant() === 'twilight'"
       aria-labelledby="partner-invite-heading"
     >
       <div class="atelier-top">
         <div class="oc-stack heading-group">
-          @if (variant() === 'atelier') {
+          @if (variant() === 'atelier' || variant() === 'twilight') {
             <oc-living-text
               class="atelier-whisper"
               variant="handwritten"
               reveal="ink"
+              [delayMs]="100"
+              [durationMs]="1700"
               [text]="'workspace.inviteAtelierWhisper' | t"
             />
           }
-          <h2 id="partner-invite-heading">{{ 'workspace.inviteSectionTitle' | t }}</h2>
-          @if (isActive()) {
-            <p class="lead">{{ 'workspace.inviteActiveTitle' | t }}</p>
-          } @else {
-            <p class="lead">{{ 'workspace.invitePendingLead' | t }}</p>
-          }
+          <oc-living-text
+            tag="h2"
+            headingId="partner-invite-heading"
+            class="invite-title"
+            variant="display"
+            reveal="curtain"
+            [delayMs]="260"
+            [durationMs]="1350"
+            [text]="'workspace.inviteSectionTitle' | t"
+          />
+          <oc-living-text
+            class="lead"
+            variant="body"
+            reveal="ink"
+            [delayMs]="460"
+            [durationMs]="1850"
+            [text]="
+              (isActive() ? 'workspace.inviteActiveTitle' : 'workspace.invitePendingLead') | t
+            "
+          />
         </div>
-        @if (variant() === 'atelier') {
+        @if (variant() === 'atelier' || variant() === 'twilight') {
           <div class="wax-medallion" [class.stamped]="stampPulse()" aria-hidden="true">
             <svg lucideHeart [size]="20"></svg>
           </div>
         }
       </div>
 
-      <div class="oc-stack" [class.atelier-paper]="variant() === 'atelier'">
+      <div
+        class="oc-stack"
+        [class.atelier-paper]="variant() === 'atelier'"
+        [class.twilight-paper]="variant() === 'twilight'"
+      >
         @if (isActive()) {
           <oc-notice tone="success">{{ 'workspace.inviteActiveBody' | t }}</oc-notice>
         } @else {
@@ -103,7 +124,7 @@ type LoadState = 'idle' | 'loading' | 'loaded' | 'error';
                   <div class="detail-row">
                     <dt>{{ 'workspace.inviteInvitedEmailLabel' | t }}</dt>
                     <dd data-testid="pending-invitation-email">
-                      <bdi dir="ltr">{{ invitation.email }}</bdi>
+                      <bdi dir="ltr">{{ invitation.email.trim().toLowerCase() }}</bdi>
                     </dd>
                   </div>
                 }
@@ -218,7 +239,7 @@ export class PartnerInvitationPanel implements OnDestroy {
   private readonly i18n = inject(I18n);
 
   readonly active = input(false);
-  readonly variant = input<'workspace' | 'atelier'>('workspace');
+  readonly variant = input<'workspace' | 'atelier' | 'twilight'>('workspace');
   readonly membershipChanged = output<void>();
 
   protected readonly resendModal = viewChild.required<Modal>('resendDialog');

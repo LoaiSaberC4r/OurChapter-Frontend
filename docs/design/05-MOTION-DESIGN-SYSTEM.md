@@ -102,3 +102,17 @@ Every motion choice **MUST** satisfy at least one legitimate design purpose:
 - Before committing a Mode A page specification to complex choreography (e.g., shared-element morphs, physical book page turns, scroll-linked storytelling, or SVG ink/handwriting reveals), the team **MUST** validate feasibility during **Step 10** of [10-MANDATORY-DESIGN-WORKFLOW.md](./10-MANDATORY-DESIGN-WORKFLOW.md).
 - When real uncertainty exists around frame rate, Arabic shaping, Safari/WebKit compatibility, or CSP compliance, run a **bounded, isolated technical POC** (kept strictly under development/proof boundaries — never shipping proof code into production bundles).
 - Introducing any external animation library requires a documented comparative rationale, bundle/CSP/license audit, and explicit Product Owner approval recorded in [13-DESIGN-DECISION-LOG.md](./13-DESIGN-DECISION-LOG.md).
+
+---
+
+## 9. Permanent Constitutional Rule — Slow Calligraphic Reveal & Bi-Directional Enter/Exit Scroll Choreography (`DD-017`)
+
+Approved by the Product Owner on `2027-01-01` as a mandatory rule across all redesigned Mode A experiences (Landing, Auth, Onboarding, Profile, Security, Home, Space Settings, and all subsequent redesigned screens):
+
+1. **Unrushed Emotional Writing Pace:** Expressive headings, whispers, and narrative descriptions **MUST NOT** flash in abruptly. They **MUST** unfold at a savor-worthy calligraphic cadence (`1250ms–1850ms`) via `<oc-living-text>` (`reveal="ink"` with moving golden pen-tip spark, or `reveal="curtain"` masked blur-to-focus with golden glint), staggered cleanly across emblem → whisper → heading → narrative → interactive content.
+2. **Viewport-Gated Arrival (No Wasted Off-Screen Plays):** Below-the-fold sections **MUST** wait until scrolled into the viewport (`[ocScrollAwaken]`) before playing their writing choreography so users witness every section come alive in real time.
+3. **Bi-Directional Enter (`↓` & `↑`) AND Professional Exit / Departing Motion:**
+   - **Entering (Scroll Down `↓`):** New sections rise smoothly from below with soft focus-pull (`is-entering-down`) while their text writes slowly.
+   - **Returning (Scroll Up `↑`):** Revisited sections glide gently downward from above (`is-entering-up`) and re-awaken their living text calmly.
+   - **Departing / Leaving (`is-departing-top` / `is-departing-bottom`):** Sections scrolling out of the viewport **MUST** recede gracefully in depth (`scale(0.972)` + directional drift + subtle dreamy blur `1.4px`) rather than clipping harshly off-screen, returning to crystal focus the moment the user stops inside or returns to them.
+4. **Hard Safety Boundaries:** Resting opacity remains `1` (`@axe` WCAG 2.2 AA contrast safe); validation/error/ARIA announcements remain instant (`0ms`); connected Arabic script is never split into per-character DOM nodes; all scroll/writing motion disables immediately under `prefers-reduced-motion: reduce`.
