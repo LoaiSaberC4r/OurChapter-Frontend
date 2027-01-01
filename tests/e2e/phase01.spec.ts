@@ -912,7 +912,29 @@ test('OC-DESIGN-007 Twilight Canopy Header v2, Animated Home Emblems & Living Sp
   await expect(page.locator('.save-bar oc-notice [data-tone="success"]')).toBeVisible();
   await expect(page.getByTestId('space-version')).toContainText('2');
 
-  // Light-surface Profile Settings cleanly opts out of .twilight canvas
+  // Profile & Security Settings are unified under Full-Twilight (DD-019) with bespoke emblems & DD-017 living choreography
   await spaNavigate(page, '/app/settings/profile');
-  await expect(page.locator('oc-navigation-frame > .frame.sanctuary.twilight')).toHaveCount(0);
+  await expect(page.locator('oc-navigation-frame > .frame.sanctuary.twilight')).toBeVisible();
+  await expect(page.locator('oc-profile-emblem')).toHaveCount(3);
+  await expect(page.locator('oc-living-text[data-reveal="ink"]').first()).toBeVisible();
+  const evidenceDir = process.env['OC_SYNTHETIC_EVIDENCE'];
+  if (evidenceDir) {
+    await page.screenshot({
+      path: `${evidenceDir}/ar-profile-1440.png`,
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+
+  await spaNavigate(page, '/app/settings/security');
+  await expect(page.locator('oc-navigation-frame > .frame.sanctuary.twilight')).toBeVisible();
+  await expect(page.locator('oc-security-emblem')).toHaveCount(5);
+  await expect(page.locator('oc-living-text[data-reveal="ink"]').first()).toBeVisible();
+  if (evidenceDir) {
+    await page.screenshot({
+      path: `${evidenceDir}/ar-security-1440.png`,
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
 });

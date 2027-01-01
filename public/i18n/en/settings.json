@@ -223,5 +223,8 @@
   "spaceSaveDirtyHint": "You have edits ready to seal and save",
   "spaceSavedSeal": "Sealed & saved",
   "spaceUnnamedPreview": "Your space name",
-  "spaceStoryPreviewEmpty": "Your couple story will glow here as soon as you write it…"
+  "spaceStoryPreviewEmpty": "Your couple story will glow here as soon as you write it…",
+  "profileIdentityTitle": "Personal identity & preferences",
+  "profileIdentitySub": "Update your display name, language, and time zone and watch your live sky respond.",
+  "securityWhisper": "Three concentric rings of light quietly guarding your shared sanctuary"
 }

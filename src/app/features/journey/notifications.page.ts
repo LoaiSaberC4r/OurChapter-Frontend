@@ -1,60 +1,192 @@
-import { Component, inject, effect, untracked, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Router } from '@angular/router';
-import { WorkspaceDomain } from '@domains/workspace/index';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { PrivateRequests } from '@core/operations/private-requests';
 import { LiveResource } from '@core/realtime/live-resource';
-import { NotificationSettings } from './notification-settings';
+import { WorkspaceDomain } from '@domains/workspace/index';
 import type { components } from '@generated/api';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
+import { StateView, ToastService } from '@shared/ui/feedback';
+import { NotificationSettings } from './notification-settings';
+import { NotificationsEmblem } from './notifications-emblem';
+
 type Notice = components['schemas']['NoticeView'];
+
 @Component({
   selector: 'oc-inbox',
-  imports: [TranslatePipe, NotificationSettings],
-  template: ` <section class="oc-journey">
-    <h1>{{ 'memories.inbox' | t }}</h1>
-    <oc-notification-settings />
-    <div class="actions">
-      <button [attr.aria-pressed]="!unread" (click)="unread = false; load()">
-        {{ 'memories.all' | t }}
-      </button>
-      <button [attr.aria-pressed]="unread" (click)="unread = true; load()">
-        {{ 'memories.unread' | t }}
-      </button>
-      <button [disabled]="io.busy()" (click)="readAll()">{{ 'memories.markAll' | t }}</button>
-    </div>
-    @if (io.loading()) {
-      <p role="status">{{ 'common.loading' | t }}</p>
-    }
-    @if (io.error(); as e) {
-      <p role="alert">
-        {{ e | t }} <button (click)="load()">{{ 'common.retry' | t }}</button>
-      </p>
-    }
-    @for (n of rows(); track n.id) {
-      <article class="sheet" [class.inset]="!n.read">
-        <strong>{{ n.message }}</strong>
-        <time [attr.datetime]="n.at">{{ relative(n.at) }} · {{ i18n.instant(n.at) }}</time>
-        <div class="actions">
-          <button (click)="open(n)" [disabled]="io.busy()">{{ 'memories.open' | t }}</button>
-          @if (!n.read) {
-            <button (click)="read(n)" [disabled]="io.busy()">{{ 'memories.mark' | t }}</button>
-          }
-          <button (click)="dismiss(n)" [disabled]="io.busy()">{{ 'memories.delete' | t }}</button>
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    TranslatePipe,
+    NotificationSettings,
+    ScrollAwaken,
+    LivingText,
+    StateView,
+    NotificationsEmblem,
+  ],
+  styleUrl: './notifications.page.scss',
+  template: ` <section class="lantern-inbox" data-testid="notifications-page">
+    <header class="sanctuary-header" ocScrollAwaken>
+      <div class="header-identity">
+        <oc-notifications-emblem kind="lantern" [active]="io.loading()" />
+        <div class="heading-group">
+          <oc-living-text
+            class="whisper-line"
+            variant="handwritten"
+            reveal="ink"
+            [durationMs]="1600"
+            [text]="'memories.inboxWhisper' | t"
+          />
+          <oc-living-text
+            tag="h1"
+            class="page-title-living"
+            variant="display"
+            reveal="curtain"
+            [delayMs]="180"
+            [durationMs]="1350"
+            [text]="'memories.inbox' | t"
+          />
+          <oc-living-text
+            class="lead-living"
+            variant="body"
+            reveal="rise"
+            [delayMs]="340"
+            [durationMs]="1200"
+            [text]="'memories.inboxSubtitle' | t"
+          />
         </div>
-      </article>
-    } @empty {
-      @if (!io.loading() && !io.error()) {
-        <p>{{ 'memories.none' | t }}</p>
+      </div>
+    </header>
+
+    <oc-notification-settings />
+
+    <section class="dispatch-panel" ocScrollAwaken aria-labelledby="inbox-stream-heading">
+      <div class="dispatch-bar">
+        <div class="section-head">
+          <oc-notifications-emblem kind="dispatch" [active]="io.busy()" />
+          <div class="heading-group">
+            <oc-living-text
+              tag="h2"
+              headingId="inbox-stream-heading"
+              class="section-title"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="100"
+              [durationMs]="1350"
+              [text]="'memories.inboxStreamTitle' | t"
+            />
+          </div>
+        </div>
+        <div class="filter-row">
+          <button
+            type="button"
+            class="oc-chip"
+            [attr.aria-pressed]="!unread()"
+            (click)="unread.set(false); load()"
+          >
+            {{ 'memories.all' | t }}
+          </button>
+          <button
+            type="button"
+            class="oc-chip"
+            [attr.aria-pressed]="unread()"
+            (click)="unread.set(true); load()"
+          >
+            {{ 'memories.unread' | t }}
+          </button>
+          <button
+            type="button"
+            class="oc-btn secondary glass-btn"
+            [disabled]="io.busy()"
+            (click)="readAll()"
+          >
+            {{ 'memories.markAll' | t }}
+          </button>
+        </div>
+      </div>
+
+      @if (io.loading()) {
+        <oc-state state="loading" [label]="'common.loading' | t" />
       }
-    }
-    <div class="actions">
-      @if (offset) {
-        <button (click)="load(offset - 50)">{{ 'common.previous' | t }}</button>
+      @if (io.error(); as e) {
+        <div class="alert-bar" role="alert">
+          <span>{{ e | t }}</span>
+          <button type="button" class="oc-btn secondary glass-btn" (click)="load()">
+            {{ 'common.retry' | t }}
+          </button>
+        </div>
       }
-      @if (rows().length === 50) {
-        <button (click)="load(offset + 50)">{{ 'common.next' | t }}</button>
+
+      <div class="lantern-stream">
+        @for (n of rows(); track n.id) {
+          <article class="lantern-card" [class.inset]="!n.read">
+            <div class="lantern-head">
+              @if (!n.read) {
+                <span class="beacon-dot" aria-hidden="true"></span>
+              }
+              <strong class="lantern-msg">{{ n.message }}</strong>
+            </div>
+            <time class="lantern-time" [attr.datetime]="n.at"
+              >{{ relative(n.at) }} · {{ i18n.instant(n.at) }}</time
+            >
+            <div class="card-actions">
+              <button
+                type="button"
+                class="oc-btn cta-open"
+                (click)="open(n)"
+                [disabled]="io.busy()"
+              >
+                {{ 'memories.open' | t }}
+              </button>
+              @if (!n.read) {
+                <button
+                  type="button"
+                  class="oc-btn secondary glass-btn"
+                  (click)="read(n)"
+                  [disabled]="io.busy()"
+                >
+                  {{ 'memories.mark' | t }}
+                </button>
+              }
+              <button
+                type="button"
+                class="oc-btn secondary glass-btn"
+                (click)="dismiss(n)"
+                [disabled]="io.busy()"
+              >
+                {{ 'memories.delete' | t }}
+              </button>
+            </div>
+          </article>
+        } @empty {
+          @if (!io.loading() && !io.error()) {
+            <p class="empty-sanctuary">{{ 'memories.none' | t }}</p>
+          }
+        }
+      </div>
+
+      @if (offset() || rows().length === 50) {
+        <div class="filter-row">
+          @if (offset()) {
+            <button type="button" class="oc-btn secondary glass-btn" (click)="load(offset() - 50)">
+              {{ 'common.previous' | t }}
+            </button>
+          }
+          @if (rows().length === 50) {
+            <button type="button" class="oc-btn secondary glass-btn" (click)="load(offset() + 50)">
+              {{ 'common.next' | t }}
+            </button>
+          }
+        </div>
       }
-    </div>
+    </section>
   </section>`,
 })
 export class NotificationsPage {
@@ -62,26 +194,30 @@ export class NotificationsPage {
   readonly live = inject(LiveResource);
   private readonly router = inject(Router);
   private readonly api = inject(WorkspaceDomain);
+  private readonly toast = inject(ToastService);
   readonly rows = signal<Notice[]>([]);
+  readonly unread = signal(false);
+  readonly offset = signal(0);
   readonly io = new PrivateRequests(() => this.rows.set([]));
-  unread = false;
-  offset = 0;
+
   constructor() {
     effect(() => {
       this.live.revision();
       this.i18n.locale();
-      untracked(() => this.load(this.offset));
+      untracked(() => this.load(this.offset()));
     });
   }
+
   load(offset = 0) {
-    this.offset = offset;
+    this.offset.set(offset);
     this.io.read(
-      this.api.notices(this.unread, offset),
+      this.api.notices(this.unread(), offset),
       (rows) => this.rows.set(rows),
       'main',
       () => this.rows.set([]),
     );
   }
+
   relative(at: string) {
     const minutes = (Date.parse(at) - Date.now()) / 60000;
     const f = new Intl.RelativeTimeFormat(this.i18n.locale(), { numeric: 'auto' });
@@ -91,16 +227,23 @@ export class NotificationsPage {
         ? f.format(Math.round(minutes / 60), 'hour')
         : f.format(Math.round(minutes), 'minute');
   }
+
   read(n: Notice) {
-    this.io.write(this.api.read(n.id), () => this.load(this.offset));
+    this.io.write(this.api.read(n.id), () => this.load(this.offset()));
   }
+
   readAll() {
-    this.io.write(this.api.readAll(), () => this.load());
+    this.io.write(this.api.readAll(), () => {
+      this.toast.success(this.i18n.t('memories.markAll'), { key: 'inbox-read-all' });
+      this.load();
+    });
   }
+
   dismiss(n: Notice) {
     if (confirm(this.i18n.t('memories.confirm')))
-      this.io.write(this.api.dismiss(n.id), () => this.load(this.offset));
+      this.io.write(this.api.dismiss(n.id), () => this.load(this.offset()));
   }
+
   open(n: Notice) {
     this.io.read(
       this.api.target(n.id),

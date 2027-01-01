@@ -1206,3 +1206,121 @@ test('OC-DESIGN-008: Full-Twilight scope, bespoke emblems, living calligraphy, l
   await expect(page.locator('oc-darkroom-emblem[data-kind="darkroom"]')).toBeVisible();
   await expect(page.locator('oc-living-text[data-reveal="ink"]').first()).toBeVisible();
 });
+
+test('OC-DESIGN-009: Full-Twilight Sanctuary across Our Library, Our Journey, Notifications, Time Capsules & Recovery Center with bespoke emblems and DD-017 motion', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const state = createMockState();
+  await setupPhase03Mock(page, state);
+  await page.route('**/api/v1/books/search', (r) =>
+    r.fulfill({
+      json: [
+        {
+          id: '44444444-4444-4444-8444-444444444441',
+          title: 'صيف الإسكندرية',
+          final: false,
+          pageCount: 16,
+          updated: '2026-12-30T15:00:00Z',
+        },
+        {
+          id: '44444444-4444-4444-8444-444444444442',
+          title: 'عامنا الأول معًا',
+          final: true,
+          pageCount: 34,
+          updated: '2026-11-15T12:00:00Z',
+        },
+      ],
+    }),
+  );
+  await page.route('**/api/v1/journey/today*', (r) => r.fulfill({ json: [] }));
+  await page.route('**/api/v1/notifications/unread', (r) => r.fulfill({ json: 0 }));
+  await page.route('**/api/v1/notifications/push', (r) => r.fulfill({ json: { publicKey: null } }));
+  await page.route('**/api/v1/notifications*', (r) => r.fulfill({ json: [] }));
+  await page.route('**/api/v1/capsules*', (r) =>
+    r.fulfill({
+      json: [
+        {
+          id: '77777777-7777-4777-8777-777777777771',
+          title: 'رسالة العام الثاني',
+          description: 'تُفتح في ذكرى لقائنا القادم',
+          opens: '2027-06-14T18:00:00Z',
+          sealed: true,
+          available: false,
+          both: true,
+          author: '11111111-1111-4111-8111-111111111111',
+          recipient: '22222222-2222-4222-8222-222222222222',
+          version: 1,
+        },
+        {
+          id: '77777777-7777-4777-8777-777777777772',
+          title: 'مفاجأة الشتاء',
+          description: 'جاهزة لتقرأها الآن',
+          opens: '2026-12-31T18:00:00Z',
+          sealed: true,
+          available: true,
+          both: false,
+          author: '22222222-2222-4222-8222-222222222222',
+          recipient: '11111111-1111-4111-8111-111111111111',
+          version: 1,
+        },
+      ],
+    }),
+  );
+  await page.route('**/api/v1/deleted*', (r) => r.fulfill({ json: [] }));
+  await page.route('**/api/v1/live/**', (r) => r.abort());
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.getByTestId('language').click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+
+  const dir = process.env['OC_SYNTHETIC_EVIDENCE'];
+  if (dir) await mkdir(dir, { recursive: true });
+
+  for (const [path, testId, emblemSelector, snapName] of [
+    [
+      '/app/books',
+      'books-library-page',
+      'oc-library-emblem[data-kind="library"]',
+      'ar-books-1440.png',
+    ],
+    ['/app/journey', 'journey-page', 'oc-journey-emblem[data-kind="observatory"]', ''],
+    [
+      '/app/notifications',
+      'notifications-page',
+      'oc-notifications-emblem[data-kind="lantern"]',
+      '',
+    ],
+    [
+      '/app/capsules',
+      'capsules-page',
+      'oc-capsules-emblem[data-kind="vault"]',
+      'ar-capsules-vault-1440.png',
+    ],
+    [
+      '/app/recovery',
+      'recovery-page',
+      'oc-recovery-emblem[data-kind="hearth"]',
+      'ar-recovery-polish-1440.png',
+    ],
+  ] as const) {
+    await page.evaluate((target) => {
+      window.history.pushState({}, '', target);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, path);
+    await expect(page.getByTestId(testId)).toBeVisible();
+    await expect(page.locator('.frame.sanctuary.twilight')).toBeVisible();
+    await expect(page.locator(emblemSelector)).toBeVisible();
+    await expect(page.locator('oc-living-text[data-reveal="ink"]').first()).toBeVisible();
+    await expect(page.locator('[ocscrollawaken], .oc-awaken-host').first()).toBeVisible();
+    if (dir && snapName) {
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({
+        path: join(dir, snapName),
+        fullPage: true,
+        animations: 'disabled',
+      });
+    }
+  }
+});

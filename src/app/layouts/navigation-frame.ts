@@ -242,6 +242,7 @@ import {
       </div>
       <oc-modal
         #drawer
+        [class.twilight-drawer]="!admin() && twilight()"
         variant="drawer"
         [heading]="'navigation.menu' | t"
         [closeLabel]="'common.close' | t"

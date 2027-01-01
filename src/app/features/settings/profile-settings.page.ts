@@ -20,11 +20,12 @@ import { Choice, Field, type Option } from '@shared/forms/fields';
 import { ScrollAwaken } from '@shared/motion/scroll-awaken';
 import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
-import { NoticeView, StateView } from '@shared/ui/feedback';
+import { NoticeView, StateView, ToastService } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
 import { browserTimeZone, supportedTimeZones } from '@shared/utils/timezones';
 import { emailValidator, normalizeCode, trimmedTextValidator } from '@shared/utils/validators';
 import { CelestialTimepiece } from './celestial-timepiece';
+import { ProfileEmblem } from './profile-emblem';
 import { SettingsNav } from './settings-nav';
 
 @Component({
@@ -42,42 +43,46 @@ import { SettingsNav } from './settings-nav';
     Modal,
     SettingsNav,
     CelestialTimepiece,
+    ProfileEmblem,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="settings-page">
-      <oc-settings-nav />
+    <div class="settings-page" data-testid="profile-settings-page">
+      <oc-settings-nav [twilight]="true" />
 
-      <div class="heading-group" ocScrollAwaken>
-        <h1>
+      <header class="sanctuary-header" ocScrollAwaken>
+        <oc-profile-emblem kind="observatory" [active]="savingProfile()" />
+        <div class="heading-group">
           <oc-living-text
-            tag="span"
-            variant="inherit"
-            reveal="curtain"
-            [delayMs]="80"
-            [durationMs]="1350"
-            [text]="'settings.profileTitle' | t"
-          />
-        </h1>
-        <oc-living-text
-          class="profile-whisper"
-          variant="handwritten"
-          reveal="ink"
-          [delayMs]="260"
-          [durationMs]="1750"
-          [text]="'settings.profileWhisper' | t"
-        />
-        <p class="lead">
-          <oc-living-text
-            tag="span"
-            variant="inherit"
+            class="profile-whisper"
+            variant="handwritten"
             reveal="ink"
-            [delayMs]="460"
-            [durationMs]="1800"
-            [text]="'settings.profileSubtitle' | t"
+            [delayMs]="80"
+            [durationMs]="1650"
+            [text]="'settings.profileWhisper' | t"
           />
-        </p>
-      </div>
+          <h1>
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="curtain"
+              [delayMs]="220"
+              [durationMs]="1350"
+              [text]="'settings.profileTitle' | t"
+            />
+          </h1>
+          <p class="lead">
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="rise"
+              [delayMs]="380"
+              [durationMs]="1250"
+              [text]="'settings.profileSubtitle' | t"
+            />
+          </p>
+        </div>
+      </header>
 
       @if (loading()) {
         <oc-state state="loading" [label]="'common.loading' | t" />
@@ -96,7 +101,31 @@ import { SettingsNav } from './settings-nav';
               ocScrollAwaken
               aria-labelledby="profile-form-heading"
             >
-              <h2 id="profile-form-heading" class="oc-sr">{{ 'settings.profileTitle' | t }}</h2>
+              <div class="section-head">
+                <oc-profile-emblem kind="signature" [active]="savingProfile()" />
+                <div class="heading-group">
+                  <h2 id="profile-form-heading">
+                    <oc-living-text
+                      tag="span"
+                      variant="inherit"
+                      reveal="curtain"
+                      [delayMs]="100"
+                      [durationMs]="1350"
+                      [text]="'settings.profileIdentityTitle' | t"
+                    />
+                  </h2>
+                  <p class="lead">
+                    <oc-living-text
+                      tag="span"
+                      variant="inherit"
+                      reveal="ink"
+                      [delayMs]="260"
+                      [durationMs]="1600"
+                      [text]="'settings.profileIdentitySub' | t"
+                    />
+                  </p>
+                </div>
+              </div>
 
               @if (profileMessage()) {
                 <oc-notice [tone]="profileTone()">{{ profileMessage() }}</oc-notice>
@@ -187,9 +216,33 @@ import { SettingsNav } from './settings-nav';
               ocScrollAwaken
               aria-labelledby="email-change-heading"
             >
-              <div class="heading-group">
-                <h2 id="email-change-heading">{{ 'settings.emailChangeTitle' | t }}</h2>
-                <p class="lead">{{ 'settings.emailChangeSubtitle' | t }}</p>
+              <div class="section-head">
+                <oc-profile-emblem
+                  kind="mailbox"
+                  [active]="requestingEmail() || confirmingEmail()"
+                />
+                <div class="heading-group">
+                  <h2 id="email-change-heading">
+                    <oc-living-text
+                      tag="span"
+                      variant="inherit"
+                      reveal="curtain"
+                      [delayMs]="100"
+                      [durationMs]="1350"
+                      [text]="'settings.emailChangeTitle' | t"
+                    />
+                  </h2>
+                  <p class="lead">
+                    <oc-living-text
+                      tag="span"
+                      variant="inherit"
+                      reveal="ink"
+                      [delayMs]="260"
+                      [durationMs]="1600"
+                      [text]="'settings.emailChangeSubtitle' | t"
+                    />
+                  </p>
+                </div>
               </div>
 
               @if (emailNotice()) {
@@ -264,7 +317,7 @@ import { SettingsNav } from './settings-nav';
             </section>
           </div>
 
-          <div class="observatory-col">
+          <div class="observatory-col" ocScrollAwaken>
             <oc-celestial-timepiece
               [displayName]="liveDisplayName()"
               [email]="currentProfile()?.email ?? ''"
@@ -298,6 +351,7 @@ export class ProfileSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges
   private readonly session = inject(SessionCoordinator);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly unsavedModal = viewChild.required<Modal>('unsavedModal');
@@ -492,6 +546,7 @@ export class ProfileSettingsPage implements OnInit, OnDestroy, HasUnsavedChanges
       this.savedSeq.update((s) => s + 1);
       this.profileTone.set('success');
       this.profileMessage.set(this.i18n.t('settings.profileSaved'));
+      this.toast.success(this.i18n.t('settings.profileSaved'), { key: 'profile-saved' });
     } catch (error) {
       const mapped = mapApiError(error);
       const summary = applyFieldErrors(this.profileForm, mapped);

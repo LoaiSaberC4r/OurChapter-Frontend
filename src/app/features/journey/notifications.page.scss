@@ -1,0 +1,214 @@
+:host {
+  display: block;
+}
+
+.lantern-inbox {
+  display: grid;
+  gap: 1.4rem;
+  min-inline-size: 0;
+}
+
+.sanctuary-header,
+.dispatch-panel {
+  position: relative;
+  display: grid;
+  gap: 1.1rem;
+  padding: clamp(1.15rem, 2.6vw, 1.7rem);
+  border-radius: 1.4rem;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  min-inline-size: 0;
+}
+
+.sanctuary-header {
+  overflow: hidden;
+}
+
+.sanctuary-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(500px 230px at 84% 0%, rgba(253, 230, 138, 0.16), transparent 68%),
+    radial-gradient(440px 210px at 14% 100%, rgba(124, 58, 237, 0.24), transparent 70%);
+  pointer-events: none;
+}
+
+.header-identity,
+.section-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.95rem;
+  min-inline-size: 0;
+}
+
+.heading-group {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+
+.whisper-line {
+  color: #fde68a;
+  font-size: 1.12rem;
+}
+
+.page-title-living {
+  color: #ffffff;
+  font-size: clamp(1.65rem, 3vw, 2.35rem);
+}
+
+.lead-living {
+  color: #e0e7ff;
+  font-size: 0.96rem;
+  max-inline-size: 46rem;
+}
+
+.section-title {
+  color: #ffffff;
+  font-size: clamp(1.22rem, 2.1vw, 1.5rem);
+}
+
+.dispatch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.glass-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(199, 210, 254, 0.28);
+  color: #f8f7ff;
+  border-radius: 999px;
+}
+
+.glass-btn:hover:not(:disabled) {
+  background: rgba(124, 58, 237, 0.26);
+  border-color: rgba(253, 230, 138, 0.48);
+  color: #ffffff;
+}
+
+.cta-open {
+  background: linear-gradient(135deg, #4338ca 0%, #7c3aed 100%);
+  border: 1px solid rgba(253, 230, 138, 0.45);
+  color: #ffffff;
+  border-radius: 999px;
+}
+
+.lantern-stream {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.lantern-card {
+  position: relative;
+  display: grid;
+  gap: 0.65rem;
+  padding: 1.05rem 1.2rem;
+  border-radius: 1.2rem;
+  background: var(--glass-bg-elevated);
+  border: 1px solid rgba(199, 210, 254, 0.2);
+  color: #f8f7ff;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    box-shadow 240ms ease;
+}
+
+.lantern-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(253, 230, 138, 0.42);
+}
+
+.lantern-card.inset {
+  border-inline-start: 4px solid #fde68a;
+  background:
+    radial-gradient(360px 140px at 0% 50%, rgba(253, 230, 138, 0.12), transparent 72%),
+    linear-gradient(155deg, rgba(38, 29, 88, 0.94), rgba(18, 13, 46, 0.96));
+  box-shadow: 0 18px 34px -22px rgba(253, 230, 138, 0.36);
+}
+
+.lantern-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.beacon-dot {
+  inline-size: 0.58rem;
+  block-size: 0.58rem;
+  border-radius: 50%;
+  margin-block-start: 0.45rem;
+  flex-shrink: 0;
+  background: #fde68a;
+  box-shadow: 0 0 10px rgba(253, 230, 138, 0.9);
+}
+
+.lantern-msg {
+  font-size: 1rem;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.lantern-time {
+  font-size: 0.82rem;
+  color: #c7d2fe;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.empty-sanctuary {
+  margin: 0;
+  padding: 1.4rem;
+  border-radius: 1.15rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed rgba(199, 210, 254, 0.28);
+  color: #c7d2fe;
+  text-align: center;
+}
+
+.alert-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.2rem;
+  border-radius: 1rem;
+  background: rgba(180, 35, 24, 0.18);
+  border: 1px solid rgba(252, 165, 165, 0.48);
+  color: #fecaca;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .beacon-dot {
+    animation: oc-lantern-dot 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes oc-lantern-dot {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.86);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}

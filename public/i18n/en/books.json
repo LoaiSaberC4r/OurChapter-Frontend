@@ -372,5 +372,10 @@
   "navBooks": "Books",
   "spacing": "Letter spacing",
   "bookOrientation": "Orientation",
-  "generationDisabled": "Automatic book generation is currently disabled by platform settings. Existing books and manual Studio editing remain available."
+  "generationDisabled": "Automatic book generation is currently disabled by platform settings. Existing books and manual Studio editing remain available.",
+  "libraryWhisper": "Where your shared chapters rest as illuminated keepsake volumes",
+  "librarySubtitle": "Read your ever-growing memory book, resume an open Studio draft, or craft a new volume together.",
+  "chronicleEyebrow": "LIVING CHRONICLE EDITION",
+  "draftDeskEyebrow": "OPEN ON YOUR STUDIO DESK",
+  "shelfWhisper": "Every volume holds a chapter shaped by your own hands"
 }

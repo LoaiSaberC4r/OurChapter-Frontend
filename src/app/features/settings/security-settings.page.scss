@@ -1,17 +1,51 @@
 .settings-page {
-  --primary: #4338ca;
-  --on-primary: #ffffff;
-  --border: rgba(67, 56, 202, 0.16);
-  --surface-alt: #f5f3ff;
-
-  max-inline-size: 56rem;
+  max-inline-size: 62rem;
   display: grid;
-  gap: 1.4rem;
+  gap: 1.45rem;
+  min-inline-size: 0;
+}
+
+.sanctuary-header {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: clamp(1.15rem, 2.6vw, 1.7rem);
+  border-radius: 1.4rem;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+}
+
+.sanctuary-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(500px 230px at 85% 0%, rgba(16, 185, 129, 0.22), transparent 68%),
+    radial-gradient(440px 210px at 14% 100%, rgba(124, 58, 237, 0.24), transparent 70%);
+  pointer-events: none;
 }
 
 .heading-group {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 0.3rem;
+  min-inline-size: 0;
+}
+
+.section-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  min-inline-size: 0;
+}
+
+.security-whisper {
+  color: #6ee7b7;
+  font-size: 1.12rem;
 }
 
 .heading-group h1,
@@ -19,34 +53,50 @@
 .vault-card h3 {
   margin: 0;
   font-family: var(--display);
-  color: #1e1b4b;
+  color: #ffffff;
+}
+
+.heading-group h1 {
+  font-size: clamp(1.65rem, 3vw, 2.3rem);
+}
+
+.vault-card h2 {
+  font-size: clamp(1.22rem, 2.1vw, 1.5rem);
 }
 
 .lead {
-  color: #52525b;
+  color: #e0e7ff;
   margin: 0;
 }
 
 .vault-card {
   padding: clamp(1.25rem, 3vw, 1.85rem);
-  border-radius: 1.25rem;
-  background: linear-gradient(180deg, #ffffff 0%, #fcfbff 100%);
-  border: 1px solid rgba(67, 56, 202, 0.16);
-  box-shadow: 0 14px 36px -22px rgba(24, 20, 62, 0.32);
-  scroll-margin-block-start: 1.25rem;
+  border-radius: 1.35rem;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  color: #f8f7ff;
+  scroll-margin-block-start: 5.5rem;
+  transition: border-color 220ms ease;
+}
+
+.vault-card:hover {
+  border-color: rgba(253, 230, 138, 0.42);
 }
 
 .signals-card {
-  border-inline-start: 4px solid #b45309;
-  background: #fffbeb;
+  border-inline-start: 4px solid #fde68a;
+  background:
+    radial-gradient(420px 180px at 0% 50%, rgba(251, 191, 36, 0.14), transparent 72%),
+    linear-gradient(155deg, rgba(35, 25, 76, 0.94), rgba(18, 13, 46, 0.98));
 }
 
 .enrollment-box,
 .sub-card {
-  padding: 1.1rem;
-  border-radius: 1rem;
-  background: #f6f4ff;
-  border: 1px solid rgba(67, 56, 202, 0.16);
+  padding: 1.15rem;
+  border-radius: 1.05rem;
+  background: rgba(12, 9, 30, 0.72);
+  border: 1px solid rgba(199, 210, 254, 0.22);
 }
 
 .qr-frame {
@@ -55,8 +105,8 @@
   padding: 0.9rem;
   background: #ffffff;
   border-radius: 1rem;
-  border: 1.5px solid rgba(67, 56, 202, 0.28);
-  box-shadow: 0 14px 28px -14px rgba(67, 56, 202, 0.34);
+  border: 2px solid rgba(253, 230, 138, 0.65);
+  box-shadow: 0 18px 36px -14px rgba(124, 58, 237, 0.7);
 }
 
 .qr-svg {
@@ -66,21 +116,21 @@
 }
 
 .key-text {
-  padding: 0.45rem 0.8rem;
-  background: #ffffff;
-  border: 1px solid rgba(67, 56, 202, 0.2);
+  padding: 0.45rem 0.85rem;
+  background: rgba(12, 9, 30, 0.92);
+  border: 1px solid rgba(253, 230, 138, 0.4);
   border-radius: 0.65rem;
   font-size: 0.9375rem;
-  color: #1e1b4b;
+  color: #fde68a;
 }
 
 /* Golden Vault Plate for One-Time Recovery Codes */
 .codes-panel {
   padding: clamp(1.35rem, 3.2vw, 2rem);
-  border-radius: 1.4rem;
+  border-radius: 1.45rem;
   background: linear-gradient(155deg, #272052 0%, #171336 100%);
   border: 1.5px solid rgba(253, 230, 138, 0.55);
-  box-shadow: 0 28px 60px -18px rgba(8, 6, 24, 0.82);
+  box-shadow: 0 28px 60px -18px rgba(8, 6, 24, 0.88);
   color: #f8f7ff;
 }
 
@@ -103,7 +153,7 @@
   border-radius: 0.75rem;
   background: #ffffff;
   color: #111827;
-  border: 1px solid rgba(253, 230, 138, 0.45);
+  border: 1px solid rgba(253, 230, 138, 0.5);
   text-align: center;
   font-weight: 700;
   font-size: 0.9375rem;
@@ -124,26 +174,31 @@
 }
 
 .session-item {
-  padding: 0.95rem 1.05rem;
-  border-radius: 1rem;
-  border: 1px solid rgba(67, 56, 202, 0.16);
-  background: #faf9ff;
+  padding: 1rem 1.15rem;
+  border-radius: 1.05rem;
+  border: 1px solid rgba(199, 210, 254, 0.22);
+  background: rgba(12, 9, 30, 0.72);
+  color: #f8f7ff;
   transition:
     border-color 180ms ease,
     box-shadow 180ms ease,
-    background 180ms ease;
+    background 180ms ease,
+    transform 220ms ease;
 }
 
 .session-item:hover,
 .session-item:focus-within {
-  border-color: #4338ca;
-  background: #f5f3ff;
-  box-shadow: 0 10px 22px -14px rgba(67, 56, 202, 0.4);
+  border-color: rgba(253, 230, 138, 0.55);
+  background: rgba(34, 25, 82, 0.85);
+  box-shadow: 0 14px 28px -16px rgba(124, 58, 237, 0.75);
+  transform: translateY(-2px);
 }
 
 .session-item[data-current='true'] {
-  border-inline-start: 4px solid #19704b;
-  background: #f4fbf7;
+  border-inline-start: 4px solid #6ee7b7;
+  background:
+    radial-gradient(360px 140px at 0% 50%, rgba(16, 185, 129, 0.14), transparent 72%),
+    rgba(16, 22, 52, 0.86);
 }
 
 .session-meta {
@@ -156,9 +211,9 @@
   gap: 0.35rem;
   padding: 0.16rem 0.65rem;
   border-radius: 999px;
-  background: #e8f7ef;
-  border: 1px solid #19704b;
-  color: #145a3c;
+  background: rgba(16, 185, 129, 0.22);
+  border: 1px solid rgba(110, 231, 183, 0.55);
+  color: #ecfdf5;
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -167,12 +222,13 @@
   inline-size: 0.45rem;
   block-size: 0.45rem;
   border-radius: 50%;
-  background: #19704b;
+  background: #6ee7b7;
+  box-shadow: 0 0 8px rgba(110, 231, 183, 0.9);
 }
 
 .session-bulk {
   padding-block-start: 0.9rem;
-  border-block-start: 1px solid rgba(67, 56, 202, 0.14);
+  border-block-start: 1px solid rgba(199, 210, 254, 0.16);
 }
 
 .table-wrap {
@@ -187,14 +243,16 @@ table {
 th,
 td {
   text-align: start;
-  padding: 0.6rem 0.75rem;
-  border-block-end: 1px solid rgba(67, 56, 202, 0.12);
+  padding: 0.65rem 0.8rem;
+  border-block-end: 1px solid rgba(199, 210, 254, 0.14);
   font-size: 0.9375rem;
+  color: #f8f7ff;
 }
 
 thead th {
-  color: #52525b;
+  color: #fde68a;
   font-size: 0.8125rem;
+  font-weight: 700;
 }
 
 @media (prefers-reduced-motion: no-preference) {
