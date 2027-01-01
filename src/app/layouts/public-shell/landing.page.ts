@@ -50,13 +50,14 @@ const DEFAULT_MOOD: MoodTuple = [124, 58, 237, 67, 56, 202];
 
 const CHAPTER_MOODS: readonly MoodTuple[] = [
   DEFAULT_MOOD,
-  [192, 112, 134, 99, 102, 241],
+  [212, 118, 142, 99, 102, 241],
   [165, 180, 252, 124, 58, 237],
-  [139, 92, 246, 56, 48, 148],
+  [147, 88, 248, 56, 48, 168],
   [99, 102, 241, 41, 36, 73],
 ];
 
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+const clamp01 = (v: number) => clamp(v, 0, 1);
 
 @Component({
   selector: 'oc-landing',
@@ -83,28 +84,31 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
     <!-- SECTION 1: THE LUMINOUS THRESHOLD (HERO) -->
     <section #heroSec class="land-hero" aria-labelledby="headline">
       <div class="land-hero-grid">
-        <div class="land-hero-copy">
-          <div class="land-badge">
+        <div #heroCopy class="land-hero-copy">
+          <div class="land-badge land-enter land-enter-1">
             <span class="land-badge-dot" aria-hidden="true"></span>
             <span>{{ 'common.landingHeroBadge' | t }}</span>
           </div>
 
-          <h1 id="headline">
+          <h1 #heroHeading id="headline" class="land-enter land-enter-2">
             {{ 'common.headline' | t }}
-            <span>{{ 'common.headlineEnd' | t }}</span>
+            <span #heroHeadingEnd class="land-headline-end">{{ 'common.headlineEnd' | t }}</span>
           </h1>
 
-          <oc-living-text
-            class="land-manifesto"
-            [text]="'common.landingManifesto' | t"
-            variant="handwritten"
-            reveal="ink"
-            [delayMs]="120"
-          />
+          <div #heroManifestoWrap>
+            <oc-living-text
+              class="land-manifesto"
+              [text]="'common.landingManifesto' | t"
+              variant="handwritten"
+              reveal="ink"
+              [delayMs]="160"
+              [replayKey]="heroReplay()"
+            />
+          </div>
 
-          <p class="land-intro">{{ 'common.intro' | t }}</p>
+          <p #heroIntro class="land-intro land-enter land-enter-3">{{ 'common.intro' | t }}</p>
 
-          <div class="land-cta-row">
+          <div class="land-cta-row land-enter land-enter-4">
             @if (authenticatedRoute(); as destination) {
               <a [routerLink]="destination" class="land-btn-primary">
                 {{ (isAdminOnly() ? 'auth.continueToAdmin' : 'auth.continueToSpace') | t }}
@@ -119,7 +123,10 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
             }
           </div>
 
-          <nav class="land-cues" [attr.aria-label]="'common.landingNavLabel' | t">
+          <nav
+            class="land-cues land-enter land-enter-5"
+            [attr.aria-label]="'common.landingNavLabel' | t"
+          >
             <a href="#timeline-section">{{ 'common.landingCueTimeline' | t }}</a>
             <span aria-hidden="true">·</span>
             <a href="#book-section">{{ 'common.landingCueBook' | t }}</a>
@@ -186,7 +193,13 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
       class="land-section"
       aria-labelledby="timeline-heading"
     >
-      <oc-landing-timeline [scrollProgress]="timelineProgress()" [reduced]="motion.reduced()" />
+      <oc-landing-timeline
+        [scrollProgress]="timelineProgress()"
+        [scrollOffset]="timelineOffset()"
+        [inView]="timelineInView()"
+        [replayKey]="timelineReplay()"
+        [reduced]="motion.reduced()"
+      />
     </section>
 
     <!-- SECTION 3: INTERACTIVE MEMORY BOOK CREATION & PAGE TURN -->
@@ -196,7 +209,13 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
       class="land-section land-section-tinted"
       aria-labelledby="book-heading"
     >
-      <oc-landing-book [scrollProgress]="bookProgress()" [reduced]="motion.reduced()" />
+      <oc-landing-book
+        [scrollProgress]="bookProgress()"
+        [scrollOffset]="bookOffset()"
+        [inView]="bookInView()"
+        [replayKey]="bookReplay()"
+        [reduced]="motion.reduced()"
+      />
     </section>
 
     <!-- SECTION 4: INTERACTIVE WAX-SEAL TIME CAPSULE -->
@@ -206,7 +225,13 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
       class="land-section"
       aria-labelledby="capsule-heading"
     >
-      <oc-landing-capsule [scrollProgress]="capsuleProgress()" [reduced]="motion.reduced()" />
+      <oc-landing-capsule
+        [scrollProgress]="capsuleProgress()"
+        [scrollOffset]="capsuleOffset()"
+        [inView]="capsuleInView()"
+        [replayKey]="capsuleReplay()"
+        [reduced]="motion.reduced()"
+      />
     </section>
 
     <!-- SECTION 5: PRIVATE SANCTUARY & BRIDGE TO THE OPENING CHAPTER -->
@@ -219,6 +244,10 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
       <oc-landing-sanctuary
         [authenticatedRoute]="authenticatedRoute()"
         [isAdminOnly]="isAdminOnly()"
+        [scrollOffset]="sanctuaryOffset()"
+        [inView]="sanctuaryInView()"
+        [replayKey]="sanctuaryReplay()"
+        [reduced]="motion.reduced()"
       />
     </section>
 
@@ -240,6 +269,10 @@ export class LandingPage implements AfterViewInit {
   private readonly atmosphereRef = viewChild<ElementRef<HTMLDivElement>>('atmosphere');
   private readonly motesRef = viewChild<ElementRef<HTMLCanvasElement>>('motesCanvas');
   private readonly filamentRef = viewChild<ElementRef<HTMLDivElement>>('filament');
+  private readonly heroHeadingRef = viewChild<ElementRef<HTMLElement>>('heroHeading');
+  private readonly heroHeadingEndRef = viewChild<ElementRef<HTMLElement>>('heroHeadingEnd');
+  private readonly heroManifestoRef = viewChild<ElementRef<HTMLElement>>('heroManifestoWrap');
+  private readonly heroIntroRef = viewChild<ElementRef<HTMLElement>>('heroIntro');
   private readonly heroTiltRef = viewChild<ElementRef<HTMLDivElement>>('heroTiltCard');
   private readonly heroSheenRef = viewChild<ElementRef<HTMLDivElement>>('heroSheen');
   private readonly heroPrint1Ref = viewChild<ElementRef<HTMLElement>>('heroPrint1');
@@ -263,6 +296,24 @@ export class LandingPage implements AfterViewInit {
   protected readonly timelineProgress = signal(0.25);
   protected readonly bookProgress = signal(0.5);
   protected readonly capsuleProgress = signal(0.5);
+
+  // Smooth-damped signed viewport center offsets (-1 below fold -> 0 centered -> +1 scrolled past)
+  protected readonly timelineOffset = signal(-0.8);
+  protected readonly bookOffset = signal(-0.8);
+  protected readonly capsuleOffset = signal(-0.8);
+  protected readonly sanctuaryOffset = signal(-0.8);
+
+  // Bi-directional viewport arrival flags & replay counters for LivingText ink sweeps
+  protected readonly heroReplay = signal(0);
+  protected readonly timelineInView = signal(false);
+  protected readonly timelineReplay = signal(0);
+  protected readonly bookInView = signal(false);
+  protected readonly bookReplay = signal(0);
+  protected readonly capsuleInView = signal(false);
+  protected readonly capsuleReplay = signal(0);
+  protected readonly sanctuaryInView = signal(false);
+  protected readonly sanctuaryReplay = signal(0);
+
   protected readonly activeChapter = signal(0);
   protected readonly activeChapterKey = computed<MessageKey>(
     () => CHAPTER_KEYS[this.activeChapter()] ?? FIRST_CHAPTER_KEY,
@@ -274,6 +325,8 @@ export class LandingPage implements AfterViewInit {
   private moodCur: [number, number, number, number, number, number] = [...DEFAULT_MOOD];
   private lastScrollY = 0;
   private scrollVelocity = 0;
+  private smoothHeroProg = 0;
+  private smoothOffsets = [0, -0.8, -0.8, -0.8, -0.8];
   private readonly pointer = {
     tx: 0,
     ty: 0,
@@ -305,16 +358,17 @@ export class LandingPage implements AfterViewInit {
     if (!win) return;
 
     this.lastScrollY = win.scrollY;
+    this.smoothHeroProg = clamp01(win.scrollY / Math.max(win.innerHeight * 0.85, 420));
     this.initMotes(win);
-    this.syncScrollMetrics(win);
+    this.syncScrollMetrics(win, true);
 
     const onResize = () => {
       this.initMotes(win);
-      this.syncScrollMetrics(win);
+      this.syncScrollMetrics(win, true);
     };
     const onScroll = () => {
       if (!this.motion.ambientActive()) {
-        this.syncScrollMetrics(win);
+        this.syncScrollMetrics(win, true);
       }
     };
 
@@ -338,22 +392,22 @@ export class LandingPage implements AfterViewInit {
     const win = this.doc.defaultView;
     if (!win || !win.innerWidth || !win.innerHeight) return;
 
-    this.pointer.tLx = Math.max(12, Math.min(88, (event.clientX / win.innerWidth) * 100));
-    this.pointer.tLy = Math.max(8, Math.min(72, (event.clientY / win.innerHeight) * 100));
+    this.pointer.tLx = clamp((event.clientX / win.innerWidth) * 100, 12, 88);
+    this.pointer.tLy = clamp((event.clientY / win.innerHeight) * 100, 8, 72);
 
     const card = this.heroTiltRef()?.nativeElement;
     const sheen = this.heroSheenRef()?.nativeElement;
     if (!card) return;
     const rect = card.getBoundingClientRect();
     const near =
-      event.clientX >= rect.left - 80 &&
-      event.clientX <= rect.right + 80 &&
-      event.clientY >= rect.top - 80 &&
-      event.clientY <= rect.bottom + 80;
+      event.clientX >= rect.left - 90 &&
+      event.clientX <= rect.right + 90 &&
+      event.clientY >= rect.top - 90 &&
+      event.clientY <= rect.bottom + 90;
     if (near && rect.width > 0 && rect.height > 0) {
       this.pointer.overHero = true;
-      const nx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2));
-      const ny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2));
+      const nx = clamp(((event.clientX - rect.left) / rect.width - 0.5) * 2, -1, 1);
+      const ny = clamp(((event.clientY - rect.top) / rect.height - 0.5) * 2, -1, 1);
       this.pointer.tx = nx;
       this.pointer.ty = ny;
       if (sheen) {
@@ -380,10 +434,12 @@ export class LandingPage implements AfterViewInit {
 
     this.cancelLoop = this.motion.scheduleFrameLoop(this.destroyRef, (now) => {
       const y = win.scrollY;
-      this.scrollVelocity = this.scrollVelocity * 0.85 + (y - this.lastScrollY) * 0.15;
+      this.scrollVelocity = this.scrollVelocity * 0.84 + (y - this.lastScrollY) * 0.16;
       this.lastScrollY = y;
+      const targetHeroProg = clamp01(y / Math.max(win.innerHeight * 0.85, 420));
+      this.smoothHeroProg += (targetHeroProg - this.smoothHeroProg) * 0.2;
 
-      const docProg = this.syncScrollMetrics(win);
+      const docProg = this.syncScrollMetrics(win, false);
       this.updateAtmosphereAndHero(win, docProg);
       this.drawMotes(win, now);
       return true;
@@ -399,26 +455,43 @@ export class LandingPage implements AfterViewInit {
   }
 
   private resetDynamicTransforms() {
-    const heroCard = this.heroTiltRef()?.nativeElement;
-    const p1 = this.heroPrint1Ref()?.nativeElement;
-    const p2 = this.heroPrint2Ref()?.nativeElement;
-    const aura = this.heroAuraRef()?.nativeElement;
-    if (heroCard) heroCard.style.transform = '';
-    if (p1) p1.style.transform = '';
-    if (p2) p2.style.transform = '';
-    if (aura) aura.style.transform = '';
+    for (const ref of [
+      this.heroHeadingRef,
+      this.heroHeadingEndRef,
+      this.heroManifestoRef,
+      this.heroIntroRef,
+      this.heroTiltRef,
+      this.heroPrint1Ref,
+      this.heroPrint2Ref,
+      this.heroAuraRef,
+    ]) {
+      const el = ref()?.nativeElement;
+      if (el) el.style.transform = '';
+    }
     this.timelineProgress.set(1);
     this.bookProgress.set(0.5);
     this.capsuleProgress.set(0.5);
+    this.timelineOffset.set(0);
+    this.bookOffset.set(0);
+    this.capsuleOffset.set(0);
+    this.sanctuaryOffset.set(0);
+    this.timelineInView.set(true);
+    this.bookInView.set(true);
+    this.capsuleInView.set(true);
+    this.sanctuaryInView.set(true);
   }
 
-  private sectionProgress(el: HTMLElement | undefined, vh: number): number {
-    if (!el) return 0.5;
+  private sectionMetrics(el: HTMLElement | undefined, vh: number): { p: number; d: number } {
+    if (!el) return { p: 0.5, d: 0 };
     const rect = el.getBoundingClientRect();
-    return clamp01((vh - rect.top) / Math.max(1, vh + rect.height));
+    const p = clamp01((vh - rect.top) / Math.max(1, vh + rect.height));
+    // Signed distance from viewport center: -1 approaching from bottom, 0 centered, +1 scrolled above
+    const centerY = rect.top + rect.height * 0.5;
+    const d = clamp((vh * 0.5 - centerY) / Math.max(1, vh * 0.72), -1, 1);
+    return { p, d };
   }
 
-  private syncScrollMetrics(win: Window): number {
+  private syncScrollMetrics(win: Window, instant: boolean): number {
     const vh = Math.max(win.innerHeight, 1);
     const maxScroll = Math.max(1, this.doc.documentElement.scrollHeight - vh);
     const docProg = clamp01(win.scrollY / maxScroll);
@@ -426,18 +499,45 @@ export class LandingPage implements AfterViewInit {
     const fil = this.filamentRef()?.nativeElement;
     if (fil) fil.style.transform = `scaleX(${docProg.toFixed(4)})`;
 
-    const tlP =
-      Math.round(this.sectionProgress(this.timelineSecRef()?.nativeElement, vh) * 100) / 100;
+    const lerp = instant ? 1 : 0.16;
+
+    const heroM = this.sectionMetrics(this.heroSecRef()?.nativeElement, vh);
+    const tlM = this.sectionMetrics(this.timelineSecRef()?.nativeElement, vh);
+    const bkM = this.sectionMetrics(this.bookSecRef()?.nativeElement, vh);
+    const capM = this.sectionMetrics(this.capsuleSecRef()?.nativeElement, vh);
+    const sancM = this.sectionMetrics(this.sanctuarySecRef()?.nativeElement, vh);
+
+    const rawD = [heroM.d, tlM.d, bkM.d, capM.d, sancM.d];
+    for (let i = 0; i < 5; i++) {
+      const target = rawD[i] ?? 0;
+      const prev = this.smoothOffsets[i] ?? 0;
+      this.smoothOffsets[i] = prev + (target - prev) * lerp;
+    }
+
+    const round3 = (n: number) => Math.round(n * 1000) / 1000;
+    const tlP = round3(tlM.p);
     if (tlP !== this.timelineProgress()) this.timelineProgress.set(tlP);
-
-    const bkP = Math.round(this.sectionProgress(this.bookSecRef()?.nativeElement, vh) * 100) / 100;
+    const bkP = round3(bkM.p);
     if (bkP !== this.bookProgress()) this.bookProgress.set(bkP);
-
-    const capP =
-      Math.round(this.sectionProgress(this.capsuleSecRef()?.nativeElement, vh) * 100) / 100;
+    const capP = round3(capM.p);
     if (capP !== this.capsuleProgress()) this.capsuleProgress.set(capP);
 
-    const midY = vh * 0.45;
+    const d1 = round3(this.smoothOffsets[1] ?? 0);
+    if (d1 !== this.timelineOffset()) this.timelineOffset.set(d1);
+    const d2 = round3(this.smoothOffsets[2] ?? 0);
+    if (d2 !== this.bookOffset()) this.bookOffset.set(d2);
+    const d3 = round3(this.smoothOffsets[3] ?? 0);
+    if (d3 !== this.capsuleOffset()) this.capsuleOffset.set(d3);
+    const d4 = round3(this.smoothOffsets[4] ?? 0);
+    if (d4 !== this.sanctuaryOffset()) this.sanctuaryOffset.set(d4);
+
+    // Bi-directional arrival triggers (re-arm cleanly when scrolled completely outside!)
+    this.syncVisibility(tlM.p, this.timelineInView, this.timelineReplay);
+    this.syncVisibility(bkM.p, this.bookInView, this.bookReplay);
+    this.syncVisibility(capM.p, this.capsuleInView, this.capsuleReplay);
+    this.syncVisibility(sancM.p, this.sanctuaryInView, this.sanctuaryReplay);
+
+    const midY = vh * 0.48;
     const secs = [
       this.heroSecRef()?.nativeElement,
       this.timelineSecRef()?.nativeElement,
@@ -448,26 +548,51 @@ export class LandingPage implements AfterViewInit {
     let found = 0;
     for (let i = 0; i < secs.length; i++) {
       const rect = secs[i]?.getBoundingClientRect();
-      if (rect && rect.top <= midY && rect.bottom >= midY * 0.3) found = i;
+      if (rect && rect.top <= midY && rect.bottom >= midY * 0.25) found = i;
     }
-    if (found !== this.activeChapter()) this.activeChapter.set(found);
+    if (found !== this.activeChapter()) {
+      const prevChapter = this.activeChapter();
+      this.activeChapter.set(found);
+      if (found === 0 && prevChapter > 0 && !this.motion.reduced()) {
+        this.heroReplay.update((n) => n + 1);
+      }
+    }
 
     return docProg;
+  }
+
+  private syncVisibility(
+    progress: number,
+    inViewSig: ReturnType<typeof signal<boolean>>,
+    replaySig: ReturnType<typeof signal<number>>,
+  ) {
+    if (this.motion.reduced()) {
+      if (!inViewSig()) inViewSig.set(true);
+      return;
+    }
+    const inside = progress > 0.04 && progress < 0.96;
+    const completelyOut = progress <= 0.01 || progress >= 0.99;
+    if (inside && !inViewSig()) {
+      inViewSig.set(true);
+      replaySig.update((n) => n + 1);
+    } else if (completelyOut && inViewSig()) {
+      inViewSig.set(false);
+    }
   }
 
   private updateAtmosphereAndHero(win: Window, docProg: number) {
     const atm = this.atmosphereRef()?.nativeElement;
     const target = CHAPTER_MOODS[this.activeChapter()] ?? DEFAULT_MOOD;
-    this.moodCur[0] += (target[0] - this.moodCur[0]) * 0.045;
-    this.moodCur[1] += (target[1] - this.moodCur[1]) * 0.045;
-    this.moodCur[2] += (target[2] - this.moodCur[2]) * 0.045;
-    this.moodCur[3] += (target[3] - this.moodCur[3]) * 0.045;
-    this.moodCur[4] += (target[4] - this.moodCur[4]) * 0.045;
-    this.moodCur[5] += (target[5] - this.moodCur[5]) * 0.045;
+    this.moodCur[0] += (target[0] - this.moodCur[0]) * 0.055;
+    this.moodCur[1] += (target[1] - this.moodCur[1]) * 0.055;
+    this.moodCur[2] += (target[2] - this.moodCur[2]) * 0.055;
+    this.moodCur[3] += (target[3] - this.moodCur[3]) * 0.055;
+    this.moodCur[4] += (target[4] - this.moodCur[4]) * 0.055;
+    this.moodCur[5] += (target[5] - this.moodCur[5]) * 0.055;
 
-    this.pointer.lx += (this.pointer.tLx - this.pointer.lx) * 0.07;
-    const targetLy = this.pointer.overHero ? this.pointer.tLy : 16 + docProg * 46;
-    this.pointer.ly += (targetLy - this.pointer.ly) * 0.07;
+    this.pointer.lx += (this.pointer.tLx - this.pointer.lx) * 0.08;
+    const targetLy = this.pointer.overHero ? this.pointer.tLy : 14 + docProg * 56;
+    this.pointer.ly += (targetLy - this.pointer.ly) * 0.08;
 
     if (atm) {
       atm.style.setProperty('--oc-mood-r', String(Math.round(this.moodCur[0])));
@@ -480,27 +605,47 @@ export class LandingPage implements AfterViewInit {
       atm.style.setProperty('--oc-ly', `${this.pointer.ly.toFixed(1)}%`);
     }
 
-    this.pointer.cx += (this.pointer.tx - this.pointer.cx) * 0.09;
-    this.pointer.cy += (this.pointer.ty - this.pointer.cy) * 0.09;
-    const heroProg = clamp01(win.scrollY / Math.max(win.innerHeight * 0.85, 420));
-    const rotY = this.pointer.cx * 5;
-    const rotX = -this.pointer.cy * 5 + heroProg * 5.5;
+    this.pointer.cx += (this.pointer.tx - this.pointer.cx) * 0.1;
+    this.pointer.cy += (this.pointer.ty - this.pointer.cy) * 0.1;
 
+    // Continuous Hero parallax responding smoothly to BOTH scroll DOWN and scroll UP!
+    const heroProg = this.smoothHeroProg;
+    const rtlSign = this.motion.isRtl() ? -1 : 1;
+
+    const h1 = this.heroHeadingRef()?.nativeElement;
+    if (h1) {
+      h1.style.transform = `translate3d(0, ${(heroProg * -34).toFixed(1)}px, 0)`;
+    }
+    const h1End = this.heroHeadingEndRef()?.nativeElement;
+    if (h1End) {
+      h1End.style.transform = `translate3d(${(heroProg * 18 * rtlSign).toFixed(1)}px, 0, 0)`;
+    }
+    const manifesto = this.heroManifestoRef()?.nativeElement;
+    if (manifesto) {
+      manifesto.style.transform = `translate3d(${(heroProg * -22 * rtlSign).toFixed(1)}px, ${(heroProg * -24).toFixed(1)}px, 0)`;
+    }
+    const intro = this.heroIntroRef()?.nativeElement;
+    if (intro) {
+      intro.style.transform = `translate3d(0, ${(heroProg * -14).toFixed(1)}px, 0)`;
+    }
+
+    const rotY = this.pointer.cx * 6.5;
+    const rotX = -this.pointer.cy * 6.5 + heroProg * 11;
     const heroCard = this.heroTiltRef()?.nativeElement;
     if (heroCard) {
-      heroCard.style.transform = `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translate3d(0, ${(heroProg * -16).toFixed(1)}px, 0)`;
+      heroCard.style.transform = `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translate3d(0, ${(heroProg * -32).toFixed(1)}px, 0) scale(${(1 - heroProg * 0.04).toFixed(3)})`;
     }
     const p1 = this.heroPrint1Ref()?.nativeElement;
     if (p1) {
-      p1.style.transform = `translate3d(${(heroProg * -10).toFixed(1)}px, ${(heroProg * -24).toFixed(1)}px, 20px) rotate(${(-2.4 - heroProg * 2.8).toFixed(2)}deg)`;
+      p1.style.transform = `translate3d(${(heroProg * -24).toFixed(1)}px, ${(heroProg * -52).toFixed(1)}px, 28px) rotate(${(-2.4 - heroProg * 7.5).toFixed(2)}deg)`;
     }
     const p2 = this.heroPrint2Ref()?.nativeElement;
     if (p2) {
-      p2.style.transform = `translate3d(${(heroProg * 12).toFixed(1)}px, ${(heroProg * 16).toFixed(1)}px, 14px) rotate(${(2.4 + heroProg * 3).toFixed(2)}deg)`;
+      p2.style.transform = `translate3d(${(heroProg * 26).toFixed(1)}px, ${(heroProg * 40).toFixed(1)}px, 18px) rotate(${(2.4 + heroProg * 8).toFixed(2)}deg)`;
     }
     const aura = this.heroAuraRef()?.nativeElement;
     if (aura) {
-      aura.style.transform = `scale(${(1 + heroProg * 0.22).toFixed(3)})`;
+      aura.style.transform = `scale(${(1 + heroProg * 0.35).toFixed(3)}) translate3d(0, ${(heroProg * -20).toFixed(1)}px, 0)`;
     }
   }
 
@@ -517,16 +662,16 @@ export class LandingPage implements AfterViewInit {
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const count = w < 640 ? 16 : 30;
+    const count = w < 640 ? 22 : 42;
     this.motes = Array.from({ length: count }, (_, i) => ({
-      x: ((i * 73) % 97) * (w / 100),
-      y: ((i * 41) % 97) * (h / 100),
-      r: 1.2 + (i % 4) * 0.85,
-      depth: 0.14 + (i % 5) * 0.13,
-      vx: ((i % 3) - 1) * 0.12,
-      vy: -0.09 - (i % 4) * 0.04,
+      x: ((i * 73 + 11) % 97) * (w / 100),
+      y: ((i * 41 + 7) % 97) * (h / 100),
+      r: 1.5 + (i % 5) * 0.95,
+      depth: 0.22 + (i % 5) * 0.22,
+      vx: ((i % 3) - 1) * 0.16,
+      vy: -0.14 - (i % 4) * 0.06,
       phase: i * 0.72,
-      warm: i % 4 === 0,
+      warm: i % 3 === 0,
     }));
   }
 
@@ -539,26 +684,31 @@ export class LandingPage implements AfterViewInit {
     const h = Math.max(win.innerHeight, 1);
     ctx.clearRect(0, 0, w, h);
 
-    for (const m of this.motes) {
-      m.x += m.vx + Math.sin(now * 0.0006 + m.phase) * 0.14;
-      m.y += m.vy - this.scrollVelocity * m.depth * 0.42;
-      if (m.y < -12) m.y = h + 12;
-      if (m.y > h + 12) m.y = -12;
-      if (m.x < -12) m.x = w + 12;
-      if (m.x > w + 12) m.x = -12;
+    const streak = clamp(this.scrollVelocity * 0.9, -22, 22);
 
-      const twinkle = 0.24 + 0.54 * (0.5 + 0.5 * Math.sin(now * 0.0018 + m.phase));
-      const grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r * 3.4);
+    for (const m of this.motes) {
+      m.x += m.vx + Math.sin(now * 0.0008 + m.phase) * 0.22;
+      m.y += m.vy - this.scrollVelocity * m.depth * 0.85;
+      if (m.y < -18) m.y = h + 18;
+      if (m.y > h + 18) m.y = -18;
+      if (m.x < -18) m.x = w + 18;
+      if (m.x > w + 18) m.x = -18;
+
+      const twinkle = 0.34 + 0.56 * (0.5 + 0.5 * Math.sin(now * 0.0022 + m.phase));
+      const radius = m.r * 3.8;
+      const grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, radius);
       if (m.warm) {
         grad.addColorStop(0, `rgba(253, 230, 138, ${twinkle})`);
+        grad.addColorStop(0.45, `rgba(251, 191, 36, ${twinkle * 0.35})`);
         grad.addColorStop(1, 'rgba(253, 230, 138, 0)');
       } else {
         grad.addColorStop(0, `rgba(224, 231, 255, ${twinkle})`);
+        grad.addColorStop(0.45, `rgba(165, 180, 252, ${twinkle * 0.35})`);
         grad.addColorStop(1, 'rgba(165, 180, 252, 0)');
       }
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(m.x, m.y, m.r * 3.4, 0, Math.PI * 2);
+      ctx.ellipse(m.x, m.y, radius, radius + Math.abs(streak * m.depth * 0.65), 0, 0, Math.PI * 2);
       ctx.fill();
     }
   }

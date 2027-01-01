@@ -15,6 +15,35 @@
   background: rgb(255 255 255 / 4.5%);
   border: 1px solid rgb(224 231 255 / 18%);
   align-items: start;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sanc-reveal {
+    transform: translate3d(0, 24px, 0) scale(0.98);
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sanc-d1 {
+    transition-delay: 0ms;
+  }
+  .sanc-d2 {
+    transition-delay: 65ms;
+  }
+  .sanc-inner.is-inview .sanc-reveal {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  .sanc-wave {
+    transform: translate3d(0, 28px, 0) scale(0.97);
+    transition:
+      transform 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--w-delay, 0ms),
+      background-color 220ms ease,
+      border-color 220ms ease,
+      box-shadow 220ms ease;
+  }
+  .sanc-inner.is-inview .sanc-wave {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
 }
 
 .sanc-intro {
@@ -106,6 +135,12 @@
   gap: 0.45rem;
 }
 
+.sanc-pillar:hover {
+  background: rgb(129 140 248 / 12%);
+  border-color: rgb(165 180 252 / 42%);
+  box-shadow: 0 14px 30px rgb(5 4 15 / 42%);
+}
+
 .sanc-pillar h3 {
   margin: 0;
   font-family: var(--editorial);
@@ -135,6 +170,7 @@
   border: 1px solid rgb(224 231 255 / 26%);
   box-shadow: 0 28px 60px rgb(5 4 15 / 65%);
   overflow: hidden;
+  will-change: transform;
 }
 
 .sanc-bridge-glow {
@@ -256,7 +292,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sanc-closing-book {
+  .sanc-card,
+  .sanc-bridge,
+  .sanc-bridge-glow,
+  .sanc-closing-book,
+  .sanc-reveal,
+  .sanc-wave {
+    transform: none;
+    clip-path: none;
     animation: none;
+    transition: none;
   }
 }

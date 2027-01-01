@@ -78,6 +78,44 @@
   gap: 1.15rem;
 }
 
+.land-hero-copy h1,
+.land-headline-end,
+.land-intro {
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .land-enter {
+    animation: land-mask-rise 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .land-enter-1 {
+    animation-delay: 20ms;
+  }
+  .land-enter-2 {
+    animation-delay: 90ms;
+  }
+  .land-enter-3 {
+    animation-delay: 210ms;
+  }
+  .land-enter-4 {
+    animation-delay: 290ms;
+  }
+  .land-enter-5 {
+    animation-delay: 360ms;
+  }
+}
+
+@keyframes land-mask-rise {
+  0% {
+    clip-path: inset(0 0 100% 0);
+    transform: translate3d(0, 26px, 0);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .land-badge {
   inline-size: fit-content;
   display: inline-flex;
@@ -115,6 +153,7 @@
 .land-hero-copy h1 span {
   display: block;
   color: #c7d2fe;
+  text-shadow: 0 0 36px rgb(165 180 252 / 28%);
 }
 
 .land-manifesto {
@@ -453,11 +492,13 @@
   .land-sheen {
     display: none;
   }
+  .land-enter,
   .land-print-one,
   .land-print-two,
   .land-hero-frame,
   .land-hero-aura {
     animation: none;
+    clip-path: none;
     transform: none;
     transition: none;
   }

@@ -1,7 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { I18n, TranslatePipe, type MessageKey } from '@core/i18n/i18n';
 import { MotionPreferencesService } from '@shared/motion/motion';
 import { PageCurlOverlay, type PageCurlEvent } from '@shared/motion/page-curl';
+import { LivingText } from '@shared/typography/living-text';
 import { LandingArtwork } from './landing-artwork';
 
 type BookTheme = 'midnight' | 'journey' | 'print';
@@ -60,18 +69,22 @@ const THEME_LABELS: Record<BookTheme, MessageKey> = {
 
 @Component({
   selector: 'oc-landing-book',
-  imports: [TranslatePipe, PageCurlOverlay, LandingArtwork],
+  imports: [TranslatePipe, PageCurlOverlay, LandingArtwork, LivingText],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="bk-inner">
-      <div class="bk-top">
+    <div class="bk-inner" [class.is-inview]="inView() || reduced()">
+      <div class="bk-top" [style.transform]="headerTransform()">
         <header class="bk-header">
-          <p class="bk-eyebrow">{{ 'common.landingBookEyebrow' | t }}</p>
-          <h2 id="book-heading">{{ 'common.landingBookTitle' | t }}</h2>
-          <p class="bk-subtitle">{{ 'common.landingBookSubtitle' | t }}</p>
+          <p class="bk-eyebrow bk-reveal bk-d1">{{ 'common.landingBookEyebrow' | t }}</p>
+          <h2 id="book-heading" class="bk-reveal bk-d2">{{ 'common.landingBookTitle' | t }}</h2>
+          <p class="bk-subtitle bk-reveal bk-d3">{{ 'common.landingBookSubtitle' | t }}</p>
         </header>
 
-        <div class="bk-themes" role="group" [attr.aria-label]="'common.landingBookThemeLabel' | t">
+        <div
+          class="bk-themes bk-reveal bk-d3"
+          role="group"
+          [attr.aria-label]="'common.landingBookThemeLabel' | t"
+        >
           <button
             type="button"
             class="bk-theme-btn"
@@ -127,14 +140,13 @@ const THEME_LABELS: Record<BookTheme, MessageKey> = {
                   <span class="bk-edition">{{ editionLabelKey() | t }}</span>
                 </div>
 
-                <div class="bk-visual-frame">
+                <div class="bk-visual-frame" [style.transform]="visualTransform()">
                   @if (spread().image; as src) {
                     <img
                       [src]="src"
                       [alt]="spread().altKey | t"
                       width="360"
                       height="270"
-                      loading="lazy"
                       decoding="async"
                     />
                   } @else {
@@ -142,7 +154,15 @@ const THEME_LABELS: Record<BookTheme, MessageKey> = {
                   }
                 </div>
 
-                <p class="bk-hand-note">{{ spread().noteKey | t }}</p>
+                <div [style.transform]="noteTransform()">
+                  <oc-living-text
+                    class="bk-hand-note"
+                    [text]="spread().noteKey | t"
+                    variant="handwritten"
+                    reveal="ink"
+                    [replayKey]="noteReplay()"
+                  />
+                </div>
               </div>
 
               <div class="bk-page bk-page-copy">
@@ -215,6 +235,9 @@ export class LandingBookSection {
   private readonly motion = inject(MotionPreferencesService);
 
   readonly scrollProgress = input(0.5);
+  readonly scrollOffset = input(0);
+  readonly inView = input(true);
+  readonly replayKey = input(0);
   readonly reduced = input(false);
 
   protected readonly spreads = SPREADS;
@@ -222,9 +245,11 @@ export class LandingBookSection {
   protected readonly pageIndex = signal(0);
   protected readonly curl = signal<PageCurlEvent | null>(null);
   private curlSeq = 0;
+  private lastArrivalReplay = 0;
 
   protected readonly spread = computed<BookSpread>(() => SPREADS[this.pageIndex()] ?? FIRST_SPREAD);
   protected readonly editionLabelKey = computed(() => THEME_LABELS[this.theme()]);
+  protected readonly noteReplay = computed(() => this.replayKey() * 10 + this.pageIndex());
   protected readonly pageCounter = computed(() =>
     this.i18n.t('common.landingBookPageCounter', {
       current: this.pageIndex() + 1,
@@ -232,19 +257,50 @@ export class LandingBookSection {
     }),
   );
 
+  protected readonly headerTransform = computed(() => {
+    if (this.reduced()) return 'none';
+    const d = this.scrollOffset();
+    return `translate3d(0, ${(d * -24).toFixed(1)}px, 0)`;
+  });
+
+  // Dramatic bi-directional 3D hardcover book tilt & rise responding to scroll UP and DOWN!
   protected readonly coverTransform = computed(() => {
     if (this.reduced()) return 'none';
-    const unfold = Math.max(0, Math.min(1, (this.scrollProgress() - 0.08) / 0.36));
-    const tiltX = (1 - unfold) * 14;
-    const scale = 0.94 + unfold * 0.06;
-    const shiftY = (1 - unfold) * 30;
-    return `translate3d(0, ${shiftY.toFixed(1)}px, 0) rotateX(${tiltX.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+    const d = this.scrollOffset();
+    const absD = Math.abs(d);
+    const tiltX = d * -22;
+    const tiltY = d * 5.5;
+    const scale = 1 - absD * 0.095;
+    const shiftY = d * -46;
+    return `translate3d(0, ${shiftY.toFixed(1)}px, 0) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+  });
+
+  protected readonly visualTransform = computed(() => {
+    if (this.reduced()) return 'none';
+    const d = this.scrollOffset();
+    return `translate3d(0, ${(d * -14).toFixed(1)}px, 0) rotate(${(d * -2.2).toFixed(2)}deg)`;
+  });
+
+  protected readonly noteTransform = computed(() => {
+    if (this.reduced()) return 'none';
+    const d = this.scrollOffset();
+    return `translate3d(${(d * 18).toFixed(1)}px, 0, 0)`;
   });
 
   protected readonly sweepTransform = computed(() => {
-    const x = -110 + this.scrollProgress() * 230;
+    const x = -115 + this.scrollProgress() * 240;
     return `translateX(${x.toFixed(1)}%)`;
   });
+
+  constructor() {
+    // Automatically sweep a living curved page flutter when scrolling into the book section!
+    effect(() => {
+      const arrival = this.replayKey();
+      if (this.reduced() || arrival === 0 || arrival === this.lastArrivalReplay) return;
+      this.lastArrivalReplay = arrival;
+      this.triggerCurl(true);
+    });
+  }
 
   protected selectTheme(nextTheme: BookTheme, targetSpread: number) {
     this.theme.set(nextTheme);

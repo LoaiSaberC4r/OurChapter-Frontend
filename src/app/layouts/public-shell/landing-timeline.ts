@@ -41,7 +41,7 @@ const MILESTONES = [
     metaKey: 'common.landingTl0Meta',
     quoteKey: 'common.landingTl0Quote',
     storyKey: 'common.landingTl0Story',
-    accent: 'rgb(192 112 134 / 30%)',
+    accent: 'rgb(212 118 142 / 34%)',
   },
   {
     id: 1,
@@ -56,7 +56,7 @@ const MILESTONES = [
     metaKey: 'common.landingTl1Meta',
     quoteKey: 'common.landingTl1Quote',
     storyKey: 'common.landingTl1Story',
-    accent: 'rgb(165 180 252 / 28%)',
+    accent: 'rgb(165 180 252 / 32%)',
   },
   {
     id: 2,
@@ -71,7 +71,7 @@ const MILESTONES = [
     metaKey: 'common.landingTl2Meta',
     quoteKey: 'common.landingTl2Quote',
     storyKey: 'common.landingTl2Story',
-    accent: 'rgb(245 158 11 / 24%)',
+    accent: 'rgb(245 158 11 / 28%)',
   },
 ] as const satisfies readonly TimelineMilestone[];
 
@@ -82,11 +82,13 @@ const FIRST_MILESTONE: TimelineMilestone = MILESTONES[0];
   imports: [TranslatePipe, LivingText, LucideHeart],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="tl-inner">
-      <header class="tl-header">
-        <p class="tl-eyebrow">{{ 'common.landingTimelineEyebrow' | t }}</p>
-        <h2 id="timeline-heading">{{ 'common.landingTimelineTitle' | t }}</h2>
-        <p class="tl-subtitle">{{ 'common.landingTimelineSubtitle' | t }}</p>
+    <div class="tl-inner" [class.is-inview]="inView() || reduced()">
+      <header class="tl-header" [style.transform]="headerTransform()">
+        <p class="tl-eyebrow tl-reveal tl-d1">{{ 'common.landingTimelineEyebrow' | t }}</p>
+        <h2 id="timeline-heading" class="tl-reveal tl-d2">
+          {{ 'common.landingTimelineTitle' | t }}
+        </h2>
+        <p class="tl-subtitle tl-reveal tl-d3">{{ 'common.landingTimelineSubtitle' | t }}</p>
       </header>
 
       <div class="tl-grid">
@@ -94,12 +96,14 @@ const FIRST_MILESTONE: TimelineMilestone = MILESTONES[0];
           <div class="tl-track" aria-hidden="true">
             <div class="tl-fill" [style.transform]="'scaleY(' + fillScale() + ')'"></div>
           </div>
+          <div class="tl-flare" [style.top]="fillPercent() + '%'" aria-hidden="true"></div>
           <div class="tl-orb" [style.top]="orbPercent() + '%'" aria-hidden="true"></div>
 
           @for (item of milestones; track item.id) {
             <button
               type="button"
-              class="tl-node"
+              class="tl-node tl-slide"
+              [style.--node-delay]="item.id * 110 + 'ms'"
               [class.is-active]="activeIndex() === item.id"
               [attr.aria-pressed]="activeIndex() === item.id"
               [attr.data-testid]="'landing-tl-' + item.id"
@@ -115,71 +119,84 @@ const FIRST_MILESTONE: TimelineMilestone = MILESTONES[0];
           }
         </div>
 
-        <article class="tl-stage" [style.transform]="stageTransform()" aria-live="polite">
-          <div class="tl-spotlight" [style.background]="active().accent" aria-hidden="true"></div>
+        <div class="tl-stage-wrap">
+          <article class="tl-stage" [style.transform]="stageTransform()" aria-live="polite">
+            <div
+              class="tl-spotlight"
+              [style.background]="active().accent"
+              [style.transform]="spotlightTransform()"
+              aria-hidden="true"
+            ></div>
 
-          <div class="tl-stage-grid">
-            <figure class="tl-print">
-              <img
-                [src]="active().image"
-                [alt]="active().altKey | t"
-                width="360"
-                height="270"
-                loading="lazy"
-                decoding="async"
-              />
-              <figcaption class="tl-print-cap">
-                <span class="tl-print-place">{{ active().placeKey | t }}</span>
-                <span class="tl-print-iso" dir="ltr">{{ active().isoKey | t }}</span>
-              </figcaption>
-            </figure>
+            <div class="tl-stage-grid">
+              <figure class="tl-print" [style.transform]="photoTransform()">
+                <div class="tl-print-media">
+                  @for (photo of milestones; track photo.id) {
+                    <img
+                      [src]="photo.image"
+                      [alt]="active().id === photo.id ? (photo.altKey | t) : ''"
+                      [attr.aria-hidden]="active().id === photo.id ? null : 'true'"
+                      [class.is-shown]="active().id === photo.id"
+                      width="360"
+                      height="270"
+                      decoding="async"
+                    />
+                  }
+                </div>
+                <figcaption class="tl-print-cap">
+                  <span class="tl-print-place">{{ active().placeKey | t }}</span>
+                  <span class="tl-print-iso" dir="ltr">{{ active().isoKey | t }}</span>
+                </figcaption>
+              </figure>
 
-            <div class="tl-narrative">
-              <div class="tl-badges">
-                <span class="tl-badge-primary">{{ active().badgeKey | t }}</span>
-                <span class="tl-badge-cat">{{ active().categoryKey | t }}</span>
-              </div>
+              <div class="tl-narrative">
+                <div class="tl-badges">
+                  <span class="tl-badge-primary">{{ active().badgeKey | t }}</span>
+                  <span class="tl-badge-cat">{{ active().categoryKey | t }}</span>
+                </div>
 
-              <h3>{{ active().titleKey | t }}</h3>
+                <h3>{{ active().titleKey | t }}</h3>
 
-              @for (item of [active()]; track item.id) {
-                <oc-living-text
-                  class="tl-quote"
-                  [text]="item.quoteKey | t"
-                  variant="handwritten"
-                  reveal="ink"
-                  tag="blockquote"
-                />
-              }
+                <div [style.transform]="quoteTransform()">
+                  <oc-living-text
+                    class="tl-quote"
+                    [text]="active().quoteKey | t"
+                    variant="handwritten"
+                    reveal="ink"
+                    [replayKey]="quoteReplay()"
+                    tag="blockquote"
+                  />
+                </div>
 
-              <p class="tl-story">{{ active().storyKey | t }}</p>
+                <p class="tl-story">{{ active().storyKey | t }}</p>
 
-              <div class="tl-fav-row">
-                <button
-                  type="button"
-                  class="tl-fav-btn"
-                  [class.is-fav]="isFavorite()"
-                  [attr.aria-pressed]="isFavorite()"
-                  data-testid="landing-tl-fav"
-                  (click)="toggleFavorite()"
-                >
-                  <svg
-                    lucideHeart
-                    [size]="17"
-                    [attr.fill]="isFavorite() ? 'currentColor' : 'none'"
-                    aria-hidden="true"
-                  ></svg>
-                  <span>{{
-                    (isFavorite() ? 'common.landingFavSaved' : 'common.landingFavAdd') | t
-                  }}</span>
-                </button>
-                @if (isFavorite()) {
-                  <span class="tl-fav-hint">{{ 'common.landingFavHint' | t }}</span>
-                }
+                <div class="tl-fav-row">
+                  <button
+                    type="button"
+                    class="tl-fav-btn"
+                    [class.is-fav]="isFavorite()"
+                    [attr.aria-pressed]="isFavorite()"
+                    data-testid="landing-tl-fav"
+                    (click)="toggleFavorite()"
+                  >
+                    <svg
+                      lucideHeart
+                      [size]="17"
+                      [attr.fill]="isFavorite() ? 'currentColor' : 'none'"
+                      aria-hidden="true"
+                    ></svg>
+                    <span>{{
+                      (isFavorite() ? 'common.landingFavSaved' : 'common.landingFavAdd') | t
+                    }}</span>
+                  </button>
+                  @if (isFavorite()) {
+                    <span class="tl-fav-hint">{{ 'common.landingFavHint' | t }}</span>
+                  }
+                </div>
               </div>
             </div>
-          </div>
-        </article>
+          </article>
+        </div>
       </div>
     </div>
   `,
@@ -187,6 +204,9 @@ const FIRST_MILESTONE: TimelineMilestone = MILESTONES[0];
 })
 export class LandingTimelineSection {
   readonly scrollProgress = input(0.3);
+  readonly scrollOffset = input(0);
+  readonly inView = input(true);
+  readonly replayKey = input(0);
   readonly reduced = input(false);
   readonly manualPick = output<void>();
 
@@ -199,30 +219,57 @@ export class LandingTimelineSection {
     () => MILESTONES[this.activeIndex()] ?? FIRST_MILESTONE,
   );
   protected readonly isFavorite = computed(() => this.favorites().has(this.activeIndex()));
+  protected readonly quoteReplay = computed(() => this.replayKey() * 10 + this.activeIndex());
 
   protected readonly fillScale = computed(() => {
     if (this.reduced()) return 1;
-    const raw = (this.scrollProgress() - 0.12) / 0.56;
-    return Math.max(0.12, Math.min(1, raw));
+    const raw = (this.scrollProgress() - 0.1) / 0.62;
+    return Math.max(0.08, Math.min(1, raw));
   });
+
+  protected readonly fillPercent = computed(() => Math.round(8 + this.fillScale() * 84));
 
   protected readonly orbPercent = computed(() => {
     const idx = this.activeIndex();
     return idx === 0 ? 15 : idx === 1 ? 49 : 83;
   });
 
+  protected readonly headerTransform = computed(() => {
+    if (this.reduced()) return 'none';
+    const d = this.scrollOffset();
+    return `translate3d(0, ${(d * -24).toFixed(1)}px, 0)`;
+  });
+
   protected readonly stageTransform = computed(() => {
     if (this.reduced()) return 'none';
-    const drift = (0.5 - this.scrollProgress()) * 24;
-    return `translate3d(0, ${drift.toFixed(1)}px, 0)`;
+    const d = this.scrollOffset();
+    return `translate3d(0, ${(d * -52).toFixed(1)}px, 0) rotateX(${(d * 6.5).toFixed(2)}deg) scale(${(1 - Math.abs(d) * 0.045).toFixed(3)})`;
+  });
+
+  protected readonly photoTransform = computed(() => {
+    if (this.reduced()) return 'none';
+    const d = this.scrollOffset();
+    return `translate3d(0, ${(d * -22).toFixed(1)}px, 0) rotate(${(d * -5.2).toFixed(2)}deg)`;
+  });
+
+  protected readonly quoteTransform = computed(() => {
+    if (this.reduced()) return 'none';
+    const d = this.scrollOffset();
+    return `translate3d(${(d * 18).toFixed(1)}px, ${(d * -10).toFixed(1)}px, 0)`;
+  });
+
+  protected readonly spotlightTransform = computed(() => {
+    if (this.reduced()) return 'none';
+    const d = this.scrollOffset();
+    return `translate3d(${(d * -36).toFixed(1)}px, ${(d * 28).toFixed(1)}px, 0) scale(${(1.15 - Math.abs(d) * 0.25).toFixed(3)})`;
   });
 
   constructor() {
     effect(() => {
       if (this.reduced() || this.lockedByUser()) return;
       const p = this.scrollProgress();
-      if (p < 0.2 || p > 0.82) return;
-      const next = p < 0.42 ? 0 : p < 0.6 ? 1 : 2;
+      if (p < 0.16 || p > 0.86) return;
+      const next = p < 0.4 ? 0 : p < 0.62 ? 1 : 2;
       if (next !== this.activeIndex()) {
         this.activeIndex.set(next);
       }
