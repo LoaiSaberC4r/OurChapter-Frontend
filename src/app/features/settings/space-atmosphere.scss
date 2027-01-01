@@ -41,7 +41,8 @@
   gap: 0.14rem;
 }
 
-.head-copy h2 {
+.head-copy h2,
+.head-copy .card-title {
   margin: 0;
   font-family: var(--display);
   color: #ffffff;

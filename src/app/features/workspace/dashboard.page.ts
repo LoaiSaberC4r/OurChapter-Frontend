@@ -88,15 +88,25 @@ function civilDaysBetween(fromIso: string, toIso: string): number {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sanctuary-home">
-      <div class="sanctuary-topbar">
+      <div class="sanctuary-topbar" ocScrollAwaken>
         <div class="topbar-head">
           <oc-sanctuary-emblem kind="hearth" />
           <div class="topbar-copy">
-            <h1>{{ 'workspace.homeTitle' | t }}</h1>
+            <oc-living-text
+              tag="h1"
+              class="home-heading"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="80"
+              [durationMs]="1350"
+              [text]="'workspace.homeTitle' | t"
+            />
             <oc-living-text
               class="topbar-whisper"
               variant="handwritten"
               reveal="ink"
+              [delayMs]="260"
+              [durationMs]="1750"
               [text]="'workspace.sanctuaryWhisper' | t"
             />
           </div>
@@ -126,6 +136,7 @@ function civilDaysBetween(fromIso: string, toIso: string): number {
 
       @if (space(); as current) {
         <oc-sanctuary-hero
+          ocScrollAwaken
           [space]="current"
           [photoUrl]="couplePhotoUrl()"
           [recordedDates]="recordedDates()"
@@ -135,6 +146,7 @@ function civilDaysBetween(fromIso: string, toIso: string): number {
 
         @if (!current.active) {
           <oc-partner-invitation-panel
+            ocScrollAwaken
             [active]="false"
             variant="twilight"
             (membershipChanged)="refreshAll()"

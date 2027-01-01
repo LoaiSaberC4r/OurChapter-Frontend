@@ -39,3 +39,56 @@
   border: 1px solid var(--border);
   border-radius: var(--r16);
 }
+
+/* Constitutional Bi-Directional Enter & Exit Scroll Choreography (DD-017) */
+@media (prefers-reduced-motion: no-preference) {
+  .oc-awaken-host {
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+    transition:
+      transform 620ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .oc-awaken-host.is-entering-down {
+    animation: oc-section-enter-down 1050ms cubic-bezier(0.18, 0.86, 0.28, 1) both;
+  }
+  .oc-awaken-host.is-entering-up {
+    animation: oc-section-enter-up 1000ms cubic-bezier(0.18, 0.86, 0.28, 1) both;
+  }
+  .oc-awaken-host.is-departing-top {
+    transform: translate3d(0, -18px, 0) scale(0.972);
+    filter: blur(1.4px);
+  }
+  .oc-awaken-host.is-departing-bottom {
+    transform: translate3d(0, 18px, 0) scale(0.972);
+    filter: blur(1.4px);
+  }
+}
+
+@keyframes oc-section-enter-down {
+  0% {
+    transform: translate3d(0, 32px, 0) scale(0.976);
+    filter: blur(2.2px);
+  }
+  65% {
+    filter: blur(0.3px);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes oc-section-enter-up {
+  0% {
+    transform: translate3d(0, -28px, 0) scale(0.978);
+    filter: blur(2px);
+  }
+  65% {
+    filter: blur(0.3px);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}

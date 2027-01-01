@@ -15,7 +15,7 @@ import { MotionPreferencesService } from './motion';
 
 /**
  * Shared passive scroll telemetry for the Living Scroll Comet Filament
- * and bi-directional (down / up) section choreography.
+ * and bi-directional (down / up) Enter + Exit section choreography.
  */
 @Injectable({ providedIn: 'root' })
 export class ScrollTelemetryService {
@@ -66,14 +66,17 @@ export class ScrollTelemetryService {
 }
 
 /**
- * Bi-directional IntersectionObserver & subtle live scroll-shift choreography.
+ * Constitutional Bi-Directional Enter & Exit Scroll Choreography Directive (`DD-017`).
  *
- * - Distinguishes scrolling DOWN vs scrolling back UP, triggering a distinct
- *   living entrance wave in BOTH directions (`is-entering-down` / `is-entering-up`).
- * - Continuously updates `--oc-scroll-shift` (-1..+1) while visible for gentle
- *   icon/halo breathing parallax.
- * - Never drops resting opacity below 1 so WCAG 2.2 AA contrast stays exact
- *   at every scroll position, and immediately disables under prefers-reduced-motion.
+ * - Below-the-fold sections wait quietly until scrolled into view, then trigger slow
+ *   calligraphic `<oc-living-text>` writing + smooth creative arrival (`is-entering-down`
+ *   when scrolling ↓, `is-entering-up` when returning ↑).
+ * - Sections leaving the viewport gracefully recede with professional depth exit motion
+ *   (`is-departing-top` leaving upward on scroll ↓, `is-departing-bottom` leaving downward
+ *   on scroll ↑), smoothly returning to crystal sharpness whenever seated in view.
+ * - Continuously exposes `--oc-scroll-shift` (-1..+1) for subtle multi-layer parallax.
+ * - Keeps resting opacity at 1 (WCAG 2.2 AA / @axe safe) and disables immediately under
+ *   `prefers-reduced-motion: reduce`.
  */
 @Directive({
   selector: '[ocScrollAwaken]',
@@ -82,6 +85,8 @@ export class ScrollTelemetryService {
     '[class.is-awake]': 'awake()',
     '[class.is-entering-down]': 'entering() === "down"',
     '[class.is-entering-up]': 'entering() === "up"',
+    '[class.is-departing-top]': 'departing() === "top"',
+    '[class.is-departing-bottom]': 'departing() === "bottom"',
     '[attr.data-awaken-dir]': 'dir()',
     '[style.--oc-scroll-shift]': 'shift()',
   },
@@ -95,14 +100,20 @@ export class ScrollAwaken implements AfterViewInit {
 
   readonly awakened = output<'down' | 'up'>();
 
-  protected readonly awake = signal(true);
-  protected readonly dir = signal<'down' | 'up'>('down');
+  /** Public reactive signals automatically consumed by descendant `<oc-living-text>`. */
+  readonly awake = signal(true);
+  readonly dir = signal<'down' | 'up'>('down');
+  readonly replayTick = signal(0);
+
   protected readonly entering = signal<'none' | 'down' | 'up'>('none');
+  protected readonly departing = signal<'none' | 'top' | 'bottom'>('none');
   protected readonly shift = signal('0');
 
   private observer?: IntersectionObserver;
   private settleTimer?: ReturnType<typeof setTimeout>;
   private seenOnce = false;
+  private wasVisible = false;
+  private lastTriggerAt = 0;
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -111,18 +122,38 @@ export class ScrollAwaken implements AfterViewInit {
     });
 
     effect(() => {
-      // React to live scroll ticks while visible to give icons/glows living parallax depth.
       this.telemetry.scrollY();
-      if (this.motion.reduced() || !this.awake()) {
+      if (this.motion.reduced()) {
         this.shift.set('0');
+        this.departing.set('none');
         return;
       }
       const win = this.doc.defaultView;
       if (!win || !win.innerHeight) return;
+      const winH = win.innerHeight;
       const rect = this.host.nativeElement.getBoundingClientRect();
-      const center = rect.top + rect.height * 0.5;
-      const norm = Math.max(-1, Math.min(1, (center - win.innerHeight * 0.5) / win.innerHeight));
-      this.shift.set(norm.toFixed(3));
+
+      // Gentle continuous parallax depth while visible
+      if (this.awake()) {
+        const center = rect.top + rect.height * 0.5;
+        const norm = Math.max(-1, Math.min(1, (center - winH * 0.5) / winH));
+        this.shift.set(norm.toFixed(3));
+      } else {
+        this.shift.set('0');
+      }
+
+      // Professional Exit / Departing state as section scrolls out top or bottom edge
+      if (!this.seenOnce) {
+        this.departing.set('none');
+        return;
+      }
+      if (rect.top < -48 && rect.bottom < winH * 0.34) {
+        this.departing.set('top');
+      } else if (rect.top > winH * 0.72 && rect.bottom > winH + 48) {
+        this.departing.set('bottom');
+      } else {
+        this.departing.set('none');
+      }
     });
   }
 
@@ -130,31 +161,45 @@ export class ScrollAwaken implements AfterViewInit {
     if (this.motion.reduced() || typeof IntersectionObserver === 'undefined') {
       this.awake.set(true);
       this.entering.set('none');
+      this.departing.set('none');
       return;
     }
 
     this.observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
+          const winH = this.doc.defaultView?.innerHeight ?? 800;
           if (entry.isIntersecting) {
-            const winH = this.doc.defaultView?.innerHeight ?? 800;
             const travel: 'down' | 'up' = this.seenOnce
               ? entry.boundingClientRect.top < winH * 0.35
                 ? 'up'
                 : 'down'
               : this.telemetry.direction();
+            const now = Date.now();
+            const shouldReplay =
+              !this.wasVisible && (!this.seenOnce || now - this.lastTriggerAt > 480);
             this.seenOnce = true;
+            this.wasVisible = true;
             this.dir.set(travel);
             this.awake.set(true);
-            this.triggerWave(travel);
-            this.awakened.emit(travel);
+            this.departing.set('none');
+            if (shouldReplay) {
+              this.lastTriggerAt = now;
+              this.replayTick.update((n) => n + 1);
+              this.triggerWave(travel);
+              this.awakened.emit(travel);
+            }
           } else {
+            this.wasVisible = false;
             this.awake.set(false);
             this.entering.set('none');
+            if (this.seenOnce) {
+              this.departing.set(entry.boundingClientRect.top < 0 ? 'top' : 'bottom');
+            }
           }
         }
       },
-      { threshold: 0.08, rootMargin: '0px 0px -28px 0px' },
+      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' },
     );
     this.observer.observe(this.host.nativeElement);
   }
@@ -165,7 +210,7 @@ export class ScrollAwaken implements AfterViewInit {
     queueMicrotask(() => {
       if (this.motion.reduced()) return;
       this.entering.set(travel);
-      this.settleTimer = setTimeout(() => this.entering.set('none'), 900);
+      this.settleTimer = setTimeout(() => this.entering.set('none'), 1450);
     });
   }
 }

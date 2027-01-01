@@ -16,9 +16,11 @@
   gap: 0.2rem;
 }
 
-.header-copy h1 {
+.header-copy h1,
+.header-copy .atelier-title {
   margin: 0;
   font-family: var(--display);
+  font-size: clamp(1.65rem, 3vw, 2.2rem);
   color: #ffffff;
 }
 
@@ -200,33 +202,24 @@ thead th {
   gap: 0.14rem;
 }
 
-.partner-copy h2 {
+.partner-copy h2,
+.partner-copy .partner-heading {
   margin: 0;
   font-family: var(--display);
   font-size: clamp(1.18rem, 2.2vw, 1.4rem);
   color: #ffffff;
 }
 
-.partner-copy p {
+.partner-copy p,
+.partner-copy .partner-sub {
   margin: 0;
   font-size: 0.88rem;
   color: #c7d2fe;
 }
 
-/* Bi-Directional Scroll Choreography (Down ↓ & Up ↑, WCAG opacity-1 safe!) */
 @media (prefers-reduced-motion: no-preference) {
   .save-bar.is-sealed .wax-seal-icon {
     animation: oc-seal-stamp 640ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  }
-  .oc-awaken-host {
-    will-change: transform;
-    transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .oc-awaken-host.is-entering-down {
-    animation: oc-atelier-enter-down 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  .oc-awaken-host.is-entering-up {
-    animation: oc-atelier-enter-up 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 
@@ -239,23 +232,5 @@ thead th {
   }
   100% {
     transform: scale(1) rotate(0deg);
-  }
-}
-
-@keyframes oc-atelier-enter-down {
-  0% {
-    transform: translate3d(0, 26px, 0) scale(0.985);
-  }
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes oc-atelier-enter-up {
-  0% {
-    transform: translate3d(0, -22px, 0) scale(0.988);
-  }
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
   }
 }

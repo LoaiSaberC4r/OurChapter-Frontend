@@ -867,6 +867,7 @@ test('OC-DESIGN-007 Twilight Canopy Header v2, Animated Home Emblems & Living Sp
   });
   await installMockBackend(page, state);
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   await signInViaUi(page);
   await expect(page).toHaveURL(/\/app\/home$/);
@@ -878,6 +879,13 @@ test('OC-DESIGN-007 Twilight Canopy Header v2, Animated Home Emblems & Living Sp
   await expect(accountBtn).not.toContainText('NOOR.KAREEM');
   await expect(accountBtn).not.toContainText('@example.test');
   await expect(page.locator('oc-sanctuary-emblem').first()).toBeVisible();
+  // DD-017: Slow calligraphic LivingText + Enter/Exit ScrollAwaken active across Home blocks
+  await expect(page.locator('oc-living-text[data-reveal="ink"]').first()).toBeVisible();
+  await expect(page.locator('oc-living-text[data-reveal="curtain"]').first()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(page.locator('oc-sanctuary-hero.is-departing-top')).toHaveCount(1);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('oc-sanctuary-hero.is-awake')).toHaveCount(1);
 
   // Opening Velvet Identity Popover shows full lowercase email and iconified items
   await accountBtn.click();

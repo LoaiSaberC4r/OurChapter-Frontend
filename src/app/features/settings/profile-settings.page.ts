@@ -17,6 +17,7 @@ import { applyFieldErrors, fallbackErrorKey, mapApiError } from '@core/http/api-
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { AccountDomain, mergePreferences, type ProfileModel } from '@domains/account/index';
 import { Choice, Field, type Option } from '@shared/forms/fields';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
 import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
@@ -33,6 +34,7 @@ import { SettingsNav } from './settings-nav';
     TranslatePipe,
     Field,
     Choice,
+    ScrollAwaken,
     LivingText,
     Button,
     NoticeView,
@@ -46,15 +48,35 @@ import { SettingsNav } from './settings-nav';
     <div class="settings-page">
       <oc-settings-nav />
 
-      <div class="heading-group">
-        <h1>{{ 'settings.profileTitle' | t }}</h1>
+      <div class="heading-group" ocScrollAwaken>
+        <h1>
+          <oc-living-text
+            tag="span"
+            variant="inherit"
+            reveal="curtain"
+            [delayMs]="80"
+            [durationMs]="1350"
+            [text]="'settings.profileTitle' | t"
+          />
+        </h1>
         <oc-living-text
           class="profile-whisper"
           variant="handwritten"
           reveal="ink"
+          [delayMs]="260"
+          [durationMs]="1750"
           [text]="'settings.profileWhisper' | t"
         />
-        <p class="lead">{{ 'settings.profileSubtitle' | t }}</p>
+        <p class="lead">
+          <oc-living-text
+            tag="span"
+            variant="inherit"
+            reveal="ink"
+            [delayMs]="460"
+            [durationMs]="1800"
+            [text]="'settings.profileSubtitle' | t"
+          />
+        </p>
       </div>
 
       @if (loading()) {
@@ -69,7 +91,11 @@ import { SettingsNav } from './settings-nav';
       } @else {
         <div class="profile-grid">
           <div class="profile-cards">
-            <section class="sanctuary-card oc-stack" aria-labelledby="profile-form-heading">
+            <section
+              class="sanctuary-card oc-stack"
+              ocScrollAwaken
+              aria-labelledby="profile-form-heading"
+            >
               <h2 id="profile-form-heading" class="oc-sr">{{ 'settings.profileTitle' | t }}</h2>
 
               @if (profileMessage()) {
@@ -156,7 +182,11 @@ import { SettingsNav } from './settings-nav';
               </form>
             </section>
 
-            <section class="sanctuary-card oc-stack" aria-labelledby="email-change-heading">
+            <section
+              class="sanctuary-card oc-stack"
+              ocScrollAwaken
+              aria-labelledby="email-change-heading"
+            >
               <div class="heading-group">
                 <h2 id="email-change-heading">{{ 'settings.emailChangeTitle' | t }}</h2>
                 <p class="lead">{{ 'settings.emailChangeSubtitle' | t }}</p>

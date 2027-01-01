@@ -17,6 +17,7 @@ import { AdminPermissionsService } from '@core/auth/permissions';
 import { SessionCoordinator } from '@core/auth/session';
 import { TranslatePipe, type MessageKey } from '@core/i18n/i18n';
 import { MotionPreferencesService } from '@shared/motion/motion';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
 import { LivingText } from '@shared/typography/living-text';
 import { LandingBookSection } from './landing-book';
 import { LandingCapsuleSection } from './landing-capsule';
@@ -64,6 +65,7 @@ const clamp01 = (v: number) => clamp(v, 0, 1);
   imports: [
     RouterLink,
     TranslatePipe,
+    ScrollAwaken,
     LivingText,
     LandingTimelineSection,
     LandingBookSection,
@@ -82,7 +84,7 @@ const clamp01 = (v: number) => clamp(v, 0, 1);
     <div #filament class="land-filament" aria-hidden="true"></div>
 
     <!-- SECTION 1: THE LUMINOUS THRESHOLD (HERO) -->
-    <section #heroSec class="land-hero" aria-labelledby="headline">
+    <section #heroSec ocScrollAwaken class="land-hero" aria-labelledby="headline">
       <div class="land-hero-grid">
         <div #heroCopy class="land-hero-copy">
           <div class="land-badge land-enter land-enter-1">
@@ -91,8 +93,24 @@ const clamp01 = (v: number) => clamp(v, 0, 1);
           </div>
 
           <h1 #heroHeading id="headline" class="land-enter land-enter-2">
-            {{ 'common.headline' | t }}
-            <span #heroHeadingEnd class="land-headline-end">{{ 'common.headlineEnd' | t }}</span>
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="curtain"
+              [delayMs]="80"
+              [durationMs]="1350"
+              [text]="'common.headline' | t"
+            />
+            <span #heroHeadingEnd class="land-headline-end">
+              <oc-living-text
+                tag="span"
+                variant="inherit"
+                reveal="ink"
+                [delayMs]="260"
+                [durationMs]="1600"
+                [text]="'common.headlineEnd' | t"
+              />
+            </span>
           </h1>
 
           <div #heroManifestoWrap>
@@ -101,12 +119,22 @@ const clamp01 = (v: number) => clamp(v, 0, 1);
               [text]="'common.landingManifesto' | t"
               variant="handwritten"
               reveal="ink"
-              [delayMs]="160"
+              [delayMs]="420"
+              [durationMs]="1850"
               [replayKey]="heroReplay()"
             />
           </div>
 
-          <p #heroIntro class="land-intro land-enter land-enter-3">{{ 'common.intro' | t }}</p>
+          <p #heroIntro class="land-intro land-enter land-enter-3">
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="ink"
+              [delayMs]="600"
+              [durationMs]="1850"
+              [text]="'common.intro' | t"
+            />
+          </p>
 
           <div class="land-cta-row land-enter land-enter-4">
             @if (authenticatedRoute(); as destination) {
@@ -189,6 +217,7 @@ const clamp01 = (v: number) => clamp(v, 0, 1);
     <!-- SECTION 2: INTERACTIVE LIVING TIMELINE -->
     <section
       #timelineSec
+      ocScrollAwaken
       id="timeline-section"
       class="land-section"
       aria-labelledby="timeline-heading"
@@ -205,6 +234,7 @@ const clamp01 = (v: number) => clamp(v, 0, 1);
     <!-- SECTION 3: INTERACTIVE MEMORY BOOK CREATION & PAGE TURN -->
     <section
       #bookSec
+      ocScrollAwaken
       id="book-section"
       class="land-section land-section-tinted"
       aria-labelledby="book-heading"
@@ -221,6 +251,7 @@ const clamp01 = (v: number) => clamp(v, 0, 1);
     <!-- SECTION 4: INTERACTIVE WAX-SEAL TIME CAPSULE -->
     <section
       #capsuleSec
+      ocScrollAwaken
       id="capsule-section"
       class="land-section"
       aria-labelledby="capsule-heading"
@@ -237,6 +268,7 @@ const clamp01 = (v: number) => clamp(v, 0, 1);
     <!-- SECTION 5: PRIVATE SANCTUARY & BRIDGE TO THE OPENING CHAPTER -->
     <section
       #sanctuarySec
+      ocScrollAwaken
       id="sanctuary-section"
       class="land-section land-section-closing"
       aria-labelledby="sanctuary-heading"

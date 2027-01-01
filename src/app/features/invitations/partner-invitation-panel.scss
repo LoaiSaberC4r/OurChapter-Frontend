@@ -24,9 +24,12 @@
 }
 
 .invite-panel.atelier h2,
-.invite-panel.twilight h2 {
+.invite-panel.twilight h2,
+.invite-panel.atelier .invite-title,
+.invite-panel.twilight .invite-title {
   color: #ffffff;
   font-family: var(--display);
+  font-size: clamp(1.35rem, 2.5vw, 1.65rem);
 }
 
 .invite-panel.atelier .lead,

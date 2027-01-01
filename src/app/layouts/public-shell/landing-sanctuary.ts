@@ -24,9 +24,25 @@ import { LandingArtwork } from './landing-artwork';
             <oc-landing-artwork kind="guardian-lock" />
           </div>
           <h2 id="sanctuary-heading" class="sanc-reveal sanc-d1">
-            {{ 'common.landingSanctuaryTitle' | t }}
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="curtain"
+              [delayMs]="120"
+              [durationMs]="1350"
+              [text]="'common.landingSanctuaryTitle' | t"
+            />
           </h2>
-          <p class="sanc-desc sanc-reveal sanc-d2">{{ 'common.landingSanctuaryDesc' | t }}</p>
+          <p class="sanc-desc sanc-reveal sanc-d2">
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="ink"
+              [delayMs]="340"
+              [durationMs]="1800"
+              [text]="'common.landingSanctuaryDesc' | t"
+            />
+          </p>
 
           <details class="sanc-privacy">
             <summary>

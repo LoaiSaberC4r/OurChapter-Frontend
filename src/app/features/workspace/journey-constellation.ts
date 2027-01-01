@@ -17,6 +17,7 @@ import { LucideCalendar, LucideCompass, LucideImage } from '@lucide/angular';
 import { I18n, TranslatePipe, type MessageKey } from '@core/i18n/i18n';
 import type { JourneyStatsModel, MemoryCardModel } from '@domains/workspace/index';
 import { MotionPreferencesService } from '@shared/motion/motion';
+import { LivingText } from '@shared/typography/living-text';
 import { localPreview } from '@shared/ui/cards';
 import { StateView } from '@shared/ui/feedback';
 import { SanctuaryEmblem } from './sanctuary-emblem';
@@ -42,6 +43,7 @@ function bezierPoint(t: number): { x: string; y: string } {
   imports: [
     RouterLink,
     TranslatePipe,
+    LivingText,
     StateView,
     SanctuaryEmblem,
     LucideCalendar,
@@ -59,8 +61,24 @@ function bezierPoint(t: number): { x: string; y: string } {
         <div class="head-cluster">
           <oc-sanctuary-emblem kind="astrolabe" />
           <div class="head-copy">
-            <h2 id="journey-heading">{{ 'workspace.journeyTitle' | t }}</h2>
-            <p class="band-sub">{{ 'workspace.journeyWhisper' | t }}</p>
+            <oc-living-text
+              tag="h2"
+              headingId="journey-heading"
+              class="section-title"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="100"
+              [durationMs]="1350"
+              [text]="'workspace.journeyTitle' | t"
+            />
+            <oc-living-text
+              class="band-sub"
+              variant="body"
+              reveal="ink"
+              [delayMs]="320"
+              [durationMs]="1750"
+              [text]="'workspace.journeyWhisper' | t"
+            />
           </div>
         </div>
         <a routerLink="/app/journey" class="twilight-link">
@@ -175,8 +193,23 @@ function bezierPoint(t: number): { x: string; y: string } {
           <div class="echo-head">
             <oc-sanctuary-emblem kind="echo" />
             <div class="echo-titles">
-              <h3>{{ 'workspace.onThisDayTitle' | t }}</h3>
-              <p class="echo-sub">{{ 'workspace.onThisDaySubtitle' | t }}</p>
+              <oc-living-text
+                tag="h3"
+                class="echo-heading"
+                variant="display"
+                reveal="curtain"
+                [delayMs]="160"
+                [durationMs]="1300"
+                [text]="'workspace.onThisDayTitle' | t"
+              />
+              <oc-living-text
+                class="echo-sub"
+                variant="body"
+                reveal="ink"
+                [delayMs]="360"
+                [durationMs]="1750"
+                [text]="'workspace.onThisDaySubtitle' | t"
+              />
             </div>
           </div>
 

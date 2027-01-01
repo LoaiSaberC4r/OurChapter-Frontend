@@ -57,15 +57,31 @@ type LoadState = 'idle' | 'loading' | 'loaded' | 'error';
               class="atelier-whisper"
               variant="handwritten"
               reveal="ink"
+              [delayMs]="100"
+              [durationMs]="1700"
               [text]="'workspace.inviteAtelierWhisper' | t"
             />
           }
-          <h2 id="partner-invite-heading">{{ 'workspace.inviteSectionTitle' | t }}</h2>
-          @if (isActive()) {
-            <p class="lead">{{ 'workspace.inviteActiveTitle' | t }}</p>
-          } @else {
-            <p class="lead">{{ 'workspace.invitePendingLead' | t }}</p>
-          }
+          <oc-living-text
+            tag="h2"
+            headingId="partner-invite-heading"
+            class="invite-title"
+            variant="display"
+            reveal="curtain"
+            [delayMs]="260"
+            [durationMs]="1350"
+            [text]="'workspace.inviteSectionTitle' | t"
+          />
+          <oc-living-text
+            class="lead"
+            variant="body"
+            reveal="ink"
+            [delayMs]="460"
+            [durationMs]="1850"
+            [text]="
+              (isActive() ? 'workspace.inviteActiveTitle' : 'workspace.invitePendingLead') | t
+            "
+          />
         </div>
         @if (variant() === 'atelier' || variant() === 'twilight') {
           <div class="wax-medallion" [class.stamped]="stampPulse()" aria-hidden="true">
@@ -108,7 +124,7 @@ type LoadState = 'idle' | 'loading' | 'loaded' | 'error';
                   <div class="detail-row">
                     <dt>{{ 'workspace.inviteInvitedEmailLabel' | t }}</dt>
                     <dd data-testid="pending-invitation-email">
-                      <bdi dir="ltr">{{ invitation.email }}</bdi>
+                      <bdi dir="ltr">{{ invitation.email.trim().toLowerCase() }}</bdi>
                     </dd>
                   </div>
                 }

@@ -79,16 +79,33 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
     <div class="space-atelier" [style.--atelier-accent]="liveAccent()">
       <oc-settings-nav [twilight]="true" />
 
-      <header class="atelier-header">
+      <header class="atelier-header" ocScrollAwaken>
         <div class="header-copy">
-          <h1>{{ 'settings.spaceTitle' | t }}</h1>
+          <oc-living-text
+            tag="h1"
+            class="atelier-title"
+            variant="display"
+            reveal="curtain"
+            [delayMs]="80"
+            [durationMs]="1350"
+            [text]="'settings.spaceTitle' | t"
+          />
           <oc-living-text
             class="atelier-whisper"
             variant="handwritten"
             reveal="ink"
+            [delayMs]="260"
+            [durationMs]="1750"
             [text]="'settings.spaceWhisper' | t"
           />
-          <p class="atelier-lead">{{ 'settings.spaceSubtitle' | t }}</p>
+          <oc-living-text
+            class="atelier-lead"
+            variant="body"
+            reveal="ink"
+            [delayMs]="460"
+            [durationMs]="1850"
+            [text]="'settings.spaceSubtitle' | t"
+          />
         </div>
       </header>
 
@@ -214,6 +231,7 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
           <!-- Living Wax-Seal Save Bar -->
           <section
+            ocScrollAwaken
             class="save-bar"
             [class.is-dirty]="hasUnsavedChanges()"
             [class.is-sealed]="sealedPulse()"
@@ -288,8 +306,23 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
           <div class="partner-block-head">
             <oc-atelier-emblem kind="keys" [accentColor]="liveAccent()" />
             <div class="partner-copy">
-              <h2>{{ 'settings.spacePartnerTitle' | t }}</h2>
-              <p>{{ 'settings.spacePartnerSub' | t }}</p>
+              <oc-living-text
+                tag="h2"
+                class="partner-heading"
+                variant="display"
+                reveal="curtain"
+                [delayMs]="100"
+                [durationMs]="1350"
+                [text]="'settings.spacePartnerTitle' | t"
+              />
+              <oc-living-text
+                class="partner-sub"
+                variant="body"
+                reveal="ink"
+                [delayMs]="320"
+                [durationMs]="1750"
+                [text]="'settings.spacePartnerSub' | t"
+              />
             </div>
           </div>
           <oc-partner-invitation-panel

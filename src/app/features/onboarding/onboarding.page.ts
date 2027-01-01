@@ -26,6 +26,7 @@ import { MediaDomain, PHOTO_ACCEPT, PhotoUploadController } from '@domains/media
 import { PartnerInvitationPanel } from '@features/invitations/index';
 import { Field, type Option } from '@shared/forms/fields';
 import { PageCurlOverlay, type PageCurlEvent } from '@shared/motion/page-curl';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
 import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
@@ -61,6 +62,7 @@ const CURATED_SWATCHES: readonly string[] = ['#4338CA', '#7C3AED', '#0F766E', '#
     StateView,
     PhotoUploader,
     PageCurlOverlay,
+    ScrollAwaken,
     LivingText,
     OnboardingMirrorPage,
     OnboardingBoundCover,
@@ -73,14 +75,25 @@ const CURATED_SWATCHES: readonly string[] = ['#4338CA', '#7C3AED', '#0F766E', '#
       aria-labelledby="onboarding-heading"
       [style.--book-accent]="swatchColor()"
     >
-      <div class="header-bar">
+      <div class="header-bar" ocScrollAwaken>
         <div class="heading-group">
           <span class="eyebrow">{{ 'onboarding.atelierEyebrow' | t }}</span>
-          <h1 id="onboarding-heading">{{ 'onboarding.title' | t }}</h1>
+          <h1 id="onboarding-heading">
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="curtain"
+              [delayMs]="80"
+              [durationMs]="1350"
+              [text]="'onboarding.title' | t"
+            />
+          </h1>
           <oc-living-text
             class="poetic-whisper"
             variant="handwritten"
             reveal="ink"
+            [delayMs]="280"
+            [durationMs]="1750"
             [replayKey]="created() ? 99 : step()"
             [text]="whisperKey() | t"
           />

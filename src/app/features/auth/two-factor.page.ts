@@ -16,6 +16,7 @@ import { applyFieldErrors, mapApiError } from '@core/http/api-error';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { Field, type Option } from '@shared/forms/fields';
 import { MotionPreferencesService } from '@shared/motion/motion';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, ToastService } from '@shared/ui/feedback';
 import { Segments } from '@shared/ui/selection';
@@ -25,14 +26,32 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
 
 @Component({
   selector: 'oc-two-factor-page',
-  imports: [ReactiveFormsModule, TranslatePipe, Field, Button, NoticeView, Segments],
+  imports: [ReactiveFormsModule, TranslatePipe, Field, LivingText, Button, NoticeView, Segments],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="oc-book-form-page" aria-labelledby="twofa-heading">
       <div class="oc-book-page-header">
         <span class="oc-book-chapter-kicker">{{ 'auth.chapterTwoFactorBadge' | t }}</span>
-        <h1 id="twofa-heading">{{ 'auth.twoFactorTitle' | t }}</h1>
-        <p class="oc-book-lead">{{ 'auth.twoFactorSubtitle' | t }}</p>
+        <h1 id="twofa-heading">
+          <oc-living-text
+            tag="span"
+            variant="inherit"
+            reveal="curtain"
+            [delayMs]="100"
+            [durationMs]="1350"
+            [text]="'auth.twoFactorTitle' | t"
+          />
+        </h1>
+        <p class="oc-book-lead">
+          <oc-living-text
+            tag="span"
+            variant="inherit"
+            reveal="ink"
+            [delayMs]="340"
+            [durationMs]="1750"
+            [text]="'auth.twoFactorSubtitle' | t"
+          />
+        </p>
       </div>
 
       @if (hasInvite()) {

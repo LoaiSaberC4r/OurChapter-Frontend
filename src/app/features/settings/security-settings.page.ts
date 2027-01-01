@@ -23,6 +23,8 @@ import {
 } from '@domains/account/index';
 import { Field } from '@shared/forms/fields';
 import { MotionPreferencesService } from '@shared/motion/motion';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
@@ -86,6 +88,8 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
     LucideCopy,
     LucideDownload,
     Field,
+    ScrollAwaken,
+    LivingText,
     Button,
     NoticeView,
     StateView,
@@ -98,9 +102,27 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
     <div class="settings-page">
       <oc-settings-nav />
 
-      <div class="heading-group">
-        <h1>{{ 'settings.securityTitle' | t }}</h1>
-        <p class="lead">{{ 'settings.securitySubtitle' | t }}</p>
+      <div class="heading-group" ocScrollAwaken>
+        <h1>
+          <oc-living-text
+            tag="span"
+            variant="inherit"
+            reveal="curtain"
+            [delayMs]="80"
+            [durationMs]="1350"
+            [text]="'settings.securityTitle' | t"
+          />
+        </h1>
+        <p class="lead">
+          <oc-living-text
+            tag="span"
+            variant="inherit"
+            reveal="ink"
+            [delayMs]="300"
+            [durationMs]="1800"
+            [text]="'settings.securitySubtitle' | t"
+          />
+        </p>
       </div>
 
       @if (oneTimeCodes().length) {
@@ -160,6 +182,7 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
         />
       } @else if (summary(); as sec) {
         <oc-security-vault-lock
+          ocScrollAwaken
           [summary]="sec"
           [sessions]="sessions()"
           [highlightedSessionId]="highlightedSessionId()"
@@ -177,12 +200,31 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
 
         <section
           id="vault-password"
+          ocScrollAwaken
           class="vault-card oc-stack"
           aria-labelledby="password-section-heading"
         >
           <div class="heading-group">
-            <h2 id="password-section-heading">{{ 'settings.passwordSectionTitle' | t }}</h2>
-            <p class="lead">{{ 'settings.passwordSectionSubtitle' | t }}</p>
+            <h2 id="password-section-heading">
+              <oc-living-text
+                tag="span"
+                variant="inherit"
+                reveal="curtain"
+                [delayMs]="100"
+                [durationMs]="1350"
+                [text]="'settings.passwordSectionTitle' | t"
+              />
+            </h2>
+            <p class="lead">
+              <oc-living-text
+                tag="span"
+                variant="inherit"
+                reveal="ink"
+                [delayMs]="300"
+                [durationMs]="1750"
+                [text]="'settings.passwordSectionSubtitle' | t"
+              />
+            </p>
           </div>
 
           @if (passwordError()) {

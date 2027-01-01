@@ -76,8 +76,26 @@ const THEME_LABELS: Record<BookTheme, MessageKey> = {
       <div class="bk-top" [style.transform]="headerTransform()">
         <header class="bk-header">
           <p class="bk-eyebrow bk-reveal bk-d1">{{ 'common.landingBookEyebrow' | t }}</p>
-          <h2 id="book-heading" class="bk-reveal bk-d2">{{ 'common.landingBookTitle' | t }}</h2>
-          <p class="bk-subtitle bk-reveal bk-d3">{{ 'common.landingBookSubtitle' | t }}</p>
+          <h2 id="book-heading" class="bk-reveal bk-d2">
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="curtain"
+              [delayMs]="120"
+              [durationMs]="1350"
+              [text]="'common.landingBookTitle' | t"
+            />
+          </h2>
+          <p class="bk-subtitle bk-reveal bk-d3">
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="ink"
+              [delayMs]="340"
+              [durationMs]="1800"
+              [text]="'common.landingBookSubtitle' | t"
+            />
+          </p>
         </header>
 
         <div

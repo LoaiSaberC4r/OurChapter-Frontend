@@ -15,6 +15,7 @@ import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { AccountDomain } from '@domains/account/index';
 import { Field } from '@shared/forms/fields';
 import { MotionPreferencesService } from '@shared/motion/motion';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { NoticeView, ToastService } from '@shared/ui/feedback';
 import {
@@ -28,7 +29,7 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
 
 @Component({
   selector: 'oc-reset-page',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, Field, Button, NoticeView],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, Field, LivingText, Button, NoticeView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="oc-book-form-page" aria-labelledby="reset-heading">
@@ -37,9 +38,25 @@ import { authApiMessage, focusFirstInvalid, requiredFieldError } from './auth-he
           {{ (step() === 'request' ? 'auth.chapterForgotBadge' : 'auth.chapterResetBadge') | t }}
         </span>
         <h1 id="reset-heading">
-          {{ (step() === 'request' ? 'auth.resetStepRequest' : 'auth.resetStepConfirm') | t }}
+          <oc-living-text
+            tag="span"
+            variant="inherit"
+            reveal="curtain"
+            [delayMs]="100"
+            [durationMs]="1350"
+            [text]="(step() === 'request' ? 'auth.resetStepRequest' : 'auth.resetStepConfirm') | t"
+          />
         </h1>
-        <p class="oc-book-lead">{{ 'auth.resetSubtitle' | t }}</p>
+        <p class="oc-book-lead">
+          <oc-living-text
+            tag="span"
+            variant="inherit"
+            reveal="ink"
+            [delayMs]="340"
+            [durationMs]="1750"
+            [text]="'auth.resetSubtitle' | t"
+          />
+        </p>
       </div>
 
       @if (infoMessage()) {

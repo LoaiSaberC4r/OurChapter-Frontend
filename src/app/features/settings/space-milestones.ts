@@ -4,6 +4,7 @@ import { LucideSparkles } from '@lucide/angular';
 import { I18n, TranslatePipe, type MessageKey } from '@core/i18n/i18n';
 import { MotionPreferencesService } from '@shared/motion/motion';
 import { Field } from '@shared/forms/fields';
+import { LivingText } from '@shared/typography/living-text';
 import { AtelierEmblem } from './atelier-emblem';
 
 interface MilestoneStar {
@@ -26,7 +27,7 @@ function arcPoint(t: number): { x: string; y: string } {
 
 @Component({
   selector: 'oc-space-milestones',
-  imports: [TranslatePipe, Field, AtelierEmblem, LucideSparkles],
+  imports: [TranslatePipe, Field, LivingText, AtelierEmblem, LucideSparkles],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="milestones-atelier" aria-labelledby="space-milestones-heading">
@@ -34,8 +35,24 @@ function arcPoint(t: number): { x: string; y: string } {
         <div class="head-cluster">
           <oc-atelier-emblem kind="compass" [accentColor]="accentColor()" />
           <div class="head-copy">
-            <h2 id="space-milestones-heading">{{ 'settings.spaceMilestonesTitle' | t }}</h2>
-            <p class="head-sub">{{ 'settings.spaceMilestonesSub' | t }}</p>
+            <oc-living-text
+              tag="h2"
+              headingId="space-milestones-heading"
+              class="milestones-title"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="100"
+              [durationMs]="1350"
+              [text]="'settings.spaceMilestonesTitle' | t"
+            />
+            <oc-living-text
+              class="head-sub"
+              variant="body"
+              reveal="ink"
+              [delayMs]="320"
+              [durationMs]="1750"
+              [text]="'settings.spaceMilestonesSub' | t"
+            />
           </div>
         </div>
         @if (daysTogetherBadge(); as badge) {

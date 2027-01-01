@@ -250,6 +250,23 @@ Every significant design decision **MUST** be recorded here using the standard s
 - **Related References:** [06-SPACE-SETTINGS-EXPERIENCE.md](./experiences/06-SPACE-SETTINGS-EXPERIENCE.md), [05-WORKSPACE-HOME-EXPERIENCE.md](./experiences/05-WORKSPACE-HOME-EXPERIENCE.md), `DD-009`, `DD-011`, `DD-015`, `DD-R01`, `DD-P03`.
 - **Superseded Decision:** Supersedes Phase 01 plain `SpaceSettingsPage` and extends `DD-015` Workspace Header & Home surface direction.
 
+### DD-017 — Permanent Constitutional Rule: Slow Calligraphic Text Writing & Bi-Directional Enter/Exit Scroll Choreography
+- **Date:** 2027-01-01
+- **Status:** `Approved` *(Explicitly mandated by Product Owner during live review of `OC-DESIGN-007` as a permanent rule across all redesigned Mode A experiences and future pages)*
+- **Context:** Live review of `/app/home` and `PartnerInvitationPanel` revealed that fast text transitions (`760ms`) and un-gated off-screen animations left below-the-fold sections feeling static on arrival, and scrolling sections away lacked graceful departure motion.
+- **Decision:** Codify as a permanent OurChapter design law (implemented across `LivingText`, `ScrollAwaken`, global `utilities.scss`, `.agents/rules/ourchapter-ui-experience-guardrails.md`, `05-MOTION-DESIGN-SYSTEM.md`, `06-LIVING-TYPOGRAPHY.md`, and applied across Landing `/`, Auth `/auth/*`, Onboarding `/onboarding`, Profile `/app/settings/profile`, Security `/app/settings/security`, Home `/app/home`, Space Settings `/app/settings/space`, and `PartnerInvitationPanel`):
+  1. Expressive headings, whispers, and narrative descriptions unfold slowly (`1250ms–1850ms`) using Arabic-safe `<oc-living-text>` calligraphic ink-brush writing (with moving golden pen-tip spark) or masked blur-to-focus curtain reveals so users genuinely enjoy watching words appear.
+  2. Below-the-fold sections wait via `[ocScrollAwaken]` until scrolled into view and re-awaken smoothly on both scroll down (`↓`) and scroll up (`↑`).
+  3. Sections leaving the viewport exit with professional receding depth motion (`is-departing-top` / `is-departing-bottom`) without dropping resting opacity below `1` (WCAG 2.2 AA safe) and with complete `prefers-reduced-motion: reduce` parity.
+  4. Normalize invited partner email presentation in `PartnerInvitationPanel` to lowercase inside `<bdi dir="ltr">`.
+- **Rationale:** Establishes OurChapter's signature emotional bond ("watching your story being written live") consistently across the entire redesigned product journey.
+- **Alternatives Considered:** Fast 300–500ms fades (rejected by PO as too fast to feel emotionally written); per-character Arabic DOM splitting (prohibited by Arabic shaping constitution); opacity-0 scroll hiding (rejected to preserve `@axe` WCAG 2.2 AA contrast at every frame).
+- **Scope:** `src/app/shared/typography/living-text.ts`, `src/app/shared/motion/scroll-awaken.ts`, `src/styles/utilities.scss`, `.agents/rules/ourchapter-ui-experience-guardrails.md`, `docs/design/{05,06,13}`, and all redesigned Mode A surfaces (`Landing`, `Auth`, `Onboarding`, `Invitations`, `Profile`, `Security`, `Home`, `Space Settings`).
+- **Impact:** Unifies slow calligraphic text writing and Enter + Exit scroll choreography globally as a permanent workspace standard with `0` new dependencies.
+- **Approval Source:** Product Owner explicit direction on `2027-01-01` ("عايز الموشن ميبقاش سريع يبقى ال user مستمتع وهو بيتكتب كده... الجزء اللى هيختفى برضه هيختفى ب Motion احترافى... طبقها فى كله وخليه قاعدة من ضمن قواعدنا").
+- **Related References:** [05-MOTION-DESIGN-SYSTEM.md](./05-MOTION-DESIGN-SYSTEM.md), [06-LIVING-TYPOGRAPHY.md](./06-LIVING-TYPOGRAPHY.md), `DD-015`, `DD-016`, `DD-P03`.
+- **Superseded Decision:** Extends `DD-015` and `DD-016` motion architecture into a permanent global rule.
+
 ---
 
 ## 3. Rejected Decisions

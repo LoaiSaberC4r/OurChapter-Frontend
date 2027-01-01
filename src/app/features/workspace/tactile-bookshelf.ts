@@ -4,13 +4,22 @@ import { LucideBookOpen, LucidePlus } from '@lucide/angular';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { bookCoverMediaId, type BookSummaryModel } from '@domains/workspace/index';
 import { MotionPreferencesService } from '@shared/motion/motion';
+import { LivingText } from '@shared/typography/living-text';
 import { localPreview } from '@shared/ui/cards';
 import { StateView } from '@shared/ui/feedback';
 import { SanctuaryEmblem } from './sanctuary-emblem';
 
 @Component({
   selector: 'oc-tactile-bookshelf',
-  imports: [RouterLink, TranslatePipe, StateView, SanctuaryEmblem, LucideBookOpen, LucidePlus],
+  imports: [
+    RouterLink,
+    TranslatePipe,
+    LivingText,
+    StateView,
+    SanctuaryEmblem,
+    LucideBookOpen,
+    LucidePlus,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
@@ -24,9 +33,25 @@ import { SanctuaryEmblem } from './sanctuary-emblem';
           <oc-sanctuary-emblem kind="tome" />
           <div class="head-copy">
             <h2 id="recent-books-heading">
-              <a routerLink="/app/books" class="head-link">{{ 'books.library' | t }}</a>
+              <a routerLink="/app/books" class="head-link">
+                <oc-living-text
+                  tag="span"
+                  variant="display"
+                  reveal="curtain"
+                  [delayMs]="100"
+                  [durationMs]="1350"
+                  [text]="'books.library' | t"
+                />
+              </a>
             </h2>
-            <p class="section-sub">{{ 'workspace.booksWhisper' | t }}</p>
+            <oc-living-text
+              class="section-sub"
+              variant="body"
+              reveal="ink"
+              [delayMs]="320"
+              [durationMs]="1750"
+              [text]="'workspace.booksWhisper' | t"
+            />
           </div>
         </div>
         <a routerLink="/app/books" class="twilight-link">

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, output, signal } fro
 import { FormControl } from '@angular/forms';
 import { I18n, TranslatePipe, type MessageKey } from '@core/i18n/i18n';
 import { Field, type Option } from '@shared/forms/fields';
+import { LivingText } from '@shared/typography/living-text';
 import { AtelierEmblem } from './atelier-emblem';
 
 interface ColorOrb {
@@ -20,7 +21,7 @@ const COLOR_ORBS: readonly ColorOrb[] = [
 
 @Component({
   selector: 'oc-space-atmosphere',
-  imports: [TranslatePipe, Field, AtelierEmblem],
+  imports: [TranslatePipe, Field, LivingText, AtelierEmblem],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="workshop-grid">
@@ -29,8 +30,24 @@ const COLOR_ORBS: readonly ColorOrb[] = [
         <div class="card-head">
           <oc-atelier-emblem kind="quill" [active]="typing()" [accentColor]="accentColor()" />
           <div class="head-copy">
-            <h2 id="space-manuscript-heading">{{ 'settings.spaceManuscriptTitle' | t }}</h2>
-            <p class="head-sub">{{ 'settings.spaceManuscriptSub' | t }}</p>
+            <oc-living-text
+              tag="h2"
+              headingId="space-manuscript-heading"
+              class="card-title"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="100"
+              [durationMs]="1350"
+              [text]="'settings.spaceManuscriptTitle' | t"
+            />
+            <oc-living-text
+              class="head-sub"
+              variant="body"
+              reveal="ink"
+              [delayMs]="320"
+              [durationMs]="1750"
+              [text]="'settings.spaceManuscriptSub' | t"
+            />
           </div>
         </div>
 
@@ -71,8 +88,24 @@ const COLOR_ORBS: readonly ColorOrb[] = [
         <div class="card-head">
           <oc-atelier-emblem kind="prism" [accentColor]="accentColor()" />
           <div class="head-copy">
-            <h2 id="space-atmosphere-heading">{{ 'settings.spaceAtmosphereTitle' | t }}</h2>
-            <p class="head-sub">{{ 'settings.spaceAtmosphereSub' | t }}</p>
+            <oc-living-text
+              tag="h2"
+              headingId="space-atmosphere-heading"
+              class="card-title"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="180"
+              [durationMs]="1350"
+              [text]="'settings.spaceAtmosphereTitle' | t"
+            />
+            <oc-living-text
+              class="head-sub"
+              variant="body"
+              reveal="ink"
+              [delayMs]="400"
+              [durationMs]="1750"
+              [text]="'settings.spaceAtmosphereSub' | t"
+            />
           </div>
         </div>
 

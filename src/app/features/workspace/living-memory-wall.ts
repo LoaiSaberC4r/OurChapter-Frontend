@@ -54,8 +54,24 @@ import { SanctuaryEmblem } from './sanctuary-emblem';
         <div class="head-cluster">
           <oc-sanctuary-emblem kind="aperture" />
           <div class="head-titles">
-            <h2 id="recent-memories-heading">{{ 'workspace.recentMemoriesTitle' | t }}</h2>
-            <p class="wall-sub">{{ 'workspace.recentMemoriesWhisper' | t }}</p>
+            <oc-living-text
+              tag="h2"
+              headingId="recent-memories-heading"
+              class="section-title"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="100"
+              [durationMs]="1350"
+              [text]="'workspace.recentMemoriesTitle' | t"
+            />
+            <oc-living-text
+              class="wall-sub"
+              variant="body"
+              reveal="ink"
+              [delayMs]="320"
+              [durationMs]="1750"
+              [text]="'workspace.recentMemoriesWhisper' | t"
+            />
           </div>
         </div>
         <a routerLink="/app/memories" class="twilight-link">
@@ -166,6 +182,8 @@ import { SanctuaryEmblem } from './sanctuary-emblem';
                         tag="span"
                         variant="cinematic"
                         reveal="ink"
+                        [delayMs]="180"
+                        [durationMs]="1550"
                         [replayKey]="replayTick()"
                         [text]="item.title"
                       />
