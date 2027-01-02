@@ -231,5 +231,8 @@
   "spaceSaveDirtyHint": "لديك تعديلات جاهزة للختم والحفظ",
   "spaceSavedSeal": "تم الختم والحفظ بنجاح",
   "spaceUnnamedPreview": "اسم مساحتكما",
-  "spaceStoryPreviewEmpty": "حكايتكما ستنبض هنا بمجرد كتابتها…"
+  "spaceStoryPreviewEmpty": "حكايتكما ستنبض هنا بمجرد كتابتها…",
+  "profileIdentityTitle": "هويتك وتفضيلاتك الشخصية",
+  "profileIdentitySub": "حدّث اسمك ولغة الحساب ومنطقتك الزمنية فتتغيّر سماء مرصدك مباشرة.",
+  "securityWhisper": "ثلاث حلقاتٍ من النور تحرس باب ذكرياتكما بهدوء وثقة"
 }

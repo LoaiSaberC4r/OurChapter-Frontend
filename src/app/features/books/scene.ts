@@ -20,6 +20,24 @@ import { finalize, map, type Observable, of, shareReplay } from 'rxjs';
 import { LucideMail, LucideHeadphones, LucideVideo, LucideImageOff } from '@lucide/angular';
 import type { Canvas, Item } from './model';
 
+export type TransformHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate';
+
+export function resolveCanvasFont(font?: string | null): string {
+  switch (font) {
+    case 'serif':
+      return "'Amiri', 'Lora Variable', Georgia, serif";
+    case 'monospace':
+      return "ui-monospace, 'Cascadia Mono', Consolas, monospace";
+    case 'sans-serif':
+    case null:
+    case undefined:
+    case '':
+      return "'Tajawal', 'Noto Sans Arabic Variable', 'Inter Variable', sans-serif";
+    default:
+      return font;
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class QrImageCache {
   private readonly api = inject(ApiClient);
@@ -173,70 +191,102 @@ export class Cover {
     [style.aspect-ratio]="page().width + '/' + page().height"
     [style.background-color]="page().background || '#fff'"
   >
-    @for (e of layers(); track e.id) {
-      @if (
-        !e.style?.hidden &&
-        (!printing() ||
-          (e.print !== false &&
-            (e.kind !== 'qr' || codes()) &&
-            (e.kind !== 'note' || e.printFallback)))
-      ) {
-        <div
-          class="item"
-          [attr.data-kind]="e.kind"
-          [attr.data-icon]="e.icon"
-          [class.selected]="selected().includes(e.id)"
-          [class.remote]="remote() === e.id"
-          [ngStyle]="geometry(e)"
-          [attr.dir]="e.style?.direction || 'auto'"
-          [attr.data-item]="e.id"
-          [style.animation-name]="interactive() && e.animation ? 'bk-' + e.animation : 'none'"
-          [style.animation-duration.s]="e.style?.seconds ?? 1"
-        >
-          @if (e.media && (e.kind === 'photo' || e.kind === 'video')) {
-            <oc-private-image
-              [id]="e.media"
-              [fit]="e.style?.fit ?? 'contain'"
-              [origin]="origin(e)"
-              [zoom]="e.style?.zoom ?? 1"
-            />
-          } @else if (e.qr) {
-            <oc-private-image
-              [id]="e.qr"
-              [qr]="true"
-              [refresh]="qrVersions()[e.qr] ?? 0"
-              fit="contain"
-            />
-          } @else if (e.kind === 'note' && !printing()) {
-            <svg lucideMail aria-hidden="true"></svg>
-          } @else if (e.kind === 'audio') {
-            <svg lucideHeadphones aria-hidden="true"></svg>
-          } @else if (e.kind === 'sticker' || e.kind === 'decoration') {
-            <span>{{ e.icon === 'heart' ? '♥' : e.icon === 'star' ? '★' : e.text || '❧' }}</span>
-          } @else if (e.kind !== 'shape' && e.kind !== 'frame') {
-            <span>{{ printing() ? (e.printFallback ?? e.text) : e.text }}</span>
-          }
-          @if (interactive() && ['note', 'video', 'audio', 'qr'].includes(e.kind)) {
-            <button
-              class="play"
-              [attr.aria-label]="'books.' + e.kind | t"
-              (click)="activate.emit(e)"
-            >
-              @if (e.kind === 'video') {
-                <svg lucideVideo></svg>
-              }
-            </button>
-          }
-          @if (edit()) {
-            <button
-              class="hit"
-              [attr.aria-label]="'books.' + e.kind | t"
-              (pointerdown)="grip.emit({ e, event: $event })"
-              (click)="pick.emit(e)"
-            ></button>
-          }
-        </div>
+    <div class="paper-clip">
+      @for (e of layers(); track e.id) {
+        @if (
+          !e.style?.hidden &&
+          (!printing() ||
+            (e.print !== false &&
+              (e.kind !== 'qr' || codes()) &&
+              (e.kind !== 'note' || e.printFallback)))
+        ) {
+          <div
+            class="item"
+            [attr.data-kind]="e.kind"
+            [attr.data-icon]="e.icon"
+            [class.selected]="selected().includes(e.id)"
+            [class.remote]="remote() === e.id"
+            [ngStyle]="geometry(e)"
+            [attr.dir]="e.style?.direction || 'auto'"
+            [attr.data-item]="e.id"
+            [style.animation-name]="interactive() && e.animation ? 'bk-' + e.animation : 'none'"
+            [style.animation-duration.s]="e.style?.seconds ?? 1"
+          >
+            @if (e.media && (e.kind === 'photo' || e.kind === 'video')) {
+              <oc-private-image
+                [id]="e.media"
+                [fit]="e.style?.fit ?? 'contain'"
+                [origin]="origin(e)"
+                [zoom]="e.style?.zoom ?? 1"
+              />
+            } @else if (e.qr) {
+              <oc-private-image
+                [id]="e.qr"
+                [qr]="true"
+                [refresh]="qrVersions()[e.qr] ?? 0"
+                fit="contain"
+              />
+            } @else if (e.kind === 'note' && !printing()) {
+              <svg lucideMail aria-hidden="true"></svg>
+            } @else if (e.kind === 'audio') {
+              <svg lucideHeadphones aria-hidden="true"></svg>
+            } @else if (e.kind === 'sticker' || e.kind === 'decoration') {
+              <span>{{ e.icon === 'heart' ? '♥' : e.icon === 'star' ? '★' : e.text || '❧' }}</span>
+            } @else if (e.kind !== 'shape' && e.kind !== 'frame') {
+              <span>{{ printing() ? (e.printFallback ?? e.text) : e.text }}</span>
+            }
+            @if (interactive() && ['note', 'video', 'audio', 'qr'].includes(e.kind)) {
+              <button
+                class="play"
+                [attr.aria-label]="'books.' + e.kind | t"
+                (click)="activate.emit(e)"
+              >
+                @if (e.kind === 'video') {
+                  <svg lucideVideo></svg>
+                }
+              </button>
+            }
+            @if (edit()) {
+              <button
+                class="hit"
+                [attr.aria-label]="'books.' + e.kind | t"
+                (pointerdown)="grip.emit({ e, event: $event })"
+                (click)="pick.emit(e)"
+                (dblclick)="doubleTap.emit(e)"
+              ></button>
+            }
+          </div>
+        }
       }
+    </div>
+    @if (edit() && activeHandleTarget(); as active) {
+      <div class="transform-overlay" [ngStyle]="overlayGeometry(active)">
+        @if (transformLabel(); as badge) {
+          <span class="transform-badge" aria-hidden="true">{{ badge }}</span>
+        }
+        @for (h of resizeHandles; track h) {
+          <button
+            type="button"
+            class="t-handle"
+            [class]="'t-handle h-' + h"
+            [attr.data-handle]="h"
+            [attr.aria-label]="'books.resizeHandle' | t"
+            (pointerdown)="onHandleDown(active, h, $event)"
+          ></button>
+        }
+        @if (active.kind !== 'qr') {
+          <span class="rotate-stem" aria-hidden="true"></span>
+          <button
+            type="button"
+            class="t-handle h-rotate"
+            data-handle="rotate"
+            [attr.aria-label]="'books.rotation' | t"
+            (pointerdown)="onHandleDown(active, 'rotate', $event)"
+          >
+            ↻
+          </button>
+        }
+      </div>
     }
   </div>`,
   styles: `
@@ -248,10 +298,14 @@ export class Cover {
     }
     .paper {
       position: relative;
-      overflow: hidden;
       box-shadow: 0 3px 10px #321b1226;
       isolation: isolate;
       user-select: none;
+    }
+    .paper-clip {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
     }
     .item {
       position: absolute;
@@ -288,8 +342,136 @@ export class Cover {
       outline-offset: -3px;
     }
     .item.selected {
-      outline: 2px solid #794b36;
+      outline: 2px solid #4f46e5;
       outline-offset: -2px;
+    }
+    [data-kind='text'],
+    [data-kind='date'],
+    [data-kind='note'] {
+      padding-inline: 0.45cqw;
+    }
+    .transform-overlay {
+      position: absolute;
+      pointer-events: none;
+      transform-origin: center;
+      z-index: 20;
+      border: 2px solid #4f46e5;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.72);
+    }
+    .transform-badge {
+      position: absolute;
+      inset-block-start: -34px;
+      inset-inline-start: 50%;
+      transform: translateX(-50%);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #140f30;
+      color: #fde68a;
+      border: 1px solid rgba(253, 230, 138, 0.55);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(4, 2, 18, 0.5);
+    }
+    .t-handle {
+      position: absolute;
+      pointer-events: auto;
+      padding: 0;
+      min-block-size: 0;
+      min-inline-size: 0;
+      inline-size: 14px;
+      block-size: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2.5px solid #4f46e5;
+      box-shadow: 0 2px 6px rgba(14, 10, 36, 0.45);
+      touch-action: none;
+      transform: translate(-50%, -50%);
+    }
+    .t-handle:hover,
+    .t-handle:focus-visible {
+      background: #fde68a;
+      border-color: #312e81;
+    }
+    .h-nw {
+      left: 0;
+      top: 0;
+      cursor: nwse-resize;
+    }
+    .h-n {
+      left: 50%;
+      top: 0;
+      inline-size: 20px;
+      block-size: 9px;
+      border-radius: 999px;
+      cursor: ns-resize;
+    }
+    .h-ne {
+      left: 100%;
+      top: 0;
+      cursor: nesw-resize;
+    }
+    .h-e {
+      left: 100%;
+      top: 50%;
+      inline-size: 9px;
+      block-size: 20px;
+      border-radius: 999px;
+      cursor: ew-resize;
+    }
+    .h-se {
+      left: 100%;
+      top: 100%;
+      cursor: nwse-resize;
+    }
+    .h-s {
+      left: 50%;
+      top: 100%;
+      inline-size: 20px;
+      block-size: 9px;
+      border-radius: 999px;
+      cursor: ns-resize;
+    }
+    .h-sw {
+      left: 0;
+      top: 100%;
+      cursor: nesw-resize;
+    }
+    .h-w {
+      left: 0;
+      top: 50%;
+      inline-size: 9px;
+      block-size: 20px;
+      border-radius: 999px;
+      cursor: ew-resize;
+    }
+    .rotate-stem {
+      position: absolute;
+      left: 50%;
+      top: -24px;
+      inline-size: 2px;
+      block-size: 24px;
+      background: #4f46e5;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+    .h-rotate {
+      left: 50%;
+      top: -28px;
+      inline-size: 26px;
+      block-size: 26px;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #181436;
+      background: #fde68a;
+      border: 2px solid #4f46e5;
+      cursor: grab;
+    }
+    .h-rotate:active {
+      cursor: grabbing;
     }
     .item.remote {
       outline: 2px solid #7837ba;
@@ -327,7 +509,7 @@ export class Cover {
       stroke-width: 1.4;
     }
     .play svg {
-      background: #24150fab;
+      background: rgba(14, 10, 36, 0.82);
       color: white;
       padding: 2%;
       border-radius: 50%;
@@ -346,9 +528,45 @@ export class Scene {
   readonly printing = input(false);
   readonly codes = input(true);
   readonly qrVersions = input<Readonly<Record<string, number>>>({});
+  readonly transformLabel = input<string | null>(null);
   readonly pick = output<Item>();
   readonly activate = output<Item>();
   readonly grip = output<{ e: Item; event: PointerEvent }>();
+  readonly handleDown = output<{ e: Item; handle: TransformHandle; event: PointerEvent }>();
+  readonly doubleTap = output<Item>();
+  readonly resizeHandles: readonly Exclude<TransformHandle, 'rotate'>[] = [
+    'nw',
+    'n',
+    'ne',
+    'e',
+    'se',
+    's',
+    'sw',
+    'w',
+  ];
+  readonly activeHandleTarget = computed(() => {
+    const sel = this.selected();
+    if (sel.length !== 1) return null;
+    const item = this.page().elements.find((x) => x.id === sel[0]);
+    if (!item || item.style?.locked || item.style?.hidden || item.panorama) return null;
+    return item;
+  });
+  onHandleDown(e: Item, handle: TransformHandle, event: PointerEvent) {
+    event.stopPropagation();
+    event.preventDefault();
+    this.handleDown.emit({ e, handle, event });
+  }
+  overlayGeometry(e: Item) {
+    const w = +this.page().width,
+      h = +this.page().height;
+    return {
+      left: (+e.x / w) * 100 + '%',
+      top: (+e.y / h) * 100 + '%',
+      width: (+e.width / w) * 100 + '%',
+      height: (+e.height / h) * 100 + '%',
+      transform: 'rotate(' + (e.rotation ?? 0) + 'deg)',
+    };
+  }
   origin(e: Item) {
     return Number(e.style?.panX ?? 0.5) * 100 + '% ' + Number(e.style?.panY ?? 0.5) * 100 + '%';
   }
@@ -375,7 +593,7 @@ export class Scene {
       'border-radius': s?.radius ? unit(s.radius) : null,
       'box-shadow': s?.shadow ? '0 .48cqw 1.43cqw #0003' : null,
       color: e.color ?? '#111',
-      'font-family': e.font ?? 'sans-serif',
+      'font-family': resolveCanvasFont(e.font),
       'font-size': unit(e.fontSize ?? 18),
       'font-weight': e.bold ? 'bold' : 'normal',
       'font-style': e.italic ? 'italic' : 'normal',

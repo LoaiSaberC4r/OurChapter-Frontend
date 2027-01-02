@@ -207,7 +207,7 @@ import { present, element, type Canvas, type Item, type Schema } from './model';
       align-items: start;
     }
     .qr-preview-col {
-      background: var(--bk-paper);
+      background: var(--bk-stage);
       place-items: center;
       text-align: center;
     }
@@ -217,9 +217,13 @@ import { present, element, type Canvas, type Item, type Schema } from './model';
       gap: 10px;
       padding: 16px;
       background: #ffffff;
+      color: #181436;
       border-radius: 12px;
       border: 1px solid var(--bk-line);
       inline-size: 100%;
+    }
+    .qr-stage small {
+      color: #47416a;
     }
     .qr-bitmap,
     .qr-draft-svg {
@@ -418,8 +422,13 @@ export class QrDesigner extends Surface {
       'scan',
     );
   }
-  modify() {
-    if (confirm(this.i.t('books.retargetHint')))
+  async modify() {
+    const ok = await this.dialog.confirm({
+      title: this.i.t('books.retarget'),
+      message: this.i.t('books.retargetHint'),
+      confirmLabel: this.i.t('books.retarget'),
+    });
+    if (ok && !this.inactive() && this.existing() && this.ref())
       this.io.write(
         this.api.request('PUT /api/v1/qr/{id}', {
           path: { id: present(this.existing()) },
@@ -428,8 +437,14 @@ export class QrDesigner extends Surface {
         () => this.finished.emit({ id: present(this.existing()), revoked: false }),
       );
   }
-  revoke() {
-    if (confirm(this.i.t('books.revokeHint')))
+  async revoke() {
+    const ok = await this.dialog.confirm({
+      title: this.i.t('books.revoke'),
+      message: this.i.t('books.revokeHint'),
+      confirmLabel: this.i.t('books.revoke'),
+      danger: true,
+    });
+    if (ok && !this.inactive() && this.existing())
       this.io.write(
         this.api.request('DELETE /api/v1/qr/{id}', { path: { id: present(this.existing()) } }),
         () => this.finished.emit({ id: present(this.existing()), revoked: true }),

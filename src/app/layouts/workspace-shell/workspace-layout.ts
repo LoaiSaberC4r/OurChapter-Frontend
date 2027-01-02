@@ -177,17 +177,11 @@ export class WorkspaceLayout implements OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly currentUrl = signal(this.router.url);
-  protected readonly topBarOnly = computed(() => this.currentUrl().startsWith('/app/books'));
-  protected readonly twilight = computed(() => {
+  protected readonly topBarOnly = computed(() => {
     const clean = this.currentUrl().split(/[?#]/)[0] ?? '';
-    return (
-      clean === '/app/home' ||
-      clean === '/app/settings/space' ||
-      clean === '/app/memories' ||
-      clean === '/app/categories' ||
-      clean === '/app/media'
-    );
+    return clean.startsWith('/app/books/');
   });
+  protected readonly twilight = computed(() => true);
   protected readonly bootstrap = this.session.bootstrapState;
   protected readonly photoUrl = signal('');
   private photoSub?: Subscription;

@@ -136,7 +136,7 @@ export class Playback {
     video {
       block-size: 100%;
       border-radius: 10px;
-      background: #1d100c;
+      background: #090617;
     }
     audio {
       min-inline-size: 180px;
@@ -146,8 +146,8 @@ export class Playback {
       gap: 10px;
       padding: 12px;
       border-radius: 12px;
-      background: var(--bk-paper, #fff5e3);
-      border: 1px solid var(--bk-line, #ded3c8);
+      background: var(--bk-panel, #171236);
+      border: 1px solid var(--bk-line, rgba(199, 210, 254, 0.22));
     }
     .wave-bars {
       display: flex;
@@ -159,8 +159,8 @@ export class Playback {
     .wave-bars span {
       inline-size: 4px;
       border-radius: 999px;
-      background: var(--bk-primary, #794b36);
-      opacity: 0.72;
+      background: linear-gradient(180deg, #fde68a, #7c3aed);
+      opacity: 0.9;
     }
   `,
 })

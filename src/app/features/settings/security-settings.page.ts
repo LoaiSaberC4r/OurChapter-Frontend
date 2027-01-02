@@ -34,6 +34,7 @@ import {
   normalizeCode,
   passwordLengthValidator,
 } from '@shared/utils/validators';
+import { SecurityEmblem } from './security-emblem';
 import { SecurityVaultLock, type VaultSectionId } from './security-vault-lock';
 import { SettingsNav } from './settings-nav';
 
@@ -96,34 +97,46 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
     Modal,
     SettingsNav,
     SecurityVaultLock,
+    SecurityEmblem,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="settings-page">
-      <oc-settings-nav />
+    <div class="settings-page" data-testid="security-settings-page">
+      <oc-settings-nav [twilight]="true" />
 
-      <div class="heading-group" ocScrollAwaken>
-        <h1>
+      <header class="sanctuary-header" ocScrollAwaken>
+        <oc-security-emblem kind="vault" [active]="!!busyAction()" />
+        <div class="heading-group">
           <oc-living-text
-            tag="span"
-            variant="inherit"
-            reveal="curtain"
-            [delayMs]="80"
-            [durationMs]="1350"
-            [text]="'settings.securityTitle' | t"
-          />
-        </h1>
-        <p class="lead">
-          <oc-living-text
-            tag="span"
-            variant="inherit"
+            class="security-whisper"
+            variant="handwritten"
             reveal="ink"
-            [delayMs]="300"
-            [durationMs]="1800"
-            [text]="'settings.securitySubtitle' | t"
+            [delayMs]="80"
+            [durationMs]="1650"
+            [text]="'settings.securityWhisper' | t"
           />
-        </p>
-      </div>
+          <h1>
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="curtain"
+              [delayMs]="220"
+              [durationMs]="1350"
+              [text]="'settings.securityTitle' | t"
+            />
+          </h1>
+          <p class="lead">
+            <oc-living-text
+              tag="span"
+              variant="inherit"
+              reveal="rise"
+              [delayMs]="380"
+              [durationMs]="1250"
+              [text]="'settings.securitySubtitle' | t"
+            />
+          </p>
+        </div>
+      </header>
 
       @if (oneTimeCodes().length) {
         <section
@@ -204,27 +217,30 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
           class="vault-card oc-stack"
           aria-labelledby="password-section-heading"
         >
-          <div class="heading-group">
-            <h2 id="password-section-heading">
-              <oc-living-text
-                tag="span"
-                variant="inherit"
-                reveal="curtain"
-                [delayMs]="100"
-                [durationMs]="1350"
-                [text]="'settings.passwordSectionTitle' | t"
-              />
-            </h2>
-            <p class="lead">
-              <oc-living-text
-                tag="span"
-                variant="inherit"
-                reveal="ink"
-                [delayMs]="300"
-                [durationMs]="1750"
-                [text]="'settings.passwordSectionSubtitle' | t"
-              />
-            </p>
+          <div class="section-head">
+            <oc-security-emblem kind="password" [active]="busyAction() === 'password'" />
+            <div class="heading-group">
+              <h2 id="password-section-heading">
+                <oc-living-text
+                  tag="span"
+                  variant="inherit"
+                  reveal="curtain"
+                  [delayMs]="100"
+                  [durationMs]="1350"
+                  [text]="'settings.passwordSectionTitle' | t"
+                />
+              </h2>
+              <p class="lead">
+                <oc-living-text
+                  tag="span"
+                  variant="inherit"
+                  reveal="ink"
+                  [delayMs]="260"
+                  [durationMs]="1650"
+                  [text]="'settings.passwordSectionSubtitle' | t"
+                />
+              </p>
+            </div>
           </div>
 
           @if (passwordError()) {
@@ -306,10 +322,39 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
           </form>
         </section>
 
-        <section id="vault-totp" class="vault-card oc-stack" aria-labelledby="totp-section-heading">
-          <div class="heading-group">
-            <h2 id="totp-section-heading">{{ 'settings.totpSectionTitle' | t }}</h2>
-            <p class="lead">{{ 'settings.totpSectionSubtitle' | t }}</p>
+        <section
+          id="vault-totp"
+          ocScrollAwaken
+          class="vault-card oc-stack"
+          aria-labelledby="totp-section-heading"
+        >
+          <div class="section-head">
+            <oc-security-emblem
+              kind="totp"
+              [active]="busyAction() === 'setup' || busyAction() === 'enable'"
+            />
+            <div class="heading-group">
+              <h2 id="totp-section-heading">
+                <oc-living-text
+                  tag="span"
+                  variant="inherit"
+                  reveal="curtain"
+                  [delayMs]="100"
+                  [durationMs]="1350"
+                  [text]="'settings.totpSectionTitle' | t"
+                />
+              </h2>
+              <p class="lead">
+                <oc-living-text
+                  tag="span"
+                  variant="inherit"
+                  reveal="ink"
+                  [delayMs]="260"
+                  [durationMs]="1650"
+                  [text]="'settings.totpSectionSubtitle' | t"
+                />
+              </p>
+            </div>
           </div>
 
           @if (totpMessage()) {
@@ -567,14 +612,36 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
 
         <section
           id="vault-sessions"
+          ocScrollAwaken
           class="vault-card oc-stack"
           aria-labelledby="sessions-section-heading"
           data-testid="sessions-section"
         >
           <div class="oc-row oc-between">
-            <div class="heading-group">
-              <h2 id="sessions-section-heading">{{ 'settings.sessionsTitle' | t }}</h2>
-              <p class="lead">{{ 'settings.sessionsSubtitle' | t }}</p>
+            <div class="section-head">
+              <oc-security-emblem kind="devices" [active]="refreshingSessions()" />
+              <div class="heading-group">
+                <h2 id="sessions-section-heading">
+                  <oc-living-text
+                    tag="span"
+                    variant="inherit"
+                    reveal="curtain"
+                    [delayMs]="100"
+                    [durationMs]="1350"
+                    [text]="'settings.sessionsTitle' | t"
+                  />
+                </h2>
+                <p class="lead">
+                  <oc-living-text
+                    tag="span"
+                    variant="inherit"
+                    reveal="ink"
+                    [delayMs]="260"
+                    [durationMs]="1650"
+                    [text]="'settings.sessionsSubtitle' | t"
+                  />
+                </p>
+              </div>
             </div>
             <button
               ocButton
@@ -667,13 +734,35 @@ const SIGNAL_KEYS: Readonly<Record<string, MessageKey>> = {
 
         <section
           id="vault-history"
+          ocScrollAwaken
           class="vault-card oc-stack"
           aria-labelledby="history-section-heading"
           data-testid="security-history"
         >
-          <div class="heading-group">
-            <h2 id="history-section-heading">{{ 'settings.historyTitle' | t }}</h2>
-            <p class="lead">{{ 'settings.historySubtitle' | t }}</p>
+          <div class="section-head">
+            <oc-security-emblem kind="ledger" />
+            <div class="heading-group">
+              <h2 id="history-section-heading">
+                <oc-living-text
+                  tag="span"
+                  variant="inherit"
+                  reveal="curtain"
+                  [delayMs]="100"
+                  [durationMs]="1350"
+                  [text]="'settings.historyTitle' | t"
+                />
+              </h2>
+              <p class="lead">
+                <oc-living-text
+                  tag="span"
+                  variant="inherit"
+                  reveal="ink"
+                  [delayMs]="260"
+                  [durationMs]="1650"
+                  [text]="'settings.historySubtitle' | t"
+                />
+              </p>
+            </div>
           </div>
 
           @if (history().length) {

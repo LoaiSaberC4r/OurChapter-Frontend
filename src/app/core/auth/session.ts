@@ -1,4 +1,5 @@
-import { computed, Injectable, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { computed, DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { I18n } from '@core/i18n/i18n';
 import type { ApiOutput } from '@core/http/api-client';
 import { UploadCheckpointStore } from '@core/media-transport/upload-checkpoints';
@@ -86,6 +87,7 @@ function pair(value: unknown) {
     sessionId: value.sessionId,
     accessToken: value.accessToken,
     refreshToken: value.refreshToken,
+    expiresAt: Date.parse(value.expires),
   };
 }
 
@@ -99,6 +101,8 @@ export class SessionCoordinator {
   private readonly lifecycle = inject(Lifecycle);
   private readonly i18n = inject(I18n);
   private readonly checkpoints = inject(UploadCheckpointStore);
+  private readonly doc = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly phase = signal<AuthState>('initializing');
   readonly state = this.phase.asReadonly();
@@ -165,12 +169,59 @@ export class SessionCoordinator {
   private revision = 0;
   private lease?: Lease;
   private credential?: string;
+  private expiresAt = 0;
+  private refreshTimer?: ReturnType<typeof setTimeout>;
   private bus?: Cooperation;
   private flight?: Promise<boolean>;
   private checks?: Promise<boolean>;
 
+  private static readonly REFRESH_LEAD_MS = 90_000;
+  private static readonly MAX_TIMER_MS = 2_147_483_647;
+
   constructor() {
     this.phase.set('anonymous');
+    const onVisible = () => {
+      if (this.doc.visibilityState !== 'visible') return;
+      if (!this.lease || !this.credential || !this.expiresAt) return;
+      if (this.expiresAt - Date.now() <= SessionCoordinator.REFRESH_LEAD_MS) {
+        void this.refresh(this.generation());
+      }
+    };
+    this.doc.addEventListener('visibilitychange', onVisible);
+    this.destroyRef.onDestroy(() => {
+      this.doc.removeEventListener('visibilitychange', onVisible);
+      this.stopProactiveRefresh();
+    });
+  }
+
+  private stopProactiveRefresh() {
+    if (this.refreshTimer !== undefined) {
+      clearTimeout(this.refreshTimer);
+      this.refreshTimer = undefined;
+    }
+  }
+
+  private scheduleProactiveRefresh(expiresAt: number) {
+    this.stopProactiveRefresh();
+    this.expiresAt = expiresAt;
+    if (!this.credential || !Number.isFinite(expiresAt) || expiresAt <= 0) return;
+    const remaining = expiresAt - Date.now();
+    if (remaining <= 0) return;
+    // Schedule silent rotation strictly in memory (~90s before expiry, or halfway for very short tokens).
+    const lead = Math.min(SessionCoordinator.REFRESH_LEAD_MS, Math.floor(remaining * 0.4));
+    const delay = Math.min(Math.max(1_000, remaining - lead), SessionCoordinator.MAX_TIMER_MS);
+    const stamp = this.identity;
+    const gen = this.generation();
+    this.refreshTimer = setTimeout(() => {
+      this.refreshTimer = undefined;
+      if (stamp !== this.identity || !this.lease || !this.credential) return;
+      if (this.expiresAt - Date.now() > SessionCoordinator.REFRESH_LEAD_MS + 5_000) {
+        // Re-arm for long-lived tokens that exceeded the 32-bit timer cap.
+        this.scheduleProactiveRefresh(this.expiresAt);
+        return;
+      }
+      void this.refresh(gen);
+    }, delay);
   }
 
   accessToken() {
@@ -223,17 +274,24 @@ export class SessionCoordinator {
     this.localeSnapshot.set(null);
   }
 
-  private install(lease: Lease, credential?: string) {
+  private install(lease: Lease, credential?: string, expiresAt = 0) {
     this.lease = lease;
     this.credential = credential;
     this.activeSessionId.set(lease.sessionId);
     this.serial.update((n) => n + 1);
     this.phase.set('authenticated');
+    if (credential && expiresAt > 0) this.scheduleProactiveRefresh(expiresAt);
+    else {
+      this.stopProactiveRefresh();
+      this.expiresAt = 0;
+    }
   }
 
   private clear(state: AuthState, notify = true) {
     this.identity++;
     this.revision++;
+    this.stopProactiveRefresh();
+    this.expiresAt = 0;
     this.bus?.close(notify);
     this.bus = undefined;
     this.lease = undefined;
@@ -276,6 +334,7 @@ export class SessionCoordinator {
       this.install(
         { accessToken: value.accessToken, sessionId: value.sessionId, version: 0 },
         value.refreshToken,
+        value.expiresAt,
       );
       if (available()) {
         const bus = new Cooperation(
@@ -330,6 +389,7 @@ export class SessionCoordinator {
       try {
         let next: Lease | null;
         let secret: string | undefined;
+        let nextExpires = 0;
         if (this.credential) {
           const result = pair(await this.api.refresh(this.credential));
           next = {
@@ -338,11 +398,12 @@ export class SessionCoordinator {
             version: old.version + 1,
           };
           secret = result.refreshToken;
+          nextExpires = result.expiresAt;
         } else next = (await this.bus?.request(old.version)) ?? null;
         if (stamp !== this.identity) return false;
         if (!next || next.sessionId !== old.sessionId || next.version <= old.version)
           throw new Error('auth.uncertain');
-        this.install(next, secret);
+        this.install(next, secret, nextExpires);
         return true;
       } catch {
         if (stamp === this.identity) this.expire();

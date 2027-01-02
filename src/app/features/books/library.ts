@@ -1,10 +1,18 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  LucidePlus,
   LucideBookOpen,
   LucideLayoutGrid,
   LucideList,
+  LucidePlus,
   LucideRefreshCw,
 } from '@lucide/angular';
 import { switchMap, timer } from 'rxjs';
@@ -12,67 +20,154 @@ import { FeatureAvailabilityService } from '@core/features/feature-availability'
 import { TranslatePipe } from '@core/i18n/i18n';
 import { LiveResource } from '@core/realtime/live-resource';
 import { MemoriesDomain, type MemoryCardModel } from '@domains/memories/index';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
+import { StateView } from '@shared/ui/feedback';
 import { Surface } from './base';
-import { Cover } from './scene';
+import { LibraryEmblem } from './library-emblem';
 import type { Schema } from './model';
+import { Cover } from './scene';
+
 @Component({
   selector: 'oc-library',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
     TranslatePipe,
     Cover,
+    ScrollAwaken,
+    LivingText,
+    StateView,
+    LibraryEmblem,
     LucidePlus,
     LucideBookOpen,
     LucideLayoutGrid,
     LucideList,
     LucideRefreshCw,
   ],
+  styleUrl: './library.scss',
   template: `@if (!inactive()) {
-    <section class="bookspace stack">
-      <header class="row split">
-        <h1>{{ 'books.library' | t }}</h1>
-        <a class="primary" routerLink="new"><svg lucidePlus></svg>{{ 'books.create' | t }}</a>
+    <section class="twilight-library" data-testid="books-library-page">
+      <header class="sanctuary-header" ocScrollAwaken>
+        <div class="header-identity">
+          <oc-library-emblem kind="library" [active]="io.loading()" />
+          <div class="heading-group">
+            <oc-living-text
+              class="whisper-line"
+              variant="handwritten"
+              reveal="ink"
+              [durationMs]="1600"
+              [text]="'books.libraryWhisper' | t"
+            />
+            <oc-living-text
+              tag="h1"
+              class="page-title-living"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="180"
+              [durationMs]="1350"
+              [text]="'books.library' | t"
+            />
+            <oc-living-text
+              class="lead-living"
+              variant="body"
+              reveal="rise"
+              [delayMs]="340"
+              [durationMs]="1200"
+              [text]="'books.librarySubtitle' | t"
+            />
+          </div>
+        </div>
+        <div class="header-actions">
+          <a class="oc-btn cta-create" routerLink="new" data-testid="library-create-btn">
+            <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+            {{ 'books.create' | t }}
+          </a>
+        </div>
       </header>
-      <div class="intro" [class.solo]="!resume()">
-        <article class="hero pane">
-          <div>
-            <small><svg lucideRefreshCw [size]="16"></svg> {{ 'books.live' | t }}</small>
-            <h2>{{ 'books.automatic' | t }}</h2>
+
+      <div class="intro-stage" [class.solo]="!resume()">
+        <article class="chronicle-pedestal" ocScrollAwaken>
+          <div class="pedestal-copy">
+            <div class="eyebrow-row">
+              <oc-library-emblem kind="chronicle" />
+              <span class="live-pill">
+                <span class="live-dot" aria-hidden="true"></span>
+                <svg lucideRefreshCw [size]="14" aria-hidden="true"></svg>
+                {{ 'books.live' | t }}
+              </span>
+            </div>
+            <oc-living-text
+              tag="h2"
+              class="pedestal-title"
+              variant="display"
+              reveal="curtain"
+              [delayMs]="120"
+              [durationMs]="1350"
+              [text]="'books.automatic' | t"
+            />
             @if (first(); as item) {
-              <p>
+              <p class="date-span">
                 {{ i.civil(item.date) }}
                 @if (last(); as end) {
                   – {{ i.civil(end.date) }}
                 }
               </p>
             }
-            <div class="row">
+            <div class="pedestal-actions">
               <a
-                class="primary"
+                class="oc-btn cta-create"
                 routerLink="/app/memories"
                 [queryParams]="{ view: 'book', sort: 'oldest' }"
-                ><svg lucideBookOpen></svg>{{ 'books.read' | t }}</a
               >
+                <svg lucideBookOpen [size]="16" aria-hidden="true"></svg>
+                {{ 'books.read' | t }}
+              </a>
               @if (generationEnabled()) {
-                <a routerLink="new" [state]="{ quick: true }" data-testid="library-quick-book">{{
-                  'books.quick' | t
-                }}</a>
+                <a
+                  class="oc-btn secondary glass-btn"
+                  routerLink="new"
+                  [state]="{ quick: true }"
+                  data-testid="library-quick-book"
+                >
+                  {{ 'books.quick' | t }}
+                </a>
               }
             </div>
             @if (generationDisabled()) {
-              <p role="status" data-testid="library-generation-disabled">
+              <p class="status-note" role="status" data-testid="library-generation-disabled">
                 {{ 'books.generationDisabled' | t }}
               </p>
             }
           </div>
-          <oc-cover [title]="'books.automatic' | t" [photo]="first()?.primary" />
+          <div class="pedestal-volume">
+            <span class="volume-aura" aria-hidden="true"></span>
+            <div class="pedestal-cover-tilt">
+              <oc-cover [title]="'books.automatic' | t" [photo]="first()?.primary" />
+            </div>
+          </div>
         </article>
+
         @if (resume(); as draft) {
-          <aside class="pane stack">
-            <h3>{{ 'books.continue' | t }}</h3>
-            <div class="row">
+          <aside class="draft-desk" ocScrollAwaken>
+            <div class="desk-head">
+              <oc-library-emblem kind="draft" />
+              <div class="heading-group">
+                <span class="desk-kicker">{{ 'books.draftDeskEyebrow' | t }}</span>
+                <oc-living-text
+                  tag="h3"
+                  class="desk-title"
+                  variant="display"
+                  reveal="curtain"
+                  [delayMs]="140"
+                  [durationMs]="1300"
+                  [text]="'books.continue' | t"
+                />
+              </div>
+            </div>
+            <div class="desk-preview">
               <oc-cover [title]="draft.title" [photo]="draft.coverMediaId" />
-              <div>
+              <div class="desk-meta">
                 <b dir="auto">{{ draft.title }}</b>
                 <p>{{ 'books.pages' | t: { count: draft.pageCount ?? 0 } }}</p>
                 @if (draft.updated) {
@@ -80,33 +175,68 @@ import type { Schema } from './model';
                 }
               </div>
             </div>
-            <a [routerLink]="[draft.id, 'studio']">{{ 'books.continue' | t }}</a>
+            <a class="oc-btn cta-create" [routerLink]="[draft.id, 'studio']">
+              {{ 'books.continue' | t }}
+            </a>
           </aside>
         }
       </div>
-      <div class="row split">
-        <div class="row">
-          <h2>{{ 'books.all' | t }}</h2>
-          @for (tab of tabs; track tab) {
-            <button
-              class="plain"
-              [attr.aria-pressed]="filter() === tab"
-              (click)="filter.set(tab); load()"
-            >
-              {{ 'books.' + tab | t }}
-            </button>
-          }
+
+      <section class="collection-bar" ocScrollAwaken aria-labelledby="library-shelf-heading">
+        <div class="collection-top">
+          <div class="section-head">
+            <oc-library-emblem kind="shelf" [active]="io.loading()" />
+            <div class="heading-group">
+              <oc-living-text
+                tag="h2"
+                headingId="library-shelf-heading"
+                class="section-title"
+                variant="display"
+                reveal="curtain"
+                [delayMs]="100"
+                [durationMs]="1350"
+                [text]="'books.all' | t"
+              />
+              <oc-living-text
+                class="section-whisper"
+                variant="handwritten"
+                reveal="ink"
+                [delayMs]="260"
+                [durationMs]="1550"
+                [text]="'books.shelfWhisper' | t"
+              />
+            </div>
+          </div>
+
+          <div class="filter-tabs" role="group" [attr.aria-label]="'books.all' | t">
+            @for (tab of tabs; track tab) {
+              <button
+                type="button"
+                class="oc-chip"
+                [attr.aria-pressed]="filter() === tab"
+                (click)="filter.set(tab); load()"
+              >
+                {{ 'books.' + tab | t }}
+              </button>
+            }
+          </div>
         </div>
-        <div class="row">
-          <input
-            type="search"
-            maxlength="200"
-            [placeholder]="'books.search' | t"
-            [attr.aria-label]="'books.search' | t"
-            [value]="search()"
-            (input)="search.set($event.target.value); load(0, 250)"
-          />
+
+        <div class="controls-row">
+          <div class="search-wrap">
+            <input
+              #searchInput
+              class="search-input"
+              type="search"
+              maxlength="200"
+              [placeholder]="'books.search' | t"
+              [attr.aria-label]="'books.search' | t"
+              [value]="search()"
+              (input)="search.set(searchInput.value); load(0, 250)"
+            />
+          </div>
           <select
+            class="sort-select"
             [attr.aria-label]="'books.sort' | t"
             #sortSelect
             [value]="sort()"
@@ -117,163 +247,82 @@ import type { Schema } from './model';
             }
           </select>
           <button
+            type="button"
+            class="oc-btn secondary icon glass-btn"
             (click)="list.set(!list())"
             [attr.aria-label]="(list() ? 'books.grid' : 'books.list') | t"
           >
             @if (list()) {
-              <svg lucideLayoutGrid></svg>
+              <svg lucideLayoutGrid [size]="18" aria-hidden="true"></svg>
             } @else {
-              <svg lucideList></svg>
+              <svg lucideList [size]="18" aria-hidden="true"></svg>
             }
           </button>
         </div>
-      </div>
+      </section>
+
       @if (io.error(); as err) {
-        <p role="alert">
-          {{ err | t }} <button (click)="load()">{{ 'common.retry' | t }}</button>
-        </p>
+        <div class="alert-bar" role="alert">
+          <span>{{ err | t }}</span>
+          <button type="button" class="oc-btn secondary glass-btn" (click)="load()">
+            {{ 'common.retry' | t }}
+          </button>
+        </div>
       }
       @if (io.loading()) {
-        <p role="status">{{ 'common.loading' | t }}</p>
+        <oc-state state="loading" [label]="'common.loading' | t" />
       }
-      <div class="shelf" [class.list]="list()">
+
+      <div class="shelf" [class.list]="list()" ocScrollAwaken>
         @for (row of rows(); track row.id) {
-          <article>
-            <a class="tile plain" [routerLink]="[row.id]"
-              ><div class="frame"><oc-cover [title]="row.title" [photo]="row.coverMediaId" /></div>
-              <div>
+          <article class="volume-card">
+            <a class="tile" [routerLink]="[row.id]">
+              <div class="frame">
+                <oc-cover [title]="row.title" [photo]="row.coverMediaId" />
+              </div>
+              <div class="tile-meta">
                 <h3 dir="auto">{{ row.title }}</h3>
-                <small
-                  >{{ (row.final ? 'books.final' : 'books.draft') | t }} ·
-                  {{ 'books.pages' | t: { count: row.pageCount ?? 0 } }}</small
-                >
-              </div></a
-            >
+                <div class="meta-row">
+                  <span class="state-badge" [class.final]="row.final">
+                    {{ (row.final ? 'books.final' : 'books.draft') | t }}
+                  </span>
+                  <span>{{ 'books.pages' | t: { count: row.pageCount ?? 0 } }}</span>
+                </div>
+              </div>
+            </a>
           </article>
         } @empty {
           @if (!io.loading() && !io.error()) {
-            <div class="pane">
+            <div class="empty-sanctuary">
               <h3>{{ 'books.empty' | t }}</h3>
-              <button (click)="search.set(''); filter.set('any'); sort.set('recent'); load()">
+              <button
+                type="button"
+                class="oc-btn secondary glass-btn"
+                (click)="search.set(''); filter.set('any'); sort.set('recent'); load()"
+              >
                 {{ 'books.reset' | t }}
               </button>
             </div>
           }
         }
       </div>
-      <div class="row">
-        @if (offset()) {
-          <button (click)="load(offset() - 50)">{{ 'common.previous' | t }}</button>
-        }
-        @if (rows().length === 50) {
-          <button (click)="load(offset() + 50)">{{ 'common.next' | t }}</button>
-        }
-      </div>
+
+      @if (offset() || rows().length === 50) {
+        <div class="pager-row">
+          @if (offset()) {
+            <button type="button" class="oc-btn secondary glass-btn" (click)="load(offset() - 50)">
+              {{ 'common.previous' | t }}
+            </button>
+          }
+          @if (rows().length === 50) {
+            <button type="button" class="oc-btn secondary glass-btn" (click)="load(offset() + 50)">
+              {{ 'common.next' | t }}
+            </button>
+          }
+        </div>
+      }
     </section>
   }`,
-  styles: `
-    .intro {
-      display: grid;
-      grid-template-columns: minmax(0, 68fr) minmax(260px, 28fr);
-      gap: 20px;
-    }
-    .solo {
-      grid-template-columns: 1fr;
-    }
-    .hero {
-      display: grid;
-      grid-template-columns: 1fr 46%;
-      align-items: center;
-      background: linear-gradient(135deg, #f3e7d5, #e8d6be);
-      padding: clamp(20px, 2.8vw, 40px);
-      gap: 20px;
-    }
-    .hero h2 {
-      font-size: clamp(28px, 3.4vw, 46px);
-      margin-block: 10px;
-    }
-    .hero oc-cover {
-      transform: rotate(-7deg);
-      max-inline-size: 310px;
-      margin: auto;
-    }
-    aside oc-cover {
-      inline-size: 46%;
-    }
-    aside .row > div {
-      flex: 1;
-    }
-    .shelf {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 20px;
-    }
-    .list {
-      grid-template-columns: 1fr;
-    }
-    .tile {
-      display: flex;
-      flex-direction: column;
-      align-items: start;
-      inline-size: 100%;
-      text-align: start;
-    }
-    .frame {
-      background: #e8e2df;
-      inline-size: 100%;
-      aspect-ratio: 1.15;
-      border-radius: 10px;
-      display: grid;
-      place-items: center;
-      padding: 12px;
-    }
-    .frame oc-cover {
-      inline-size: 78%;
-    }
-    .list .tile {
-      flex-direction: row;
-      align-items: center;
-      justify-content: start;
-      gap: 24px;
-    }
-    .list .frame {
-      inline-size: 112px;
-    }
-    .bookspace input[type='search'] {
-      inline-size: min(240px, 100%);
-    }
-    .bookspace select {
-      inline-size: auto;
-    }
-    @media (max-width: 1199px) {
-      .shelf:not(.list) {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-      .hero {
-        grid-template-columns: 1fr;
-      }
-      .hero oc-cover {
-        max-inline-size: 170px;
-      }
-    }
-    @media (max-width: 767px) {
-      .intro {
-        grid-template-columns: 1fr;
-      }
-      .shelf:not(.list) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-      }
-      .hero oc-cover {
-        grid-row: 1;
-      }
-    }
-    @media (max-width: 359px) {
-      .shelf:not(.list) {
-        grid-template-columns: 1fr;
-      }
-    }
-  `,
 })
 export class Library extends Surface {
   private live = inject(LiveResource);
@@ -291,6 +340,7 @@ export class Library extends Surface {
   readonly resume = signal<Schema['BookInfo'] | null>(null);
   readonly first = signal<MemoryCardModel | undefined>(undefined);
   readonly last = signal<MemoryCardModel | undefined>(undefined);
+
   constructor() {
     super();
     void this.features.load();
@@ -307,6 +357,7 @@ export class Library extends Surface {
       });
     });
   }
+
   load(offset = 0, delay = 0) {
     this.offset.set(offset);
     const unfiltered = this.filter() === 'any' && !this.search() && offset === 0;
@@ -339,6 +390,7 @@ export class Library extends Surface {
       () => this.clear(),
     );
   }
+
   override clear() {
     this.rows.set([]);
     this.resume.set(null);

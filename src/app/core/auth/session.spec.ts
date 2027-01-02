@@ -481,4 +481,22 @@ describe('private context', () => {
     f.session.clearPendingInvite();
     expect(f.session.pendingInvite()).toBeNull();
   });
+  it('proactively rotates expiring access tokens in memory before idle writes fail', async () => {
+    vi.useFakeTimers();
+    try {
+      const soon = new Date(Date.now() + 20_000).toISOString();
+      f.auth.login.mockResolvedValueOnce({ ...tokens(1), expires: soon });
+      f.auth.refresh.mockResolvedValueOnce({
+        ...tokens(2),
+        expires: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      await f.session.login(body);
+      expect(f.session.accessToken()).toBe('access-1');
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(f.auth.refresh).toHaveBeenCalledWith('refresh-1');
+      expect(f.session.accessToken()).toBe('access-2');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

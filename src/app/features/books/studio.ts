@@ -1,5 +1,5 @@
 import { present } from './model';
-import { Component, computed, signal, viewChild, inject } from '@angular/core';
+import { Component, type ElementRef, computed, signal, viewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
@@ -29,7 +29,10 @@ import {
 } from '@features/media/index';
 import type { VoiceRecordingResult, MediaAssetRef, MediaFilterKind } from '@domains/media/index';
 import { Modal } from '@shared/ui/modal';
-import { Scene, Picture, Cover } from './scene';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
+import { BookWorldEmblem } from './book-world-emblem';
+import { Scene, Picture, Cover, resolveCanvasFont, type TransformHandle } from './scene';
 import { Draft } from './draft';
 import {
   element,
@@ -123,6 +126,9 @@ interface PrivateTemplate {
     LucideQrCode,
     LucideMail,
     LucideBookOpen,
+    ScrollAwaken,
+    LivingText,
+    BookWorldEmblem,
   ],
   templateUrl: './studio.html',
   styleUrl: './studio.scss',
@@ -149,9 +155,42 @@ export class Studio extends Draft {
     this.syncSizeDraft();
   }
 
-  readonly wide = signal(typeof window !== 'undefined' ? window.innerWidth >= 1200 : true);
+  readonly wide = signal(typeof window !== 'undefined' ? window.innerWidth >= 1440 : true);
   onResize() {
-    this.wide.set(window.innerWidth >= 1200);
+    this.wide.set(window.innerWidth >= 1440);
+  }
+  readonly textEditor = viewChild<ElementRef<HTMLTextAreaElement>>('studioTextInput');
+  readonly transformLabel = signal<string | null>(null);
+  rounded(value: number | string | null | undefined): number {
+    const n = Number(value ?? 0);
+    return Number.isFinite(n) ? Math.round(n) : 0;
+  }
+  adjustFontSize(delta: number) {
+    const e = this.selected();
+    if (!e || e.style?.locked) return;
+    const next = clamp(Math.round(+(e.fontSize ?? 18) + delta), 8, 512);
+    this.setItem({ fontSize: next });
+  }
+  centerSelected() {
+    const p = this.page(),
+      e = this.selected();
+    if (!p || !e || e.panorama || e.style?.locked) return;
+    this.setItem({
+      x: Math.round((+p.width - +e.width) / 2),
+      y: Math.round((+p.height - +e.height) / 2),
+    });
+  }
+  onDoubleTap(item: Item) {
+    this.pick(item);
+    if (['text', 'date', 'note'].includes(item.kind)) {
+      setTimeout(() => {
+        const el = this.textEditor()?.nativeElement;
+        if (el) {
+          el.focus();
+          el.select();
+        }
+      }, 0);
+    }
   }
   readonly showStartPanel = computed(
     () =>
@@ -253,33 +292,25 @@ export class Studio extends Draft {
         c.published &&
         allowed.includes(c.definition as (typeof allowed)[number]),
     );
-    if (!published.length) {
-      return allowed.map((value) => ({ value, label: this.i.t(`books.${value}`) }));
-    }
     const locale = this.i.locale();
-    const seen = new Set<string>();
-    const options: { value: string; label: string }[] = [];
+    const labelByValue = new Map<string, string>();
     for (const item of published) {
       const value = item.definition as string;
-      if (seen.has(value)) continue;
-      seen.add(value);
-      options.push({
-        value,
-        label: locale === 'ar' ? item.arabic || item.english : item.english || item.arabic,
-      });
+      if (!labelByValue.has(value)) {
+        labelByValue.set(
+          value,
+          locale === 'ar' ? item.arabic || item.english : item.english || item.arabic,
+        );
+      }
     }
-    const currentFont = this.selected()?.font;
-    if (
-      currentFont &&
-      allowed.includes(currentFont as (typeof allowed)[number]) &&
-      !seen.has(currentFont)
-    ) {
-      options.push({ value: currentFont, label: this.i.t(`books.${currentFont}`) });
-    }
-    return options;
+    return allowed.map((value) => ({
+      value,
+      label: labelByValue.get(value) ?? this.i.t(`books.${value}`),
+      family: resolveCanvasFont(value),
+    }));
   });
   readonly photos = signal<readonly Schema['AssetInfo'][]>([]);
-  readonly swatches = ['#30231c', '#794b36', '#c68b59', '#2e5d45', '#5b4b8a', '#f5efe6'];
+  readonly swatches = ['#181436', '#4f46e5', '#b45309', '#be123c', '#1f6f54', '#f5efe6'];
   readonly audioIcons = [
     { id: 'mic', key: 'books.iconMic', symbol: '🎙' },
     { id: 'music', key: 'books.iconMusic', symbol: '♫' },
@@ -910,12 +941,16 @@ export class Studio extends Draft {
     this.add('audio', id);
     dialog.close();
   }
-  override canDeactivate() {
-    return (
-      (!(this.recording() || this.uploads.hasActiveUploads()) ||
-        confirm(this.i.t('books.voiceLeave'))) &&
-      super.canDeactivate()
-    );
+  override async canDeactivate(): Promise<boolean> {
+    if (this.recording() || this.uploads.hasActiveUploads()) {
+      const ok = await this.dialog.confirm({
+        title: this.i.t('books.record'),
+        message: this.i.t('books.voiceLeave'),
+        danger: true,
+      });
+      if (!ok) return false;
+    }
+    return super.canDeactivate();
   }
   private clipboard: Item[] = [];
   private pointerTime = 0;
@@ -927,6 +962,20 @@ export class Studio extends Draft {
     scale: number;
     dx: number;
     dy: number;
+  };
+  private transform?: {
+    id: number;
+    page: Canvas;
+    itemId: string;
+    handle: TransformHandle;
+    paperRect: DOMRect;
+    scaleX: number;
+    scaleY: number;
+    startClientX: number;
+    startClientY: number;
+    orig: Item;
+    startAngleDeg: number;
+    nextPatch: Partial<Item> | null;
   };
   constructor() {
     super();
@@ -1059,9 +1108,17 @@ export class Studio extends Draft {
     this.selection.set(items.map((e) => e.id));
     this.panel.set('edit');
   }
-  note() {
-    const text = prompt(this.i.t('books.note'));
-    if (text?.trim()) this.add('note', undefined, text);
+  async note() {
+    const text = await this.dialog.prompt({
+      title: this.i.t('books.note'),
+      label: this.i.t('books.note'),
+      placeholder: this.i.t('books.notePlaceholder'),
+      multiline: true,
+      maxLength: 20000,
+      tone: 'wax',
+      confirmLabel: this.i.t('books.addNoteAction'),
+    });
+    if (text?.trim() && !this.inactive() && this.page()) this.add('note', undefined, text.trim());
   }
   pick(e: Item) {
     this.cancelCrop();
@@ -1183,8 +1240,14 @@ export class Studio extends Draft {
     this.change({ pages });
     this.selectPage(pages.findIndex((p) => p.id === selected));
   }
-  removePage() {
-    if (!confirm(this.i.t('books.deletePageConfirm'))) return;
+  async removePage() {
+    const ok = await this.dialog.confirm({
+      title: this.i.t('books.deletePage'),
+      message: this.i.t('books.deletePageConfirm'),
+      confirmLabel: this.i.t('books.deletePage'),
+      danger: true,
+    });
+    if (!ok || this.inactive() || !this.work()) return;
     const spread = this.page()?.details?.spread;
     const pages = present(this.work())
       .pages.filter((_, i) => i !== this.index())
@@ -1192,24 +1255,44 @@ export class Studio extends Draft {
     this.change({ pages });
     this.selectPage(this.index());
   }
-  chapter() {
-    const name = prompt(this.i.t('books.chapter'));
+  async chapter() {
+    const name = await this.dialog.prompt({
+      title: this.i.t('books.addChapter'),
+      label: this.i.t('books.chapter'),
+      placeholder: this.i.t('books.chapterPlaceholder'),
+      maxLength: 200,
+      confirmLabel: this.i.t('books.addChapter'),
+    });
+    if (!name?.trim() || name.length > 200 || this.inactive() || !this.work()) return;
     const binding = present(present(this.work()).binding);
-    if (!name?.trim() || name.length > 200) return;
     this.change({
-      binding: { ...binding, chapters: [...binding.chapters, { id: uid(), title: name }] },
+      binding: { ...binding, chapters: [...binding.chapters, { id: uid(), title: name.trim() }] },
     });
   }
-  manageChapter(id: string, action: string, from: number) {
+  async manageChapter(id: string, action: string, from: number) {
     const d = present(this.work()),
       page = this.page()?.id;
     const current = present(d.binding?.chapters[from]);
     if (current.id !== id) return;
     if (action === 'rename') {
-      const title = prompt(this.i.t('books.renameChapter'), current.title);
-      if (title?.trim() && title.length <= 200) this.edit(updateChapter(d, id, title));
+      const title = await this.dialog.prompt({
+        title: this.i.t('books.renameChapter'),
+        label: this.i.t('books.chapter'),
+        initialValue: current.title,
+        maxLength: 200,
+        confirmLabel: this.i.t('books.apply'),
+      });
+      if (title?.trim() && title.length <= 200 && !this.inactive() && this.work())
+        this.edit(updateChapter(present(this.work()), id, title.trim()));
     } else if (action === 'remove') {
-      if (confirm(this.i.t('books.removeChapter'))) this.edit(updateChapter(d, id, null));
+      const ok = await this.dialog.confirm({
+        title: this.i.t('books.remove'),
+        message: this.i.t('books.removeChapter'),
+        confirmLabel: this.i.t('books.remove'),
+        danger: true,
+      });
+      if (ok && !this.inactive() && this.work())
+        this.edit(updateChapter(present(this.work()), id, null));
     } else {
       const next = reorderChapter(d, from, action === 'up' ? -1 : 1);
       this.edit(next);
@@ -1230,11 +1313,18 @@ export class Studio extends Draft {
       (a.details?.chapterId ?? null) === (b.details?.chapterId ?? null)
     );
   });
-  pair() {
+  async pair() {
     const p = present(this.page()),
       pair = p.details?.spread;
     if (!pair && !this.canPair()) return;
-    if (pair && !confirm(this.i.t('books.separateHint'))) return;
+    if (pair) {
+      const ok = await this.dialog.confirm({
+        title: this.i.t('books.unpairPages'),
+        message: this.i.t('books.separateHint'),
+        confirmLabel: this.i.t('books.unpairPages'),
+      });
+      if (!ok || this.inactive() || !this.work()) return;
+    }
     const spread = pair ? null : uid(),
       n = this.index();
     this.change({
@@ -1432,7 +1522,7 @@ export class Studio extends Draft {
           r.top + pinch.y * r.height - (a.y + b.y) / 2,
         );
       });
-    } else if (!this.drag && !pinch) {
+    } else if (!this.drag && !this.transform && !pinch) {
       viewport.scrollBy(last.x - event.clientX, last.y - event.clientY);
     }
   }
@@ -1440,7 +1530,142 @@ export class Studio extends Draft {
     clearTimeout(this.hold);
     this.fingers.delete(event.pointerId);
     if (!this.fingers.size) this.pinch = undefined;
-    if (this.drag?.id === event.pointerId) this.end(cancel);
+    if (this.drag?.id === event.pointerId || this.transform?.id === event.pointerId)
+      this.end(cancel);
+  }
+  startTransform({ e, handle, event }: { e: Item; handle: TransformHandle; event: PointerEvent }) {
+    if (e.style?.locked || e.panorama || this.multi() || !event.isPrimary) return;
+    const node = event.currentTarget as HTMLElement;
+    const paperEl = node.closest('.paper') as HTMLElement | null;
+    if (!paperEl) return;
+    node.setPointerCapture(event.pointerId);
+    const prevPanel = this.panel();
+    this.pick(e);
+    if (event.pointerType === 'touch') this.panel.set(prevPanel);
+    const page = present(this.page());
+    const paperRect = paperEl.getBoundingClientRect();
+    const scaleX = +page.width / Math.max(1, paperRect.width);
+    const scaleY = +page.height / Math.max(1, paperRect.height);
+    const screenCx =
+      paperRect.left + ((+e.x + +e.width / 2) / Math.max(1, +page.width)) * paperRect.width;
+    const screenCy =
+      paperRect.top + ((+e.y + +e.height / 2) / Math.max(1, +page.height)) * paperRect.height;
+    const startAngleDeg =
+      (Math.atan2(event.clientY - screenCy, event.clientX - screenCx) * 180) / Math.PI;
+    this.drag = undefined;
+    this.transform = {
+      id: event.pointerId,
+      page,
+      itemId: e.id,
+      handle,
+      paperRect,
+      scaleX,
+      scaleY,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      orig: { ...e },
+      startAngleDeg,
+      nextPatch: null,
+    };
+  }
+  private applyTransformMove(event: PointerEvent) {
+    const tr = this.transform;
+    if (!tr || event.pointerId !== tr.id) return false;
+    if (this.page() !== tr.page) {
+      this.end(true);
+      return true;
+    }
+    const { orig, handle, page, paperRect } = tr;
+    let nextPatch: Partial<Item>;
+    if (handle === 'rotate') {
+      const screenCx =
+        paperRect.left + ((+orig.x + +orig.width / 2) / Math.max(1, +page.width)) * paperRect.width;
+      const screenCy =
+        paperRect.top +
+        ((+orig.y + +orig.height / 2) / Math.max(1, +page.height)) * paperRect.height;
+      const curAngle =
+        (Math.atan2(event.clientY - screenCy, event.clientX - screenCx) * 180) / Math.PI;
+      const raw = +(orig.rotation ?? 0) + (curAngle - tr.startAngleDeg);
+      let deg = ((((raw + 180) % 360) + 360) % 360) - 180;
+      if (event.shiftKey) {
+        deg = Math.round(deg / 15) * 15;
+      } else {
+        for (const snap of [-180, -90, 0, 90, 180]) {
+          if (Math.abs(deg - snap) <= 4) {
+            deg = snap === -180 ? 180 : snap;
+            break;
+          }
+        }
+      }
+      deg = Math.round(clamp(deg, -360, 360));
+      nextPatch = { rotation: deg };
+      this.transformLabel.set(`${deg}°`);
+    } else {
+      const dxW = (event.clientX - tr.startClientX) * tr.scaleX;
+      const dyW = (event.clientY - tr.startClientY) * tr.scaleY;
+      const rad = (+(orig.rotation ?? 0) * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const dxL = dxW * cos + dyW * sin;
+      const dyL = -dxW * sin + dyW * cos;
+      const sx = handle.includes('e') ? 1 : handle.includes('w') ? -1 : 0;
+      const sy = handle.includes('s') ? 1 : handle.includes('n') ? -1 : 0;
+      const isCorner = sx !== 0 && sy !== 0;
+      const origW = Math.max(1, +orig.width);
+      const origH = Math.max(1, +orig.height);
+      const minSize = 24;
+      let newW = clamp(origW + sx * dxL, minSize, 10000);
+      let newH = clamp(origH + sy * dyL, minSize, 10000);
+      const lockRatio =
+        orig.kind === 'qr' || (isCorner && !event.altKey) || this.ratio() || event.shiftKey;
+      if (lockRatio) {
+        const aspect = origW / origH;
+        if (isCorner) {
+          const sw = newW / origW;
+          const sh = newH / origH;
+          const sc = Math.abs(sw - 1) >= Math.abs(sh - 1) ? sw : sh;
+          newW = clamp(origW * sc, minSize, 10000);
+          newH = clamp(origH * sc, minSize, 10000);
+          if (newW === minSize) newH = clamp(newW / aspect, minSize, 10000);
+          else if (newH === minSize) newW = clamp(newH * aspect, minSize, 10000);
+        } else if (sx !== 0) {
+          newH = clamp(newW / aspect, minSize, 10000);
+        } else if (sy !== 0) {
+          newW = clamp(newH * aspect, minSize, 10000);
+        }
+      }
+      const dw = newW - origW;
+      const dh = newH - origH;
+      const shiftXLocal = (sx * dw) / 2;
+      const shiftYLocal = (sy * dh) / 2;
+      const shiftXWorld = shiftXLocal * cos - shiftYLocal * sin;
+      const shiftYWorld = shiftXLocal * sin + shiftYLocal * cos;
+      const newCx = +orig.x + origW / 2 + shiftXWorld;
+      const newCy = +orig.y + origH / 2 + shiftYWorld;
+      const finalW = Math.round(newW);
+      const finalH = Math.round(newH);
+      nextPatch = {
+        x: clamp(Math.round(newCx - newW / 2), -10000, 10000),
+        y: clamp(Math.round(newCy - newH / 2), -10000, 10000),
+        width: finalW,
+        height: finalH,
+      };
+      if (isCorner && ['text', 'date', 'note'].includes(orig.kind)) {
+        const fontScale = finalW / origW;
+        nextPatch.fontSize = clamp(Math.round(+(orig.fontSize ?? 18) * fontScale), 8, 512);
+        this.transformLabel.set(`${finalW} × ${finalH} · ${nextPatch.fontSize}px`);
+      } else {
+        this.transformLabel.set(`${finalW} × ${finalH}`);
+      }
+    }
+    tr.nextPatch = nextPatch;
+    this.tentative.set({
+      ...page,
+      elements: page.elements.map((item) =>
+        item.id === tr.itemId ? { ...item, ...nextPatch } : item,
+      ),
+    });
+    return true;
   }
   start({ e, event }: { e: Item; event: PointerEvent }) {
     if (event.pointerType !== 'touch') this.ignoreTap = false;
@@ -1467,7 +1692,13 @@ export class Studio extends Draft {
       y: event.clientY,
       scale:
         +page.width /
-        present(present(node.parentElement).parentElement).getBoundingClientRect().width,
+        Math.max(
+          1,
+          (
+            (node.closest('.paper') as HTMLElement | null) ??
+            present(present(node.parentElement).parentElement)
+          ).getBoundingClientRect().width,
+        ),
       dx: 0,
       dy: 0,
     };
@@ -1483,6 +1714,7 @@ export class Studio extends Draft {
     };
   }
   move(event: PointerEvent) {
+    if (this.applyTransformMove(event)) return;
     const g = this.drag;
     if (g && event.pointerId === g.id) {
       const e = this.selected();
@@ -1535,6 +1767,16 @@ export class Studio extends Draft {
     }
   }
   end(cancel = false) {
+    const tr = this.transform;
+    if (!cancel && tr && tr.page === this.page() && tr.nextPatch) {
+      this.patch({
+        elements: tr.page.elements.map((item) =>
+          item.id === tr.itemId ? { ...item, ...tr.nextPatch } : item,
+        ),
+      });
+    }
+    this.transform = undefined;
+    this.transformLabel.set(null);
     const g = this.drag;
     if (!cancel && g && g.page === this.page() && (g.dx || g.dy))
       this.patch(this.moved(g.page, g.dx, g.dy));
@@ -1631,18 +1873,26 @@ export class Studio extends Draft {
       return;
     }
     this.flush(() => {
-      if (confirm(this.i.t('books.layoutConfirm')))
-        this.send(
-          this.commands.prepare('POST /api/v1/books/{id}/layout', {
-            path: { id: this.id },
-            body: {
-              version: present(this.book()).version,
-              page: present(this.page()).id,
-              catalogId: c.id,
-            },
-          }),
-          () => this.refresh(),
-        );
+      void this.dialog
+        .confirm({
+          title: this.i.t('books.apply'),
+          message: this.i.t('books.layoutConfirm'),
+          confirmLabel: this.i.t('books.apply'),
+        })
+        .then((ok) => {
+          if (!ok || this.inactive() || !this.book() || !this.page()) return;
+          this.send(
+            this.commands.prepare('POST /api/v1/books/{id}/layout', {
+              path: { id: this.id },
+              body: {
+                version: present(this.book()).version,
+                page: present(this.page()).id,
+                catalogId: c.id,
+              },
+            }),
+            () => this.refresh(),
+          );
+        });
     });
   }
   previewSource() {

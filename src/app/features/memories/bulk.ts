@@ -15,6 +15,7 @@ import { PrivateRequests } from '@core/operations/private-requests';
 import { MemoriesDomain, MemoryComposerHandoff } from '@domains/memories/index';
 import type { CategoryModel } from '@domains/categories/index';
 import type { components } from '@generated/api';
+import { DialogService } from '@shared/ui/dialog';
 import { timer, type Subscription } from 'rxjs';
 
 export interface BulkRow {
@@ -173,6 +174,7 @@ export interface BulkRow {
 })
 export class BulkPanel implements OnInit {
   private readonly handoff = inject(MemoryComposerHandoff);
+  private readonly dialog = inject(DialogService);
   readonly features = inject(FeatureAvailabilityService);
   readonly bulkEnabled = computed(() => this.features.isEnabled('bulk'));
   readonly bulkDisabled = computed(() => this.features.isConfirmedDisabled('bulk'));
@@ -307,7 +309,7 @@ export class BulkPanel implements OnInit {
       .filter(Boolean);
     return tags.length > 0 && tags.length <= 100 && tags.every((t) => t.length <= 100);
   }
-  submit() {
+  async submit() {
     if (!this.bulkEnabled()) {
       this.io.error.set(
         this.bulkUnavailable() ? 'errors.featureAvailabilityError' : 'memories.bulkDisabled',
@@ -316,22 +318,17 @@ export class BulkPanel implements OnInit {
     }
     const rows = this.selection();
     const action = this.restore() ? 'restore' : this.action;
-    if (
-      !this.valid() ||
-      !rows.length ||
-      this.io.busy() ||
-      !confirm(
-        this.i18n.t(`memories.${action}`) +
-          ' · ' +
-          this.i18n.number(rows.length) +
-          '\n' +
-          rows
-            .slice(0, 4)
-            .map((x) => x.title)
-            .join('\n'),
-      )
-    )
-      return;
+    if (!this.valid() || !rows.length || this.io.busy()) return;
+    const ok = await this.dialog.confirm({
+      title: this.i18n.t(`memories.${action}`) + ' · ' + this.i18n.number(rows.length),
+      message: rows
+        .slice(0, 4)
+        .map((x) => x.title)
+        .join('\n'),
+      confirmLabel: this.i18n.t(`memories.${action}`),
+      danger: action === 'softDelete',
+    });
+    if (!ok || this.io.busy()) return;
     this.io.cancel('main');
     this.io.cancel('items');
     this.history.set([]);

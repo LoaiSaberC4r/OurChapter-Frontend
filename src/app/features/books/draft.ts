@@ -393,8 +393,13 @@ export abstract class Draft extends Surface {
   choose(field: string, value: 'mine' | 'other') {
     this.answers.update((a) => ({ ...a, [field]: value }));
   }
-  canDeactivate() {
-    return !this.dirty() || confirm(this.i.t('books.discard'));
+  canDeactivate(): boolean | Promise<boolean> {
+    if (!this.dirty()) return true;
+    return this.dialog.confirm({
+      title: this.i.t('books.unsaved'),
+      message: this.i.t('books.discard'),
+      danger: true,
+    });
   }
 }
 

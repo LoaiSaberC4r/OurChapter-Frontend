@@ -11,11 +11,19 @@
     <p role="alert">{{ 'errors.unavailable' | t }}</p>
   } @else if (work(); as d) {
     @if (book()?.final && !conflict()) {
-      <div class="pane stack final-card">
+      <div class="pane stack final-card" ocScrollAwaken>
+        <oc-book-world-emblem kind="studio" [active]="true" />
         <span class="ribbon">{{
           'books.edition' | t: { number: i.number(+(book()?.editions ?? 1)) }
         }}</span>
-        <h1>{{ (final() ? 'books.approved' : 'books.final') | t }}</h1>
+        <oc-living-text
+          class="book-hero-h1"
+          tag="h1"
+          variant="display"
+          reveal="curtain"
+          [durationMs]="1350"
+          [text]="(final() ? 'books.approved' : 'books.final') | t"
+        />
         <div class="final-cover">
           <oc-cover [title]="d.title" [photo]="d.cover" />
         </div>
@@ -189,47 +197,55 @@
             @if (page(); as p) {
               @if (showStartPanel()) {
                 <aside class="stack pane tools start">
-                  <div class="row split">
+                  <div class="row split tools-head">
                     <h2>{{ 'books.insert' | t }}</h2>
                     <button [attr.aria-label]="'books.close' | t" (click)="panel.set('')">×</button>
                   </div>
-                  <div class="row">
-                    <button (click)="openPicker()">
-                      <svg lucideImages></svg>{{ 'books.media' | t }}
-                    </button>
-                    <button (click)="add('text')">
-                      <svg lucideType></svg>{{ 'books.text' | t }}</button
-                    ><button (click)="add('date')">{{ 'books.date' | t }}</button>
-                    <button (click)="add('shape')">
-                      <svg lucideShapes></svg>{{ 'books.shape' | t }}
-                    </button>
-                    <button (click)="add('frame')">{{ 'books.frame' | t }}</button><button
-                      (click)="add('sticker')"
-                    >
-                      {{ 'books.sticker' | t }}
-                    </button>
-                    <button (click)="note()"><svg lucideMail></svg>{{ 'books.note' | t }}</button>
-                    <button (click)="selection.set([]); qrOpen.set(true); qrDialog.open()">
-                      <svg lucideQrCode></svg>{{ 'books.qr' | t }}
-                    </button>
-                    <button (click)="voiceOpen.set(true); voiceDialog.open()">
-                      {{ 'books.record' | t }}
-                    </button>
-                    <button (click)="openPicker('track')">{{ 'books.track' | t }}</button><button
-                      (click)="openPicker('audio')"
-                    >
-                      {{ 'books.pageAudio' | t }}
-                    </button>
-                    @if (d.soundtrack) {
-                      <button (click)="change({ soundtrack: null })">
-                        {{ 'books.removeTrack' | t }}
+                  <div class="insert-group">
+                    <small class="group-label">{{ 'books.insertBasics' | t }}</small>
+                    <div class="row">
+                      <button (click)="openPicker()">
+                        <svg lucideImages></svg>{{ 'books.media' | t }}
                       </button>
-                    }
-                    @if (p.audio) {
-                      <button (click)="patch({ audio: null })">
-                        {{ 'books.removeAudio' | t }}
+                      <button (click)="add('text')">
+                        <svg lucideType></svg>{{ 'books.text' | t }}
                       </button>
-                    }
+                      <button (click)="add('date')">{{ 'books.date' | t }}</button>
+                    </div>
+                  </div>
+                  <div class="insert-group">
+                    <small class="group-label">{{ 'books.insertDecor' | t }}</small>
+                    <div class="row">
+                      <button (click)="add('shape')">
+                        <svg lucideShapes></svg>{{ 'books.shape' | t }}
+                      </button>
+                      <button (click)="add('frame')">{{ 'books.frame' | t }}</button>
+                      <button (click)="add('sticker')">{{ 'books.sticker' | t }}</button>
+                      <button (click)="note()"><svg lucideMail></svg>{{ 'books.note' | t }}</button>
+                      <button (click)="selection.set([]); qrOpen.set(true); qrDialog.open()">
+                        <svg lucideQrCode></svg>{{ 'books.qr' | t }}
+                      </button>
+                    </div>
+                  </div>
+                  <div class="insert-group">
+                    <small class="group-label">{{ 'books.insertAudio' | t }}</small>
+                    <div class="row">
+                      <button (click)="voiceOpen.set(true); voiceDialog.open()">
+                        {{ 'books.record' | t }}
+                      </button>
+                      <button (click)="openPicker('track')">{{ 'books.track' | t }}</button>
+                      <button (click)="openPicker('audio')">{{ 'books.pageAudio' | t }}</button>
+                      @if (d.soundtrack) {
+                        <button (click)="change({ soundtrack: null })">
+                          {{ 'books.removeTrack' | t }}
+                        </button>
+                      }
+                      @if (p.audio) {
+                        <button (click)="patch({ audio: null })">
+                          {{ 'books.removeAudio' | t }}
+                        </button>
+                      }
+                    </div>
                   </div>
                   <div class="thumbs">
                     @for (photo of photos(); track photo.id) {
@@ -241,7 +257,7 @@
                       </button>
                     }
                   </div>
-                  <details open>
+                  <details open class="studio-accordion">
                     <summary>{{ 'books.assets' | t }}</summary>
                     <div class="catalog-grid">
                       @for (c of assets(); track c.id) {
@@ -253,7 +269,7 @@
                     </div>
                   </details>
                   @if (privateTemplates().length) {
-                    <details>
+                    <details class="studio-accordion">
                       <summary>{{ 'books.privateTemplates' | t }}</summary>
                       <div class="row">
                         @for (tpl of privateTemplates(); track tpl.id; let ti = $index) {
@@ -286,6 +302,50 @@
                     +
                   </button>
                   @if (selected(); as e) {
+                    @if (!e.panorama && !e.style?.locked) {
+                      @if (e.kind === 'text' || e.kind === 'date' || e.kind === 'note') {
+                        <button
+                          [attr.aria-label]="'books.fontSmaller' | t"
+                          (click)="adjustFontSize(-2)"
+                        >
+                          {{ 'books.fontSmallerMark' | t }}
+                        </button>
+                        <button
+                          [attr.aria-label]="'books.fontLarger' | t"
+                          (click)="adjustFontSize(2)"
+                        >
+                          {{ 'books.fontLargerMark' | t }}
+                        </button>
+                        <button
+                          [attr.aria-pressed]="!!e.bold"
+                          [attr.aria-label]="'books.bold' | t"
+                          (click)="setItem({ bold: !e.bold })"
+                        >
+                          <strong>{{ 'books.boldMark' | t }}</strong>
+                        </button>
+                        <button
+                          [attr.aria-pressed]="!!e.italic"
+                          [attr.aria-label]="'books.italic' | t"
+                          (click)="setItem({ italic: !e.italic })"
+                        >
+                          <em>{{ 'books.italicMark' | t }}</em>
+                        </button>
+                      }
+                      @if (e.kind === 'photo' || e.kind === 'video') {
+                        <button
+                          (click)="
+                            toggleCropStyle({
+                              fit: e.style?.fit === 'cover' ? 'contain' : 'cover',
+                            })
+                          "
+                        >
+                          {{ (e.style?.fit === 'cover' ? 'books.fit' : 'books.fill') | t }}
+                        </button>
+                      }
+                      <button (click)="centerSelected()">
+                        {{ 'books.aligncenter' | t }}
+                      </button>
+                    }
                     <button
                       [attr.aria-label]="'books.remove' | t"
                       [disabled]="e.style?.locked"
@@ -323,7 +383,7 @@
                       'min(' +
                       zoom() +
                       '%, ' +
-                      zoom() * 0.0049 * (+p.width / +p.height) * 100 +
+                      zoom() * 0.0058 * (+p.width / +p.height) * 100 +
                       'dvh)'
                     "
                   >
@@ -333,8 +393,11 @@
                       [edit]="true"
                       [selected]="selection()"
                       [remote]="peer()?.element ?? null"
+                      [transformLabel]="transformLabel()"
                       (pick)="tap($event)"
                       (grip)="start($event)"
+                      (handleDown)="startTransform($event)"
+                      (doubleTap)="onDoubleTap($event)"
                       (pointermove)="move($event)"
                     />
                     @if (snapX()) {
@@ -367,7 +430,7 @@
               </main>
               @if (endPanel(); as ep) {
                 <aside class="stack pane tools end">
-                  <div class="row split">
+                  <div class="row split tools-head">
                     <h2>
                       {{
                         'books.' +
@@ -403,6 +466,7 @@
                             <label
                               >{{ 'books.' + e.kind | t
                               }}<textarea
+                                #studioTextInput
                                 rows="3"
                                 maxlength="20000"
                                 [ngModel]="e.text"
@@ -429,84 +493,89 @@
                                 {{ 'books.qr' | t }}
                               </button>
                             }
-                            <label
-                              >{{ 'books.font' | t
-                              }}<select
-                                [ngModel]="e.font || 'sans-serif'"
-                                (ngModelChange)="setItem({ font: $event })"
+                            <div class="field-group">
+                              <small class="group-label">{{ 'books.font' | t }}</small>
+                              <div
+                                class="font-picker"
+                                role="group"
+                                [attr.aria-label]="'books.font' | t"
                               >
                                 @for (f of fontOptions(); track f.value) {
-                                  <option [value]="f.value">{{ f.label }}</option>
+                                  <button
+                                    type="button"
+                                    class="font-choice"
+                                    [attr.aria-pressed]="(e.font || 'sans-serif') === f.value"
+                                    [style.font-family]="f.family"
+                                    (click)="setItem({ font: f.value })"
+                                  >
+                                    <span class="font-sample">{{
+                                      i.locale() === 'ar' ? 'أبجد' : 'Aa'
+                                    }}</span>
+                                    <span class="font-name">{{ f.label }}</span>
+                                  </button>
                                 }
-                              </select></label
-                            >
-                            <label
-                              >{{ 'books.fontSize' | t
-                              }}<input
-                                type="number"
-                                min="4"
-                                max="512"
-                                [ngModel]="e.fontSize"
-                                (ngModelChange)="
-                                  $event >= 4 &&
-                                    $event <= 512 &&
-                                    setItem({ fontSize: $event }, true)
-                                "
-                            /></label>
+                              </div>
+                            </div>
+                            <div class="field-group">
+                              <small class="group-label">{{ 'books.fontSize' | t }}</small>
+                              <div class="size-stepper">
+                                <button
+                                  type="button"
+                                  [attr.aria-label]="'books.fontSmaller' | t"
+                                  (click)="adjustFontSize(-2)"
+                                >
+                                  {{ 'books.fontSmallerMark' | t }}
+                                </button>
+                                <input
+                                  dir="ltr"
+                                  type="number"
+                                  min="4"
+                                  max="512"
+                                  [attr.aria-label]="'books.fontSize' | t"
+                                  [ngModel]="rounded(e.fontSize ?? 18)"
+                                  (ngModelChange)="
+                                    $event >= 4 &&
+                                      $event <= 512 &&
+                                      setItem({ fontSize: $event }, true)
+                                  "
+                                />
+                                <button
+                                  type="button"
+                                  [attr.aria-label]="'books.fontLarger' | t"
+                                  (click)="adjustFontSize(2)"
+                                >
+                                  {{ 'books.fontLargerMark' | t }}
+                                </button>
+                              </div>
+                            </div>
                             <div class="row">
                               <button
                                 [attr.aria-pressed]="!!e.bold"
                                 (click)="setItem({ bold: !e.bold })"
                               >
-                                {{ 'books.bold' | t }}</button><button
+                                {{ 'books.bold' | t }}
+                              </button>
+                              <button
                                 [attr.aria-pressed]="!!e.italic"
                                 (click)="setItem({ italic: !e.italic })"
                               >
                                 {{ 'books.italic' | t }}
                               </button>
                             </div>
-                            <label
-                              >{{ 'books.align' | t
-                              }}<select
-                                [ngModel]="e.alignment"
-                                (ngModelChange)="setItem({ alignment: $event })"
-                              >
+                            <div class="field-group">
+                              <small class="group-label">{{ 'books.align' | t }}</small>
+                              <div class="row" role="group" [attr.aria-label]="'books.align' | t">
                                 @for (a of ['start', 'center', 'end']; track a) {
-                                  <option [value]="a">{{ 'books.align' + a | t }}</option>
+                                  <button
+                                    type="button"
+                                    [attr.aria-pressed]="(e.alignment || 'start') === a"
+                                    (click)="setItem({ alignment: a })"
+                                  >
+                                    {{ 'books.align' + a | t }}
+                                  </button>
                                 }
-                              </select></label
-                            >
-                            <label
-                              >{{ 'books.direction' | t
-                              }}<select
-                                [ngModel]="e.style?.direction || 'auto'"
-                                (ngModelChange)="style({ direction: $event })"
-                              >
-                                @for (a of ['auto', 'ltr', 'rtl']; track a) {
-                                  <option [value]="a">{{ 'books.' + a | t }}</option>
-                                }
-                              </select></label
-                            >
-                            <label
-                              >{{ 'books.lineHeight' | t
-                              }}<input
-                                type="range"
-                                min="0.8"
-                                max="4"
-                                step="0.1"
-                                [ngModel]="e.style?.lineHeight ?? 1.5"
-                                (ngModelChange)="style({ lineHeight: $event })"
-                            /></label>
-                            <label
-                              >{{ 'books.spacing' | t
-                              }}<input
-                                type="range"
-                                min="-2"
-                                max="12"
-                                step="0.5"
-                                [ngModel]="e.style?.spacing ?? 0"
-                                (ngModelChange)="style({ spacing: $event })"
-                            /></label>
+                              </div>
+                            </div>
                           }
                           @if (e.media) {
                             <button (click)="openPicker('replace')">
@@ -514,7 +583,7 @@
                             </button>
                           }
                           @if (e.kind === 'photo' || e.kind === 'video') {
-                            <details open>
+                            <details open class="studio-accordion">
                               <summary>{{ 'books.crop' | t }}</summary>
                               <div class="row">
                                 <button
@@ -646,39 +715,11 @@
                               />{{ 'books.loop' | t }}</label
                             >
                           }
-                          <div class="coords">
-                            @for (k of properties; track k) {
-                              <label
-                                >{{ 'books.' + k | t
-                                }}<input
-                                  dir="ltr"
-                                  type="number"
-                                  [disabled]="k === 'rotation' && e.kind === 'qr'"
-                                  [ngModel]="e[k] ?? 0"
-                                  (ngModelChange)="property(k, $event)"
-                              /></label>
-                            }
-                          </div>
-                          <label
-                            ><input type="checkbox" [(ngModel)]="ratio" />{{
-                              'books.ratio' | t
-                            }}</label
-                          >
-                          <button
-                            (click)="
-                              setItem({
-                                x: (+p.width - +e.width) / 2,
-                                y: (+p.height - +e.height) / 2,
-                              })
-                            "
-                          >
-                            {{ 'books.aligncenter' | t }}
-                          </button>
                           <label
                             >{{ 'books.color' | t
                             }}<input
                               type="color"
-                              [ngModel]="e.color || '#30231c'"
+                              [ngModel]="e.color || '#181436'"
                               (ngModelChange)="setItem({ color: $event })"
                           /></label>
                           <div class="row swatches">
@@ -691,55 +732,120 @@
                               ></button>
                             }
                           </div>
-                          @if (e.kind !== 'qr') {
+                          <details class="studio-accordion">
+                            <summary>{{ 'books.sectionEffects' | t }}</summary>
+                            @if (
+                              e.kind === 'text' ||
+                              e.kind === 'date' ||
+                              e.kind === 'note' ||
+                              e.kind === 'qr'
+                            ) {
+                              <label
+                                >{{ 'books.direction' | t
+                                }}<select
+                                  [ngModel]="e.style?.direction || 'auto'"
+                                  (ngModelChange)="style({ direction: $event })"
+                                >
+                                  @for (a of ['auto', 'ltr', 'rtl']; track a) {
+                                    <option [value]="a">{{ 'books.' + a | t }}</option>
+                                  }
+                                </select></label
+                              >
+                              <label
+                                >{{ 'books.lineHeight' | t
+                                }}<input
+                                  type="range"
+                                  min="0.8"
+                                  max="4"
+                                  step="0.1"
+                                  [ngModel]="e.style?.lineHeight ?? 1.5"
+                                  (ngModelChange)="style({ lineHeight: $event })"
+                              /></label>
+                              <label
+                                >{{ 'books.spacing' | t
+                                }}<input
+                                  type="range"
+                                  min="-2"
+                                  max="12"
+                                  step="0.5"
+                                  [ngModel]="e.style?.spacing ?? 0"
+                                  (ngModelChange)="style({ spacing: $event })"
+                              /></label>
+                            }
+                            @if (e.kind !== 'qr') {
+                              <label
+                                >{{ 'books.opacity' | t
+                                }}<input
+                                  type="range"
+                                  min="0"
+                                  max="1"
+                                  step=".01"
+                                  [ngModel]="e.style?.opacity ?? 1"
+                                  (ngModelChange)="style({ opacity: $event })"
+                              /></label>
+                              <label
+                                ><input
+                                  type="checkbox"
+                                  [ngModel]="e.style?.shadow"
+                                  (ngModelChange)="style({ shadow: $event })"
+                                />{{ 'books.shadow' | t }}</label
+                              >
+                            }
+                            <div class="stack">
+                              <small>{{ 'books.motion' | t }}</small>
+                              <div class="motion-grid">
+                                @for (a of ['', 'fade', 'slide', 'zoom', 'pulse']; track a) {
+                                  <button
+                                    [attr.aria-pressed]="(e.animation || '') === a"
+                                    (click)="setItem({ animation: a || null })"
+                                  >
+                                    {{ 'books.' + (a || 'none') | t }}
+                                  </button>
+                                }
+                              </div>
+                            </div>
                             <label
-                              >{{ 'books.opacity' | t
+                              >{{ 'books.duration' | t
                               }}<input
                                 type="range"
-                                min="0"
-                                max="1"
-                                step=".01"
-                                [ngModel]="e.style?.opacity ?? 1"
-                                (ngModelChange)="style({ opacity: $event })"
+                                min="0.5"
+                                max="2"
+                                step=".1"
+                                [ngModel]="e.style?.seconds ?? 1"
+                                (ngModelChange)="style({ seconds: $event })"
                             /></label>
                             <label
                               ><input
                                 type="checkbox"
-                                [ngModel]="e.style?.shadow"
-                                (ngModelChange)="style({ shadow: $event })"
-                              />{{ 'books.shadow' | t }}</label
+                                [ngModel]="e.print !== false"
+                                (ngModelChange)="setItem({ print: $event })"
+                              />{{ 'books.print' | t }}</label
                             >
-                          }
-                          <div class="stack">
-                            <small>{{ 'books.motion' | t }}</small>
-                            <div class="motion-grid">
-                              @for (a of ['', 'fade', 'slide', 'zoom', 'pulse']; track a) {
-                                <button
-                                  [attr.aria-pressed]="(e.animation || '') === a"
-                                  (click)="setItem({ animation: a || null })"
-                                >
-                                  {{ 'books.' + (a || 'none') | t }}
-                                </button>
+                          </details>
+                          <details class="studio-accordion">
+                            <summary>{{ 'books.sectionPrecision' | t }}</summary>
+                            <div class="coords">
+                              @for (k of properties; track k) {
+                                <label
+                                  >{{ 'books.' + k | t
+                                  }}<input
+                                    dir="ltr"
+                                    type="number"
+                                    [disabled]="k === 'rotation' && e.kind === 'qr'"
+                                    [ngModel]="rounded(e[k])"
+                                    (ngModelChange)="property(k, $event)"
+                                /></label>
                               }
                             </div>
-                          </div>
-                          <label
-                            >{{ 'books.duration' | t
-                            }}<input
-                              type="range"
-                              min="0.5"
-                              max="2"
-                              step=".1"
-                              [ngModel]="e.style?.seconds ?? 1"
-                              (ngModelChange)="style({ seconds: $event })"
-                          /></label>
-                          <label
-                            ><input
-                              type="checkbox"
-                              [ngModel]="e.print !== false"
-                              (ngModelChange)="setItem({ print: $event })"
-                            />{{ 'books.print' | t }}</label
-                          >
+                            <label
+                              ><input type="checkbox" [(ngModel)]="ratio" />{{
+                                'books.ratio' | t
+                              }}</label
+                            >
+                            <button (click)="centerSelected()">
+                              {{ 'books.aligncenter' | t }}
+                            </button>
+                          </details>
                         }
                       } @else {
                         <p>{{ 'books.select' | t }}</p>
@@ -924,7 +1030,7 @@
                               } @else {
                                 <span
                                   class="layer-swatch"
-                                  [style.background]="l.color || '#794b36'"
+                                  [style.background]="l.color || '#4f46e5'"
                                 ></span>
                               }
                             </span>

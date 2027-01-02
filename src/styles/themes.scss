@@ -161,6 +161,7 @@
   --cta-fg: #ffffff;
 }
 .frame.sanctuary.twilight {
+  color-scheme: dark;
   --disabled: rgba(199, 210, 254, 0.5);
   --glass-bg: linear-gradient(155deg, rgba(26, 20, 62, 0.88) 0%, rgba(16, 12, 42, 0.94) 100%);
   --glass-bg-elevated: linear-gradient(
@@ -189,4 +190,46 @@
   border-color: rgba(253, 230, 138, 0.62);
   color: #ffffff;
   box-shadow: 0 10px 22px -12px rgba(124, 58, 237, 0.85);
+}
+.frame.sanctuary.twilight select.oc-input option,
+.frame.sanctuary.twilight select option {
+  background: #151031;
+  color: #f8f7ff;
+}
+.frame.sanctuary.twilight .oc-check input[role='switch'] {
+  background: #110d2a;
+  border-color: rgba(199, 210, 254, 0.42);
+}
+.frame.sanctuary.twilight .oc-check input[role='switch']::before {
+  background: #c7d2fe;
+}
+.frame.sanctuary.twilight .oc-check input[role='switch']:checked {
+  background: #4f46e5;
+  border-color: rgba(253, 230, 138, 0.65);
+}
+.frame.sanctuary.twilight .oc-check input[role='switch']:checked::before {
+  background: #fde68a;
+}
+.twilight-drawer {
+  --surface: #151031;
+  --surface-alt: rgba(124, 58, 237, 0.22);
+  --text: #f8f7ff;
+  --muted: #c7d2fe;
+  --primary: #a5b4fc;
+  --on-primary: #140f30;
+  --border: rgba(199, 210, 254, 0.24);
+  --control-outline: rgba(199, 210, 254, 0.36);
+  --overlay: rgba(5, 3, 18, 0.72);
+}
+.twilight-drawer .drawer-nav a {
+  color: #e0e7ff;
+}
+.twilight-drawer .drawer-nav a:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+.twilight-drawer .drawer-nav a.active {
+  background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+  color: #ffffff;
+  box-shadow: inset 0.22rem 0 0 #fde68a;
 }

@@ -16,19 +16,18 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
   LucideCalendar,
-  LucideClock,
+  LucideChevronLeft,
+  LucideChevronRight,
   LucideCopy,
   LucideDownload,
   LucideExternalLink,
   LucideFileText,
   LucideFilm,
   LucideImage,
-  LucideLink,
   LucideMapPin,
   LucideMic,
   LucideMusic,
   LucidePencil,
-  LucideTag,
   LucideTrash2,
   LucideTriangleAlert,
 } from '@lucide/angular';
@@ -61,11 +60,16 @@ import {
 } from '@domains/memories/index';
 import { MediaViewerComponent } from '@features/media/index';
 import { Field } from '@shared/forms/fields';
+import { BookSwipe } from '@shared/motion/book-swipe';
+import { PageCurlOverlay, type PageCurlEvent } from '@shared/motion/page-curl';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { Button } from '@shared/ui/buttons';
 import { localPreview } from '@shared/ui/cards';
 import { NoticeView, StateView } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
 import { trimmedTextValidator } from '@shared/utils/validators';
+import { MemoryCraftEmblem } from './memory-craft-emblem';
 
 const PROVIDER_LABELS: Readonly<Record<ExternalMediaProvider, MessageKey>> = {
   youtube: 'memories.providerYoutube',
@@ -100,21 +104,20 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
     RouterLink,
     TranslatePipe,
     LucideArrowLeft,
+    LucideChevronLeft,
+    LucideChevronRight,
     LucidePencil,
     LucideCopy,
     LucideTrash2,
     LucideCalendar,
     LucideMapPin,
     LucideImage,
-    LucideTag,
     LucideFilm,
     LucideMusic,
     LucideMic,
     LucideFileText,
     LucideDownload,
-    LucideLink,
     LucideExternalLink,
-    LucideClock,
     LucideTriangleAlert,
     Field,
     Button,
@@ -122,8 +125,17 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
     StateView,
     Modal,
     MediaViewerComponent,
+    BookSwipe,
+    PageCurlOverlay,
+    ScrollAwaken,
+    LivingText,
+    MemoryCraftEmblem,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './memory-detail.page.scss',
+  host: {
+    '(window:keydown)': 'onBookKey($event)',
+  },
   template: `
     <div class="detail-page oc-stack" data-testid="memory-detail-page">
       <div class="oc-row oc-between top-bar">
@@ -202,345 +214,531 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
           (action)="loadMemory()"
         />
       } @else if (memory(); as m) {
-        <!-- Hero Primary Photo -->
-        <section class="hero-panel oc-panel oc-stack">
-          <button
-            type="button"
-            class="hero-photo-btn"
-            data-testid="memory-hero-photo"
-            [attr.aria-label]="'memories.detailOpenPhotoLabel' | t: { index: primaryIndex() + 1 }"
-            (click)="openPhotoViewer(primaryIndex())"
-          >
-            @if (primaryHeroUrl(); as src) {
-              <img [src]="src" [alt]="'memories.cardPhotoAlt' | t: { title: m.content.title }" />
-            } @else {
-              <svg lucideImage [size]="42" aria-hidden="true"></svg>
-            }
-          </button>
-
-          <div class="oc-stack header-meta">
-            <h1 data-testid="memory-detail-title">
-              <bdi>{{ m.content.title }}</bdi>
-            </h1>
-            <div class="oc-row oc-metadata meta-strip">
-              <span class="meta-item" data-testid="memory-detail-date">
-                <svg lucideCalendar [size]="16" aria-hidden="true"></svg>
-                <time [attr.datetime]="m.content.date">{{ formatCivil(m.content.date) }}</time>
-              </span>
-              @if (
-                (m.content.latitude ?? null) !== null && (m.content.longitude ?? null) !== null
-              ) {
-                <span class="meta-item"
-                  >{{ 'memories.latitude' | t }} <bdi>{{ m.content.latitude }}</bdi> ·
-                  {{ 'memories.longitude' | t }} <bdi>{{ m.content.longitude }}</bdi></span
-                >
-              }
-              @if (m.content.location) {
-                <span class="meta-item" data-testid="memory-detail-location">
-                  <svg lucideMapPin [size]="16" aria-hidden="true"></svg>
-                  <bdi>{{ m.content.location }}</bdi>
-                </span>
-              }
-              <span class="version-pill" data-testid="memory-detail-version">
-                {{ 'memories.detailVersion' | t: { version: numericOf(m.version) } }}
-              </span>
-            </div>
-          </div>
-
-          @if (m.content.photos.length > 1) {
-            <div class="oc-stack gallery-section">
-              <h2>
-                {{ 'memories.detailPhotosHeading' | t: { count: m.content.photos.length } }}
-              </h2>
-              <div class="photo-strip" data-testid="memory-photo-gallery">
-                @for (photoId of m.content.photos; track photoId; let idx = $index) {
-                  <button
-                    type="button"
-                    class="strip-tile"
-                    [class.is-primary]="photoId === m.content.primary"
-                    [attr.aria-label]="'memories.detailOpenPhotoLabel' | t: { index: idx + 1 }"
-                    [attr.data-testid]="'detail-photo-' + idx"
-                    (click)="openPhotoViewer(idx)"
-                  >
-                    @if (previewOf(photoId); as src) {
-                      <img [src]="src" alt="" loading="lazy" />
-                    } @else {
-                      <svg lucideImage [size]="20" aria-hidden="true"></svg>
-                    }
-                  </button>
-                }
-              </div>
-            </div>
-          }
-        </section>
-
-        @if (m.content.description) {
-          <section class="oc-panel oc-stack" aria-labelledby="detail-story-heading">
-            <h2 id="detail-story-heading">{{ 'memories.detailStoryHeading' | t }}</h2>
-            <p class="story-text" data-testid="memory-detail-description">
-              <bdi>{{ m.content.description }}</bdi>
-            </p>
-          </section>
-        }
-
-        <!-- Categories & Tags -->
-        <div class="taxonomies-grid">
-          <section class="oc-panel oc-stack" aria-labelledby="detail-cats-heading">
-            <h2 id="detail-cats-heading">{{ 'memories.detailCategoriesHeading' | t }}</h2>
-            <div class="oc-row pills-wrap" data-testid="memory-detail-categories">
-              @for (cat of m.categorySummaries ?? []; track cat.id) {
-                @if (!cat.hidden) {
-                  <a
-                    class="tax-pill"
-                    [routerLink]="['/app/memories']"
-                    [queryParams]="{ category: cat.id }"
-                    [style.border-color]="cat.color || null"
-                  >
-                    <bdi>{{ cat.name }}</bdi>
-                  </a>
-                } @else {
-                  <span class="tax-pill hidden-pill" [style.border-color]="cat.color || null">
-                    <bdi>{{ cat.name }}</bdi>
-                    <small>({{ 'categories.badgeHidden' | t }})</small>
-                  </span>
-                }
-              }
-            </div>
-          </section>
-
-          @if (m.content.tags?.length) {
-            <section class="oc-panel oc-stack" aria-labelledby="detail-tags-heading">
-              <h2 id="detail-tags-heading" class="oc-row">
-                <svg lucideTag [size]="18" aria-hidden="true"></svg>
-                {{ 'memories.detailTagsHeading' | t }}
-              </h2>
-              <div class="oc-row pills-wrap" data-testid="memory-detail-tags">
-                @for (tag of m.content.tags ?? []; track tag) {
-                  <a class="tax-pill" [routerLink]="['/app/memories']" [queryParams]="{ tag: tag }">
-                    <bdi>{{ tag }}</bdi>
-                  </a>
-                }
-              </div>
-            </section>
-          }
-        </div>
-
-        <!-- Additional Media -->
-        @if (m.extraMedia?.length) {
-          <section
-            class="oc-panel oc-stack"
-            aria-labelledby="detail-extras-heading"
-            data-testid="memory-detail-extras"
-          >
-            <h2 id="detail-extras-heading">{{ 'memories.detailExtrasHeading' | t }}</h2>
-            <ul class="extras-list oc-stack">
-              @for (item of m.extraMedia ?? []; track item.id; let idx = $index) {
-                <li class="extra-card oc-row oc-between">
-                  <div class="oc-row">
-                    <span class="extra-icon" aria-hidden="true">
-                      @if (item.kind === 'video') {
-                        <svg lucideFilm [size]="20"></svg>
-                      } @else if (item.voice) {
-                        <svg lucideMic [size]="20"></svg>
-                      } @else if (item.kind === 'audio') {
-                        <svg lucideMusic [size]="20"></svg>
-                      } @else {
-                        <svg lucideFileText [size]="20"></svg>
-                      }
-                    </span>
-                    <div class="oc-stack extra-text">
-                      <strong>
-                        <bdi>{{ extraTitle(item) }}</bdi>
-                      </strong>
-                      <small class="oc-metadata">
-                        <bdi>{{ extraMeta(item) }}</bdi>
-                      </small>
-                    </div>
-                  </div>
-                  <div class="oc-row">
-                    <button
-                      ocButton
-                      variant="secondary"
-                      [attr.data-testid]="'detail-play-extra-' + idx"
-                      (click)="openExtraViewer(idx)"
-                    >
-                      {{ 'memories.detailPlayMedia' | t }}
-                    </button>
-                    <button
-                      ocButton
-                      variant="ghost"
-                      [attr.data-testid]="'detail-download-extra-' + idx"
-                      (click)="downloadAsset(item)"
-                    >
-                      <svg lucideDownload [size]="16" aria-hidden="true"></svg>
-                      {{ 'memories.detailDownloadMedia' | t }}
-                    </button>
-                  </div>
-                </li>
-              }
-            </ul>
-          </section>
-        }
-
-        <!-- External Links -->
-        @if (validLinks().length) {
-          <section
-            class="oc-panel oc-stack"
-            aria-labelledby="detail-links-heading"
-            data-testid="memory-detail-links"
-          >
-            <h2 id="detail-links-heading" class="oc-row">
-              <svg lucideLink [size]="18" aria-hidden="true"></svg>
-              {{ 'memories.detailLinksHeading' | t }}
-            </h2>
-            <p class="oc-metadata">{{ 'memories.detailVisiblePlayerNote' | t }}</p>
-            <ul class="extras-list oc-stack">
-              @for (item of validLinks(); track item.url) {
-                <li class="extra-card oc-row oc-between">
-                  <div class="oc-row link-info">
-                    <span class="tax-pill">{{ item.providerLabel | t }}</span>
-                    <span dir="ltr" class="link-url">
-                      <bdi>{{ item.url }}</bdi>
-                    </span>
-                  </div>
-                  <a
-                    class="oc-btn secondary"
-                    [href]="item.url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <svg lucideExternalLink [size]="15" aria-hidden="true"></svg>
-                    {{ 'memories.detailOpenExternal' | t }}
-                  </a>
-                </li>
-              }
-            </ul>
-          </section>
-        }
-
-        <!-- Metadata & Audit Info -->
-        <section
-          class="oc-panel oc-stack"
-          aria-labelledby="detail-metadata-heading"
-          data-testid="memory-detail-metadata"
+        <!-- Silk Bookmark Ribbons above the open book -->
+        <nav
+          class="book-bookmarks"
+          role="tablist"
+          [attr.aria-label]="'memories.bookChaptersLabel' | t"
         >
-          <h2 id="detail-metadata-heading" class="oc-row">
-            <svg lucideClock [size]="18" aria-hidden="true"></svg>
-            {{ 'memories.detailMetadataHeading' | t }}
-          </h2>
-          <div class="oc-row oc-metadata metadata-grid">
-            @if (creatorLabel(); as creator) {
-              <span>{{ 'memories.detailCreatedBy' | t: { name: creator } }}</span>
-            }
-            @if (m.created) {
-              <span>
-                <bdi>{{ 'memories.detailCreatedAt' | t: { date: formatInstant(m.created) } }}</bdi>
-              </span>
-            }
-            @if (editorLabel(); as editor) {
-              <span>{{ 'memories.detailUpdatedBy' | t: { name: editor } }}</span>
-            }
-            @if (m.updated) {
-              <span>
-                <bdi>{{ 'memories.detailUpdatedAt' | t: { date: formatInstant(m.updated) } }}</bdi>
-              </span>
-            }
-          </div>
-        </section>
+          @for (tab of spreads(); track tab.id; let idx = $index) {
+            <button
+              type="button"
+              role="tab"
+              class="bookmark-tab"
+              [attr.aria-selected]="spreadIndex() === idx"
+              [attr.data-testid]="'detail-spread-tab-' + tab.id"
+              (click)="goToSpread(idx)"
+            >
+              <span class="tab-num">{{ numericOf(idx + 1) }}</span>
+              <span>{{ tab.label | t }}</span>
+            </button>
+          }
+        </nav>
 
-        <oc-social [id]="m.id" [summary]="m.social" [expanded]="true" (changed)="reconcile()" />
-        <!-- Non-intrusive Insights & Activity History -->
-        <section
-          class="oc-panel oc-stack"
-          aria-labelledby="detail-insights-heading"
-          data-testid="memory-detail-insights"
-        >
-          <h2 id="detail-insights-heading">{{ 'memories.detailInsightsHeading' | t }}</h2>
+        <!-- Open Living Memory Book -->
+        <div class="memory-book-assembly" data-testid="memory-living-book" ocScrollAwaken>
+          <div
+            class="memory-book-paper"
+            ocBookSwipe
+            (swipeNext)="turnSpread(1)"
+            (swipePrev)="turnSpread(-1)"
+          >
+            <div class="book-spine-shadow" aria-hidden="true"></div>
+            <oc-page-curl-overlay [curl]="curl()" />
 
-          <div class="insights-grid">
-            <div class="insight-box oc-stack">
-              <h3 class="oc-row">
-                <svg lucideTriangleAlert [size]="16" aria-hidden="true"></svg>
-                {{ 'memories.detailQualityTitle' | t }}
-              </h3>
-              @if (qualityWarnings().length) {
-                <ul class="plain-list oc-stack">
-                  @for (w of qualityWarnings(); track $index) {
-                    <li class="oc-metadata">{{ warningText(w) | t }}</li>
-                  }
-                </ul>
-              } @else {
-                <p class="oc-metadata">{{ 'memories.detailQualityClean' | t }}</p>
-              }
-            </div>
+            @switch (activeSpreadId()) {
+              @case ('story') {
+                <div class="book-spread">
+                  <!-- Page 1: Full Uncropped Mounted Photograph + Date/Place Stamp -->
+                  <section class="book-page photo-page">
+                    <div class="photo-mount">
+                      <button
+                        type="button"
+                        class="hero-photo-btn"
+                        data-testid="memory-hero-photo"
+                        [attr.aria-label]="
+                          'memories.detailOpenPhotoLabel' | t: { index: spotlightIndex() + 1 }
+                        "
+                        (click)="openPhotoViewer(spotlightIndex())"
+                      >
+                        @if (spotlightPhotoUrl(); as src) {
+                          <img class="hero-photo-backdrop" [src]="src" alt="" aria-hidden="true" />
+                          <img
+                            class="hero-photo-full"
+                            [src]="src"
+                            [alt]="'memories.cardPhotoAlt' | t: { title: m.content.title }"
+                          />
+                        } @else {
+                          <svg lucideImage [size]="42" aria-hidden="true"></svg>
+                        }
+                        <span class="gold-corner gc-tl" aria-hidden="true"></span>
+                        <span class="gold-corner gc-tr" aria-hidden="true"></span>
+                        <span class="gold-corner gc-bl" aria-hidden="true"></span>
+                        <span class="gold-corner gc-br" aria-hidden="true"></span>
+                      </button>
 
-            <div class="insight-box oc-stack">
-              <h3>{{ 'memories.detailDuplicatesTitle' | t }}</h3>
-              @if (duplicateSuggestions().length) {
-                <ul class="plain-list oc-stack" data-testid="duplicate-suggestions-list">
-                  @for (match of duplicateSuggestions(); track match.id) {
-                    <li class="oc-row oc-between dup-row">
-                      <div class="oc-stack dup-meta">
-                        <strong>
-                          {{
-                            'memories.detailDuplicatesScore' | t: { score: numericOf(match.score) }
-                          }}
-                        </strong>
-                        <small class="oc-metadata">{{ matchReasons(match) }}</small>
+                      <div class="photo-stamp-bar">
+                        <span class="meta-item" data-testid="memory-detail-date">
+                          <svg lucideCalendar [size]="15" aria-hidden="true"></svg>
+                          <time [attr.datetime]="m.content.date">{{
+                            formatCivil(m.content.date)
+                          }}</time>
+                        </span>
+                        @if (m.content.location) {
+                          <span class="meta-item" data-testid="memory-detail-location">
+                            <svg lucideMapPin [size]="15" aria-hidden="true"></svg>
+                            <bdi>{{ m.content.location }}</bdi>
+                          </span>
+                        }
+                        @if (
+                          (m.content.latitude ?? null) !== null &&
+                          (m.content.longitude ?? null) !== null
+                        ) {
+                          <span class="meta-item">
+                            {{ 'memories.latitude' | t }} <bdi>{{ m.content.latitude }}</bdi> ·
+                            {{ 'memories.longitude' | t }} <bdi>{{ m.content.longitude }}</bdi>
+                          </span>
+                        }
                       </div>
-                      <a class="oc-btn ghost" [routerLink]="['/app/memories', match.id]">
-                        {{ 'memories.detailDuplicatesOpen' | t }}
-                      </a>
-                    </li>
-                  }
-                </ul>
-              } @else {
-                <p class="oc-metadata">{{ 'memories.detailDuplicatesNone' | t }}</p>
-              }
-            </div>
-          </div>
 
-          <div class="oc-stack activity-box">
-            <h3>{{ 'memories.detailActivitiesTitle' | t }}</h3>
-            @if (activities().length) {
-              <ul class="plain-list oc-stack" data-testid="memory-activities-list">
-                @for (act of activities(); track act.id) {
-                  <li class="oc-row oc-between act-row">
-                    <span>
-                      <bdi>{{ act.author }}</bdi> · {{ act.description || ('memories.edit' | t) }}
-                      @if (act.version) {
-                        <small class="oc-metadata">
-                          ({{
-                            'memories.detailActivityVersion'
-                              | t: { version: numericOf(act.version) }
-                          }})
-                        </small>
+                      @if (m.content.photos.length > 1) {
+                        <div class="photo-strip" data-testid="memory-photo-gallery">
+                          @for (photoId of m.content.photos; track photoId; let idx = $index) {
+                            <button
+                              type="button"
+                              class="strip-tile"
+                              [class.is-active]="idx === spotlightIndex()"
+                              [attr.aria-label]="
+                                'memories.detailOpenPhotoLabel' | t: { index: idx + 1 }
+                              "
+                              [attr.data-testid]="'detail-photo-' + idx"
+                              (click)="selectSpotlightPhoto(idx)"
+                            >
+                              @if (previewOf(photoId); as src) {
+                                <img [src]="src" alt="" loading="lazy" />
+                              } @else {
+                                <svg lucideImage [size]="18" aria-hidden="true"></svg>
+                              }
+                            </button>
+                          }
+                        </div>
                       }
-                    </span>
-                    <small class="oc-metadata">
-                      <bdi>{{ formatInstant(act.at) }}</bdi>
-                    </small>
-                  </li>
-                }
-              </ul>
-              @if (hasMoreActivities()) {
-                <div class="oc-row">
-                  <button
-                    ocButton
-                    variant="ghost"
-                    data-testid="memory-activities-more"
-                    [loading]="loadingActivities()"
-                    (click)="loadMoreActivities()"
-                  >
-                    {{ 'memories.detailActivitiesLoadMore' | t }}
-                  </button>
+                    </div>
+                    <span class="page-folio-num" aria-hidden="true">{{ numericOf(1) }}</span>
+                  </section>
+
+                  <!-- Page 2: Chapter Title, Story, Categories & Tags -->
+                  <section class="book-page story-page">
+                    <div class="chapter-masthead">
+                      <oc-memory-craft-emblem kind="frame" />
+                      <oc-living-text
+                        class="whisper-line"
+                        variant="handwritten"
+                        reveal="ink"
+                        [durationMs]="1550"
+                        [text]="'memories.detailWhisper' | t"
+                      />
+                      <h1 class="chapter-title" data-testid="memory-detail-title">
+                        <oc-living-text
+                          tag="span"
+                          variant="inherit"
+                          reveal="curtain"
+                          [delayMs]="150"
+                          [durationMs]="1350"
+                          [text]="m.content.title"
+                        />
+                      </h1>
+                      <div class="ornament-rule" aria-hidden="true">
+                        <span></span><i>✦</i><span></span>
+                      </div>
+                    </div>
+
+                    <div class="story-body-sheet">
+                      @if (m.content.description) {
+                        <p class="story-text" data-testid="memory-detail-description">
+                          <bdi>{{ m.content.description }}</bdi>
+                        </p>
+                      } @else {
+                        <p class="story-empty">{{ 'memories.bookNoStoryYet' | t }}</p>
+                      }
+                    </div>
+
+                    <div class="seals-footer">
+                      <div class="seal-group">
+                        <span class="seal-group-label">{{
+                          'memories.detailCategoriesHeading' | t
+                        }}</span>
+                        <div class="oc-row pills-wrap" data-testid="memory-detail-categories">
+                          @for (cat of m.categorySummaries ?? []; track cat.id) {
+                            @if (!cat.hidden) {
+                              <a
+                                class="tax-pill"
+                                [routerLink]="['/app/memories']"
+                                [queryParams]="{ category: cat.id }"
+                                [style.border-color]="cat.color || null"
+                              >
+                                <bdi>{{ cat.name }}</bdi>
+                              </a>
+                            } @else {
+                              <span
+                                class="tax-pill hidden-pill"
+                                [style.border-color]="cat.color || null"
+                              >
+                                <bdi>{{ cat.name }}</bdi>
+                                <small>({{ 'categories.badgeHidden' | t }})</small>
+                              </span>
+                            }
+                          }
+                        </div>
+                      </div>
+
+                      @if (m.content.tags?.length) {
+                        <div class="seal-group">
+                          <span class="seal-group-label">{{
+                            'memories.detailTagsHeading' | t
+                          }}</span>
+                          <div class="oc-row pills-wrap" data-testid="memory-detail-tags">
+                            @for (tag of m.content.tags ?? []; track tag) {
+                              <a
+                                class="tax-pill"
+                                [routerLink]="['/app/memories']"
+                                [queryParams]="{ tag: tag }"
+                              >
+                                #<bdi>{{ tag }}</bdi>
+                              </a>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </div>
+                    <span class="page-folio-num" aria-hidden="true">{{ numericOf(2) }}</span>
+                  </section>
                 </div>
               }
-            } @else {
-              <p class="oc-metadata">{{ 'memories.detailActivitiesEmpty' | t }}</p>
+
+              @case ('keepsakes') {
+                <div class="book-spread">
+                  <!-- Page 3: Scrapbook Photos -->
+                  <section class="book-page">
+                    <div class="chapter-header">
+                      <oc-memory-craft-emblem kind="photos" />
+                      <h2 class="page-section-title">
+                        {{ 'memories.detailPhotosHeading' | t: { count: m.content.photos.length } }}
+                      </h2>
+                    </div>
+                    <div class="scrapbook-grid">
+                      @for (photoId of m.content.photos; track photoId; let idx = $index) {
+                        <button
+                          type="button"
+                          class="scrapbook-print"
+                          [attr.aria-label]="
+                            'memories.detailOpenPhotoLabel' | t: { index: idx + 1 }
+                          "
+                          (click)="openPhotoViewer(idx)"
+                        >
+                          @if (previewOf(photoId); as src) {
+                            <img [src]="src" alt="" loading="lazy" />
+                          } @else {
+                            <svg lucideImage [size]="24" aria-hidden="true"></svg>
+                          }
+                          <small class="paper-muted">{{ numericOf(idx + 1) }}</small>
+                        </button>
+                      }
+                    </div>
+                    <span class="page-folio-num" aria-hidden="true">{{ numericOf(3) }}</span>
+                  </section>
+
+                  <!-- Page 4: Voice/Video Keepsakes & Vintage Music/Cinema Tickets -->
+                  <section class="book-page">
+                    @if (m.extraMedia?.length) {
+                      <div class="oc-stack" data-testid="memory-detail-extras">
+                        <div class="chapter-header">
+                          <oc-memory-craft-emblem kind="extras" />
+                          <h2 class="page-section-title">
+                            {{ 'memories.detailExtrasHeading' | t }}
+                          </h2>
+                        </div>
+                        <ul class="extras-list oc-stack">
+                          @for (item of m.extraMedia ?? []; track item.id; let idx = $index) {
+                            <li class="keepsake-ticket">
+                              <div class="oc-row oc-between">
+                                <span class="ticket-provider">
+                                  @if (item.kind === 'video') {
+                                    <svg lucideFilm [size]="15" aria-hidden="true"></svg>
+                                  } @else if (item.voice) {
+                                    <svg lucideMic [size]="15" aria-hidden="true"></svg>
+                                  } @else if (item.kind === 'audio') {
+                                    <svg lucideMusic [size]="15" aria-hidden="true"></svg>
+                                  } @else {
+                                    <svg lucideFileText [size]="15" aria-hidden="true"></svg>
+                                  }
+                                  <bdi>{{ extraTitle(item) }}</bdi>
+                                </span>
+                                <small class="paper-muted">
+                                  <bdi>{{ extraMeta(item) }}</bdi>
+                                </small>
+                              </div>
+                              <div class="oc-row">
+                                <button
+                                  type="button"
+                                  class="ticket-action"
+                                  [attr.data-testid]="'detail-play-extra-' + idx"
+                                  (click)="openExtraViewer(idx)"
+                                >
+                                  {{ 'memories.detailPlayMedia' | t }}
+                                </button>
+                                <button
+                                  type="button"
+                                  class="paper-btn"
+                                  [attr.data-testid]="'detail-download-extra-' + idx"
+                                  (click)="downloadAsset(item)"
+                                >
+                                  <svg lucideDownload [size]="15" aria-hidden="true"></svg>
+                                  {{ 'memories.detailDownloadMedia' | t }}
+                                </button>
+                              </div>
+                            </li>
+                          }
+                        </ul>
+                      </div>
+                    }
+
+                    @if (validLinks().length) {
+                      <div class="oc-stack" data-testid="memory-detail-links">
+                        <div class="chapter-header">
+                          <oc-memory-craft-emblem kind="links" />
+                          <div>
+                            <h2 class="page-section-title">
+                              {{ 'memories.detailLinksHeading' | t }}
+                            </h2>
+                            <p class="paper-muted">{{ 'memories.detailVisiblePlayerNote' | t }}</p>
+                          </div>
+                        </div>
+                        <ul class="extras-list oc-stack">
+                          @for (item of validLinks(); track item.url) {
+                            <li class="keepsake-ticket">
+                              <div class="oc-row oc-between">
+                                <span class="ticket-provider">{{ item.providerLabel | t }}</span>
+                              </div>
+                              <span dir="ltr" class="link-url">
+                                <bdi>{{ item.url }}</bdi>
+                              </span>
+                              <a
+                                class="ticket-action"
+                                [href]="item.url"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <svg lucideExternalLink [size]="15" aria-hidden="true"></svg>
+                                {{ 'memories.detailOpenExternal' | t }}
+                              </a>
+                            </li>
+                          }
+                        </ul>
+                      </div>
+                    }
+                    <span class="page-folio-num" aria-hidden="true">{{ numericOf(4) }}</span>
+                  </section>
+                </div>
+              }
+
+              @case ('notes') {
+                <div class="book-spread">
+                  <!-- Margin Notes & Reactions on Warm Ruled Journal Paper -->
+                  <section class="book-page ruled-page">
+                    <div class="chapter-header">
+                      <oc-memory-craft-emblem kind="story" />
+                      <h2 class="page-section-title">{{ 'memories.bookMarginNotesTitle' | t }}</h2>
+                    </div>
+                    <oc-social
+                      [id]="m.id"
+                      [summary]="m.social"
+                      [expanded]="true"
+                      [paper]="true"
+                      (changed)="reconcile()"
+                    />
+                    <span class="page-folio-num" aria-hidden="true">{{
+                      numericOf(spreads().length * 2 - 1)
+                    }}</span>
+                  </section>
+
+                  <!-- Heirloom Colophon & Insights -->
+                  <section class="book-page" data-testid="memory-detail-insights">
+                    <div class="chapter-header">
+                      <oc-memory-craft-emblem kind="insights" />
+                      <h2 class="page-section-title">{{ 'memories.detailInsightsHeading' | t }}</h2>
+                    </div>
+
+                    <div class="colophon-card oc-stack" data-testid="memory-detail-metadata">
+                      <div class="oc-row oc-between">
+                        <h3>{{ 'memories.detailMetadataHeading' | t }}</h3>
+                        <span class="version-seal" data-testid="memory-detail-version">
+                          {{ 'memories.detailVersion' | t: { version: numericOf(m.version) } }}
+                        </span>
+                      </div>
+                      <div class="oc-row colophon-meta">
+                        @if (creatorLabel(); as creator) {
+                          <span>{{ 'memories.detailCreatedBy' | t: { name: creator } }}</span>
+                        }
+                        @if (m.created) {
+                          <span>
+                            <bdi>{{
+                              'memories.detailCreatedAt' | t: { date: formatInstant(m.created) }
+                            }}</bdi>
+                          </span>
+                        }
+                        @if (editorLabel(); as editor) {
+                          <span>{{ 'memories.detailUpdatedBy' | t: { name: editor } }}</span>
+                        }
+                        @if (m.updated) {
+                          <span>
+                            <bdi>{{
+                              'memories.detailUpdatedAt' | t: { date: formatInstant(m.updated) }
+                            }}</bdi>
+                          </span>
+                        }
+                      </div>
+                    </div>
+
+                    <div class="colophon-card oc-stack">
+                      <h3 class="oc-row">
+                        <svg lucideTriangleAlert [size]="16" aria-hidden="true"></svg>
+                        {{ 'memories.detailQualityTitle' | t }}
+                      </h3>
+                      @if (qualityWarnings().length) {
+                        <ul class="plain-list oc-stack">
+                          @for (w of qualityWarnings(); track $index) {
+                            <li class="paper-muted">{{ warningText(w) | t }}</li>
+                          }
+                        </ul>
+                      } @else {
+                        <p class="paper-muted">{{ 'memories.detailQualityClean' | t }}</p>
+                      }
+                    </div>
+
+                    <div class="colophon-card oc-stack">
+                      <h3>{{ 'memories.detailDuplicatesTitle' | t }}</h3>
+                      @if (duplicateSuggestions().length) {
+                        <ul class="plain-list oc-stack" data-testid="duplicate-suggestions-list">
+                          @for (match of duplicateSuggestions(); track match.id) {
+                            <li class="oc-row oc-between dup-row">
+                              <div class="oc-stack" style="gap: 0.15rem">
+                                <strong>
+                                  {{
+                                    'memories.detailDuplicatesScore'
+                                      | t: { score: numericOf(match.score) }
+                                  }}
+                                </strong>
+                                <small class="paper-muted">{{ matchReasons(match) }}</small>
+                              </div>
+                              <a class="paper-btn" [routerLink]="['/app/memories', match.id]">
+                                {{ 'memories.detailDuplicatesOpen' | t }}
+                              </a>
+                            </li>
+                          }
+                        </ul>
+                      } @else {
+                        <p class="paper-muted">{{ 'memories.detailDuplicatesNone' | t }}</p>
+                      }
+                    </div>
+
+                    <div class="colophon-card oc-stack">
+                      <h3>{{ 'memories.detailActivitiesTitle' | t }}</h3>
+                      @if (activities().length) {
+                        <ul class="plain-list oc-stack" data-testid="memory-activities-list">
+                          @for (act of activities(); track act.id) {
+                            <li class="oc-row oc-between act-row">
+                              <span>
+                                <bdi>{{ act.author }}</bdi> ·
+                                {{ act.description || ('memories.edit' | t) }}
+                                @if (act.version) {
+                                  <small class="paper-muted">
+                                    ({{
+                                      'memories.detailActivityVersion'
+                                        | t: { version: numericOf(act.version) }
+                                    }})
+                                  </small>
+                                }
+                              </span>
+                              <small class="paper-muted">
+                                <bdi>{{ formatInstant(act.at) }}</bdi>
+                              </small>
+                            </li>
+                          }
+                        </ul>
+                        @if (hasMoreActivities()) {
+                          <div class="oc-row">
+                            <button
+                              type="button"
+                              class="paper-btn"
+                              data-testid="memory-activities-more"
+                              [disabled]="loadingActivities()"
+                              (click)="loadMoreActivities()"
+                            >
+                              {{ 'memories.detailActivitiesLoadMore' | t }}
+                            </button>
+                          </div>
+                        }
+                      } @else {
+                        <p class="paper-muted">{{ 'memories.detailActivitiesEmpty' | t }}</p>
+                      }
+                    </div>
+                    <span class="page-folio-num" aria-hidden="true">{{
+                      numericOf(spreads().length * 2)
+                    }}</span>
+                  </section>
+                </div>
+              }
+            }
+
+            <!-- Living Corner Curl button to flip smoothly -->
+            @if (spreadIndex() < spreads().length - 1) {
+              <button
+                type="button"
+                class="book-corner-curl"
+                data-testid="detail-book-corner-turn"
+                [attr.aria-label]="'memories.bookNextSpread' | t"
+                [attr.title]="'memories.bookNextSpread' | t"
+                (click)="turnSpread(1)"
+              >
+                <span class="corner-fold" aria-hidden="true"></span>
+              </button>
             }
           </div>
-        </section>
+        </div>
+
+        <!-- Tactile Next / Previous Bar + Mobile Swipe Hint -->
+        <nav class="book-nav-bar" [attr.aria-label]="'memories.bookTurnControls' | t">
+          <button
+            type="button"
+            class="book-turn-btn"
+            data-testid="detail-book-prev"
+            [disabled]="spreadIndex() === 0"
+            (click)="turnSpread(-1)"
+          >
+            <svg lucideChevronLeft [size]="17" class="oc-direction" aria-hidden="true"></svg>
+            <span>{{ 'common.previous' | t }}</span>
+          </button>
+
+          <span class="book-page-status" role="status">
+            {{
+              'memories.pageOf'
+                | t: { page: numericOf(spreadIndex() + 1), total: numericOf(spreads().length) }
+            }}
+          </span>
+
+          <button
+            type="button"
+            class="book-turn-btn"
+            data-testid="detail-book-next"
+            [disabled]="spreadIndex() >= spreads().length - 1"
+            (click)="turnSpread(1)"
+          >
+            <span>{{ 'common.next' | t }}</span>
+            <svg lucideChevronRight [size]="17" class="oc-direction" aria-hidden="true"></svg>
+          </button>
+        </nav>
+        <p class="swipe-hint">{{ 'memories.bookSwipeHint' | t }}</p>
       }
     </div>
 
@@ -625,170 +823,6 @@ const REASON_LABELS: Readonly<Record<string, MessageKey>> = {
       }
     </oc-modal>
   `,
-  styles: `
-    .detail-page {
-      gap: var(--s4);
-      max-inline-size: 62rem;
-    }
-    .back-link {
-      text-decoration: none;
-      color: var(--primary);
-      font-weight: 600;
-      gap: var(--s2);
-    }
-    .detail-actions {
-      gap: var(--s2);
-    }
-    .hero-panel {
-      gap: var(--s4);
-    }
-    .hero-photo-btn {
-      display: grid;
-      place-items: center;
-      inline-size: 100%;
-      max-block-size: 30rem;
-      aspect-ratio: 16 / 10;
-      padding: 0;
-      border: 0;
-      border-radius: var(--r12);
-      overflow: hidden;
-      background: var(--surface-alt);
-      color: var(--primary);
-      cursor: pointer;
-    }
-    .hero-photo-btn img {
-      inline-size: 100%;
-      block-size: 100%;
-      object-fit: cover;
-    }
-    .header-meta {
-      gap: var(--s2);
-    }
-    .header-meta h1 {
-      margin: 0;
-    }
-    .meta-strip {
-      gap: var(--s3);
-    }
-    .meta-item {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--s1);
-    }
-    .version-pill,
-    .tax-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--s1);
-      padding: 0.2rem 0.7rem;
-      border-radius: 2rem;
-      font-size: 0.85rem;
-      font-weight: 600;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      text-decoration: none;
-    }
-    a.tax-pill:hover {
-      border-color: var(--primary);
-      color: var(--primary);
-    }
-    .hidden-pill {
-      border-style: dashed;
-    }
-    .photo-strip {
-      display: flex;
-      gap: var(--s2);
-      flex-wrap: wrap;
-    }
-    .strip-tile {
-      inline-size: 5.5rem;
-      block-size: 4.5rem;
-      padding: 0;
-      border: 2px solid var(--border);
-      border-radius: var(--r8);
-      overflow: hidden;
-      background: var(--surface-alt);
-      color: var(--primary);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-    }
-    .strip-tile.is-primary {
-      border-color: var(--primary);
-    }
-    .strip-tile img {
-      inline-size: 100%;
-      block-size: 100%;
-      object-fit: cover;
-    }
-    .story-text {
-      margin: 0;
-      white-space: pre-wrap;
-      line-height: 1.7;
-    }
-    .taxonomies-grid,
-    .insights-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-      gap: var(--s4);
-    }
-    .pills-wrap {
-      gap: var(--s2);
-    }
-    .extras-list,
-    .plain-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      gap: var(--s2);
-    }
-    .extra-card {
-      padding: var(--s3);
-      border: 1px solid var(--border);
-      border-radius: var(--r12);
-      background: var(--surface);
-      gap: var(--s3);
-    }
-    .extra-icon {
-      display: inline-flex;
-      color: var(--primary);
-    }
-    .extra-text,
-    .dup-meta {
-      gap: var(--s1);
-    }
-    .link-info {
-      gap: var(--s2);
-      min-inline-size: 0;
-      flex: 1 1 auto;
-    }
-    .link-url {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-inline-size: 28rem;
-    }
-    .metadata-grid {
-      gap: var(--s4);
-    }
-    .insight-box {
-      padding: var(--s3);
-      border: 1px solid var(--border);
-      border-radius: var(--r12);
-      background: var(--surface);
-      gap: var(--s2);
-    }
-    .dup-row,
-    .act-row {
-      padding-block: var(--s2);
-      border-block-end: 1px solid var(--border);
-    }
-    .empty-card {
-      gap: var(--s3);
-      align-items: flex-start;
-    }
-  `,
 })
 export class MemoryDetailPage implements OnInit, OnDestroy {
   private readonly memoriesDomain = inject(MemoriesDomain);
@@ -844,13 +878,83 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
     return idx >= 0 ? idx : 0;
   });
 
-  protected readonly primaryHeroUrl = computed(() => {
-    const hero = this.heroUrl();
-    if (hero) return localPreview(hero);
+  protected readonly chosenPhotoIndex = signal<number | null>(null);
+  protected readonly spotlightIndex = computed(() => {
     const m = this.memory();
-    const pid = m?.content.primary ?? m?.content.photos[0];
+    const chosen = this.chosenPhotoIndex();
+    if (m && chosen !== null && chosen >= 0 && chosen < m.content.photos.length) return chosen;
+    return this.primaryIndex();
+  });
+
+  protected readonly spotlightPhotoUrl = computed(() => {
+    const m = this.memory();
+    if (!m) return null;
+    const idx = this.spotlightIndex();
+    const pid = m.content.photos[idx] ?? m.content.primary ?? m.content.photos[0];
+    if (pid === m.content.primary) {
+      const hero = this.heroUrl();
+      if (hero) return localPreview(hero);
+    }
     return pid ? this.previewOf(pid) : null;
   });
+
+  protected readonly spreads = computed<
+    readonly { id: 'story' | 'keepsakes' | 'notes'; label: MessageKey }[]
+  >(() => {
+    const m = this.memory();
+    const hasKeepsakes =
+      !!m &&
+      (m.content.photos.length > 1 ||
+        (m.extraMedia?.length ?? 0) > 0 ||
+        this.validLinks().length > 0);
+    return [
+      { id: 'story', label: 'memories.bookTabStory' },
+      ...(hasKeepsakes
+        ? [{ id: 'keepsakes' as const, label: 'memories.bookTabKeepsakes' as MessageKey }]
+        : []),
+      { id: 'notes', label: 'memories.bookTabNotes' },
+    ];
+  });
+
+  protected readonly spreadIndex = signal(0);
+  protected readonly activeSpreadId = computed(
+    () => this.spreads()[this.spreadIndex()]?.id ?? 'story',
+  );
+  protected readonly curl = signal<PageCurlEvent | null>(null);
+  private curlSeq = 0;
+
+  protected goToSpread(target: number): void {
+    const max = this.spreads().length - 1;
+    const next = Math.max(0, Math.min(max, target));
+    const cur = this.spreadIndex();
+    if (next === cur) return;
+    this.curl.set({ seq: ++this.curlSeq, direction: next > cur ? 'forward' : 'backward' });
+    this.spreadIndex.set(next);
+  }
+
+  protected turnSpread(delta: 1 | -1): void {
+    this.goToSpread(this.spreadIndex() + delta);
+  }
+
+  protected selectSpotlightPhoto(index: number): void {
+    this.chosenPhotoIndex.set(index);
+  }
+
+  protected onBookKey(event: KeyboardEvent): void {
+    if (
+      event.isComposing ||
+      !this.memory() ||
+      (event.target as HTMLElement | null)?.closest(
+        'input, textarea, select, dialog, [contenteditable]',
+      )
+    ) {
+      return;
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const rtl = this.i18n.locale() === 'ar';
+    const forward = rtl ? event.key === 'ArrowLeft' : event.key === 'ArrowRight';
+    this.turnSpread(forward ? 1 : -1);
+  }
 
   protected readonly validLinks = computed(() => {
     const raw = this.memory()?.content.links ?? [];
@@ -941,6 +1045,8 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
         this.refreshSub?.unsubscribe();
         this.memory.set(null);
         this.previewUrls.set({});
+        this.spreadIndex.set(0);
+        this.chosenPhotoIndex.set(null);
       }
       this.currentId = id;
       this.loadMemory();
@@ -1200,7 +1306,7 @@ export class MemoryDetailPage implements OnInit, OnDestroy {
       this.related.add(heroSub);
     }
     for (const id of view.content.photos) {
-      const sub = this.media.acquirePreview(id, 'small').subscribe({
+      const sub = this.media.acquirePreview(id, 'preview').subscribe({
         next: (url) => this.previewUrls.update((cur) => ({ ...cur, [id]: url })),
         error: () => {
           /* fallback icon */

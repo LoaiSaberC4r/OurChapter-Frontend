@@ -1,16 +1,27 @@
-import { present } from './model';
-import { Component, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@core/i18n/i18n';
 import { LiveResource } from '@core/realtime/live-resource';
+import { ScrollAwaken } from '@shared/motion/scroll-awaken';
+import { LivingText } from '@shared/typography/living-text';
 import { Modal } from '@shared/ui/modal';
 import { Surface } from './base';
+import { BookWorldEmblem } from './book-world-emblem';
+import { present, type Schema } from './model';
 import { Cover } from './scene';
-import type { Schema } from './model';
+
 @Component({
   selector: 'oc-details',
-  imports: [TranslatePipe, RouterLink, Cover, Modal],
-  template: `<section class="bookspace stack details-page">
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TranslatePipe, RouterLink, Cover, Modal, ScrollAwaken, LivingText, BookWorldEmblem],
+  template: `<section class="bookspace stack details-page" data-testid="book-details-page">
     <a class="plain" routerLink="/app/books">{{ 'books.library' | t }}</a>
     @if (io.loading()) {
       <p role="status">{{ 'common.loading' | t }}</p>
@@ -22,10 +33,13 @@ import type { Schema } from './model';
       </p>
     }
     @if (book(); as b) {
-      <article class="pane hero-card two">
-        <oc-cover [title]="b.design.title" [photo]="b.design.cover" />
+      <article class="pane hero-card two" ocScrollAwaken>
+        <div class="cover-stage">
+          <oc-cover [title]="b.design.title" [photo]="b.design.cover" />
+        </div>
         <div class="stack">
           <div class="row badges">
+            <oc-book-world-emblem kind="details" />
             <span class="badge" [class.final]="b.final">{{
               (b.final ? 'books.final' : 'books.draft') | t
             }}</span>
@@ -35,7 +49,22 @@ import type { Schema } from './model';
               }}</span>
             }
           </div>
-          <h1 dir="auto">{{ b.design.title }}</h1>
+          <oc-living-text
+            class="whisper-line"
+            variant="handwritten"
+            reveal="ink"
+            [durationMs]="1550"
+            [text]="'books.detailsWhisper' | t"
+          />
+          <oc-living-text
+            class="book-hero-h1"
+            tag="h1"
+            variant="display"
+            reveal="curtain"
+            [delayMs]="160"
+            [durationMs]="1350"
+            [text]="b.design.title"
+          />
           <small
             >{{ 'books.pages' | t: { count: b.design.pages.length } }} ·
             {{ 'books.chapters' | t: { count: b.design.binding?.chapters?.length ?? 0 } }} ·
@@ -65,8 +94,19 @@ import type { Schema } from './model';
           </div>
         </div>
       </article>
-      <section class="pane stack activity-card">
-        <h2>{{ 'books.activity' | t }}</h2>
+      <section class="pane stack activity-card" ocScrollAwaken>
+        <div class="row">
+          <oc-book-world-emblem kind="activity" />
+          <oc-living-text
+            class="book-hero-h2"
+            tag="h2"
+            variant="display"
+            reveal="curtain"
+            [delayMs]="120"
+            [durationMs]="1300"
+            [text]="'books.activity' | t"
+          />
+        </div>
         @for (item of activities(); track item.id) {
           <div class="row split activity-row">
             <span>{{ 'books.' + activityKey(item.action) | t }}</span>
@@ -89,27 +129,35 @@ import type { Schema } from './model';
   </section>`,
   styles: `
     .details-page {
-      max-inline-size: 1020px;
+      max-inline-size: 1040px;
       margin-inline: auto;
     }
     .hero-card {
       align-items: center;
-      grid-template-columns: minmax(160px, 240px) minmax(0, 1fr);
+      grid-template-columns: minmax(170px, 250px) minmax(0, 1fr);
+    }
+    .cover-stage {
+      display: grid;
+      place-items: center;
     }
     .hero-card oc-cover {
-      max-inline-size: 220px;
+      max-inline-size: 225px;
       margin: auto;
+    }
+    .whisper-line {
+      color: #fde68a;
+      font-size: 1.05rem;
     }
     @media (max-width: 767px) {
       .hero-card {
         grid-template-columns: minmax(0, 1fr);
       }
       .hero-card oc-cover {
-        max-inline-size: 165px;
+        max-inline-size: 170px;
       }
     }
     .badges {
-      gap: 8px;
+      gap: 10px;
     }
     .badge {
       padding: 4px 12px;
@@ -117,10 +165,12 @@ import type { Schema } from './model';
       font-size: 13px;
       font-weight: 700;
       background: var(--bk-tint);
-      color: var(--bk-primary);
+      border: 1px solid rgba(253, 230, 138, 0.35);
+      color: #fef3c7;
     }
     .badge.final {
       background: var(--bk-success-bg);
+      border-color: rgba(110, 231, 183, 0.45);
       color: var(--bk-success);
     }
     .actions {
@@ -140,6 +190,7 @@ import type { Schema } from './model';
 export class Details extends Surface {
   private live = inject(LiveResource);
   readonly activities = signal<Schema['AuditView'][]>([]);
+
   constructor() {
     super();
     effect(() => {
@@ -151,9 +202,11 @@ export class Details extends Surface {
       });
     });
   }
+
   override clear() {
     this.activities.set([]);
   }
+
   loadActivities() {
     this.io.read(
       this.api.request('GET /api/v1/books/{id}/activities', { path: { id: this.id } }),
@@ -162,12 +215,14 @@ export class Details extends Surface {
       () => this.activities.set([]),
     );
   }
+
   activityKey(action: string): string {
     if (action.endsWith('.created')) return 'created';
     if (action.endsWith('.deleted')) return 'deleteBook';
     if (action.endsWith('.restored')) return 'restore';
     return 'modified';
   }
+
   reopen() {
     this.send(
       this.commands.prepare('POST /api/v1/books/{id}/reopen', {
@@ -177,6 +232,7 @@ export class Details extends Surface {
       () => this.go('studio'),
     );
   }
+
   copy() {
     this.send(
       this.commands.prepare('POST /api/v1/books/{id}/duplicate', {
@@ -186,6 +242,7 @@ export class Details extends Surface {
       (x) => this.go('studio', x.id),
     );
   }
+
   drop() {
     this.io.write(
       this.api.request('POST /api/v1/deleted', {
