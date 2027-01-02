@@ -55,6 +55,7 @@ import {
   type Design,
 } from './model';
 import { QrDesigner } from './qr';
+import { isValidPdfBlob } from './print';
 
 interface PointerEventPayload {
   page: string;
@@ -801,15 +802,17 @@ export class Studio extends Draft {
                     maxBytes: 250000000,
                   }),
                   (blob) => {
-                    if (blob.type !== 'application/pdf') return;
-                    const handle = this.media.createLocalPreview(blob);
-                    this.sizePlan.update((p) => {
-                      if (!p || p.previewJobId !== receipt.id) {
-                        handle.release();
-                        return p;
-                      }
-                      p.releasePdf?.();
-                      return { ...p, pdfUrl: handle.url, releasePdf: () => handle.release() };
+                    void isValidPdfBlob(blob).then((valid) => {
+                      if (!valid) return;
+                      const handle = this.media.createLocalPreview(blob);
+                      this.sizePlan.update((p) => {
+                        if (!p || p.previewJobId !== receipt.id) {
+                          handle.release();
+                          return p;
+                        }
+                        p.releasePdf?.();
+                        return { ...p, pdfUrl: handle.url, releasePdf: () => handle.release() };
+                      });
                     });
                   },
                   'sizePdf',
