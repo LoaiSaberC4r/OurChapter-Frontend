@@ -108,9 +108,11 @@ export function openingTime(value: string, zone: string) {
       </div>
 
       <div class="header-actions">
-        <a class="oc-btn secondary glass-btn" routerLink="/app/capsules">{{
-          'memories.capsules' | t
-        }}</a>
+        @if (composing || id) {
+          <a class="oc-btn secondary glass-btn" routerLink="/app/capsules">{{
+            'memories.capsules' | t
+          }}</a>
+        }
         @if (!composing && partner()) {
           <a class="oc-btn cta-primary" routerLink="/app/capsules/new">{{
             'memories.newCapsule' | t
@@ -171,6 +173,7 @@ export function openingTime(value: string, zone: string) {
                   type="datetime-local"
                   name="opens"
                   required
+                  [min]="minOpenDate()"
                   [(ngModel)]="opens"
                 />
               </label>
@@ -261,6 +264,7 @@ export function openingTime(value: string, zone: string) {
 
             <div class="form-grid">
               <div class="linked-col">
+                <strong class="col-heading">{{ 'memories.viewMemories' | t }}</strong>
                 @for (m of memories(); track m.id) {
                   <label class="check-item">
                     <input
@@ -293,6 +297,7 @@ export function openingTime(value: string, zone: string) {
                 </div>
               </div>
               <div class="linked-col">
+                <strong class="col-heading">{{ 'books.navBooks' | t }}</strong>
                 @for (b of books(); track b.id) {
                   <label class="check-item">
                     <input
@@ -539,6 +544,7 @@ export class CapsulesPage {
   readonly content = signal<Payload | null>(null);
   readonly ready = signal(false);
   readonly now = signal(Date.now());
+  readonly minOpenDate = computed(() => localTime(new Date(this.now() + 60_000), this.i18n.zone()));
   readonly asset = signal<{ handle: PrivateMediaHandle; mime: string } | null>(null);
   readonly memoryIds = new Set<string>();
   readonly bookIds = new Set<string>();

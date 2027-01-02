@@ -6,10 +6,30 @@ import { TranslatePipe } from '@core/i18n/i18n';
 import { Jobs, type JobResult } from '@core/operations/jobs';
 import { ScrollAwaken } from '@shared/motion/scroll-awaken';
 import { LivingText } from '@shared/typography/living-text';
+import { ToastService } from '@shared/ui/feedback';
 import { Surface } from './base';
 import { BookWorldEmblem } from './book-world-emblem';
 import { Scene } from './scene';
 import { ranges, originalDpi, type Item, type Schema, type Design } from './model';
+
+export async function isValidPdfBlob(blob: Blob): Promise<boolean> {
+  if (blob.size < 5) return false;
+  if (blob.type.toLowerCase().startsWith('application/pdf')) return true;
+  if (!blob.type || blob.type === 'application/octet-stream') {
+    const header = await blob.slice(0, 5).text();
+    return header === '%PDF-';
+  }
+  return false;
+}
+
+export function safePdfFilename(title?: string | null): string {
+  const cleaned = (title ?? '')
+    .replace(/[\\/:*?"<>|\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  return (cleaned || 'OurChapter') + '.pdf';
+}
 @Component({
   selector: 'oc-print',
   imports: [
@@ -94,11 +114,23 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
               {{ 'books.codes' | t }} {{ (codes() ? 'books.on' : 'books.off') | t }}
             </p>
             @if (outcome() === 'ready') {
+              @if (exportWarning(); as warn) {
+                <p role="alert">{{ 'books.' + warn | t }}</p>
+              }
               <p>{{ 'books.expiry' | t }} {{ i.instant(until()) }}</p>
               <p>{{ 'books.copies' | t }}</p>
               <div class="row">
-                <button class="primary" (click)="download(false)">
-                  {{ 'books.download' | t }}</button><button (click)="download(true)">
+                <button
+                  class="primary"
+                  data-testid="export-download-pdf"
+                  [disabled]="downloading()"
+                  (click)="download(false)"
+                >
+                  {{ (downloading() ? 'books.downloading' : 'books.download') | t }}</button><button
+                  data-testid="export-preview-pdf"
+                  [disabled]="downloading()"
+                  (click)="download(true)"
+                >
                   {{ 'books.preview' | t }}
                 </button>
               </div>
@@ -142,8 +174,16 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
               >{{ 'books.range' | t
               }}<input type="text" dir="ltr" [(ngModel)]="range" (input)="index.set(0)"
             /></label>
+            @if (!book()?.final) {
+              <p class="summary-line">{{ 'books.draftExportHint' | t }}</p>
+            }
             @if (!pages().length) {
-              <p role="alert">{{ 'books.invalidRange' | t }}</p>
+              @if (!d.pages.length) {
+                <p role="alert">{{ 'books.emptyPagesHint' | t }}</p>
+                <a [routerLink]="['/app/books', id, 'studio']">{{ 'books.continue' | t }}</a>
+              } @else {
+                <p role="alert">{{ 'books.invalidRange' | t }}</p>
+              }
             }
             <p class="summary-line">
               {{ 'books.pages' | t: { count: pages().length } }} · {{ size() }} ·
@@ -382,7 +422,10 @@ import { ranges, originalDpi, type Item, type Schema, type Design } from './mode
 })
 export class Print extends Surface {
   private jobs = inject(Jobs);
+  private toast = inject(ToastService);
   readonly design = signal<Design | null>(null);
+  readonly downloading = signal(false);
+  readonly exportWarning = signal<string | null>(null);
   readonly size = signal('A4');
   readonly landscape = signal(false);
   readonly high = signal(false);
@@ -494,6 +537,8 @@ export class Print extends Surface {
     this.inspected.set(null);
     this.job.set('');
     this.until.set('');
+    this.downloading.set(false);
+    this.exportWarning.set(null);
     this.recent.set([]);
     this.releases.forEach((f) => f());
     this.releases.clear();
@@ -564,12 +609,16 @@ export class Print extends Surface {
   }
   watch(id: string) {
     this.io.error.set(null);
+    this.exportWarning.set(null);
     this.job.set(id);
     this.io.read(
       this.jobs.watch('export', id),
       (r) => {
         this.outcome.set(r.outcome);
         if ('until' in r.status) this.until.set(r.status.until);
+        if ('warning' in r.status && typeof r.status.warning === 'string' && r.status.warning) {
+          this.exportWarning.set(r.status.warning);
+        }
       },
       'job',
     );
@@ -592,34 +641,56 @@ export class Print extends Surface {
   }
   download(preview: boolean) {
     const id = this.job();
-    if (Date.parse(this.until()) <= Date.now()) {
+    if (!id || this.downloading()) return;
+    const untilMs = this.until() ? Date.parse(this.until()) : Number.NaN;
+    if (Number.isFinite(untilMs) && untilMs <= Date.now()) {
       this.outcome.set('expired');
       return;
     }
+    this.downloading.set(true);
+    this.io.error.set(null);
     this.io.read(
       this.api.request('GET /api/v1/exports/{id}/download', { path: { id }, maxBytes: 250000000 }),
       (blob) => {
-        if (blob.type !== 'application/pdf' || id !== this.job()) {
-          this.io.error.set('errors.unavailable');
-          return;
-        }
-        const h = this.media.createLocalPreview(blob),
-          a = document.createElement('a');
-        a.href = h.url;
-        if (preview) {
-          a.target = '_blank';
-          a.rel = 'noopener noreferrer';
-        } else a.download = 'OurChapter.pdf';
-        a.click();
-        const release = () => h.release();
-        this.releases.add(release);
-        setTimeout(() => {
-          release();
-          this.releases.delete(release);
-        }, 60000);
+        void isValidPdfBlob(blob).then((valid) => {
+          this.downloading.set(false);
+          if (!valid || id !== this.job() || this.inactive()) {
+            this.io.error.set('errors.unavailable');
+            return;
+          }
+          const pdfBlob =
+            blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+          const h = this.media.createLocalPreview(pdfBlob);
+          const a = document.createElement('a');
+          a.href = h.url;
+          a.style.display = 'none';
+          if (preview) {
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+          } else {
+            a.download = safePdfFilename(this.design()?.title);
+          }
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          if (!preview) {
+            this.toast.success(this.i.t('books.downloadStarted'), { key: 'pdf-download' });
+          }
+          const release = () => h.release();
+          this.releases.add(release);
+          setTimeout(() => {
+            release();
+            this.releases.delete(release);
+          }, 60000);
+        });
       },
       'download',
-      () => this.outcome.set('revoked'),
+      (err) => {
+        this.downloading.set(false);
+        if (err.status === 404 || err.status === 410) {
+          this.outcome.set('revoked');
+        }
+      },
     );
   }
 }

@@ -294,14 +294,23 @@ import { Cover } from './scene';
         } @empty {
           @if (!io.loading() && !io.error()) {
             <div class="empty-sanctuary">
-              <h3>{{ 'books.empty' | t }}</h3>
-              <button
-                type="button"
-                class="oc-btn secondary glass-btn"
-                (click)="search.set(''); filter.set('any'); sort.set('recent'); load()"
-              >
-                {{ 'books.reset' | t }}
-              </button>
+              @if (search().trim() || filter() !== 'any') {
+                <h3>{{ 'books.empty' | t }}</h3>
+                <button
+                  type="button"
+                  class="oc-btn secondary glass-btn"
+                  (click)="search.set(''); filter.set('any'); sort.set('recent'); load()"
+                >
+                  {{ 'books.reset' | t }}
+                </button>
+              } @else {
+                <h3>{{ 'books.emptyLibraryTitle' | t }}</h3>
+                <p>{{ 'books.emptyLibraryBody' | t }}</p>
+                <a class="oc-btn cta-create" routerLink="new">
+                  <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                  {{ 'books.create' | t }}
+                </a>
+              }
             </div>
           }
         }

@@ -235,7 +235,6 @@
   border-radius: 0.5rem 1.15rem 1.15rem 0.5rem;
   background: linear-gradient(155deg, #251b58, #161038 62%, #0e0a26);
   border: 1px solid rgba(253, 230, 138, 0.45);
-  box-shadow: 0 24px 46px -18px rgba(15, 11, 38, 0.65);
   color: #f8f7ff;
   display: grid;
   gap: 0.75rem;
@@ -531,7 +530,6 @@ td {
   color: #1b1640;
   font: 600 0.9rem var(--body);
   cursor: pointer;
-  transition: 180ms ease;
 }
 
 .cat-choice-btn[aria-pressed='true'] {
@@ -614,7 +612,6 @@ td {
   color: #1b1640;
   font-weight: 600;
   cursor: pointer;
-  text-align: start;
 }
 
 .readiness-item.is-ready {

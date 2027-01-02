@@ -29,6 +29,7 @@ import {
 } from '@features/media/index';
 import type { VoiceRecordingResult, MediaAssetRef, MediaFilterKind } from '@domains/media/index';
 import { Modal } from '@shared/ui/modal';
+import { ToastService } from '@shared/ui/feedback';
 import { ScrollAwaken } from '@shared/motion/scroll-awaken';
 import { LivingText } from '@shared/typography/living-text';
 import { BookWorldEmblem } from './book-world-emblem';
@@ -141,7 +142,9 @@ interface PrivateTemplate {
 export class Studio extends Draft {
   readonly auth = inject(SessionCoordinator);
   private readonly jobs = inject(Jobs);
+  private readonly toast = inject(ToastService);
   private readonly arrival = this.router.currentNavigation()?.extras.state;
+  private reviewOpenedFromArrival = false;
 
   protected override onLoaded(book: Schema['BookView']) {
     const position = this.arrival?.['position'];
@@ -153,6 +156,10 @@ export class Studio extends Draft {
     )
       this.selectPage(position);
     this.syncSizeDraft();
+    if (this.arrival?.['openReview'] === true && !book.final && !this.reviewOpenedFromArrival) {
+      this.reviewOpenedFromArrival = true;
+      this.review();
+    }
   }
 
   readonly wide = signal(typeof window !== 'undefined' ? window.innerWidth >= 1440 : true);
@@ -1863,6 +1870,7 @@ export class Studio extends Draft {
       }),
       () => {
         this.final.set(true);
+        this.toast.success(this.i.t('books.approved'), { key: 'book-finalized' });
         this.read();
       },
     );

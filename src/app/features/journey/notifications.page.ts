@@ -1,15 +1,18 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   signal,
   untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { ApiClient } from '@core/http/api-client';
 import { I18n, TranslatePipe } from '@core/i18n/i18n';
 import { PrivateRequests } from '@core/operations/private-requests';
 import { LiveResource } from '@core/realtime/live-resource';
+import { MediaDomain } from '@domains/media/index';
 import { WorkspaceDomain } from '@domains/workspace/index';
 import type { components } from '@generated/api';
 import { ScrollAwaken } from '@shared/motion/scroll-awaken';
@@ -105,7 +108,7 @@ type Notice = components['schemas']['NoticeView'];
           <button
             type="button"
             class="oc-btn secondary glass-btn"
-            [disabled]="io.busy()"
+            [disabled]="io.busy() || !hasUnread()"
             (click)="readAll()"
           >
             {{ 'memories.markAll' | t }}
@@ -195,11 +198,14 @@ export class NotificationsPage {
   readonly live = inject(LiveResource);
   private readonly dialog = inject(DialogService);
   private readonly router = inject(Router);
+  private readonly http = inject(ApiClient);
+  private readonly media = inject(MediaDomain);
   private readonly api = inject(WorkspaceDomain);
   private readonly toast = inject(ToastService);
   readonly rows = signal<Notice[]>([]);
   readonly unread = signal(false);
   readonly offset = signal(0);
+  readonly hasUnread = computed(() => this.rows().some((n) => !n.read));
   readonly io = new PrivateRequests(() => this.rows.set([]));
 
   constructor() {
@@ -255,6 +261,10 @@ export class NotificationsPage {
     this.io.read(
       this.api.target(n.id),
       (target) => {
+        if (target.kind === 'export' && target.id) {
+          this.downloadExport(n, target.id);
+          return;
+        }
         const paths: Record<string, string[]> = {
           'account-history': ['/app/settings/security'],
           space: ['/app/settings/space'],
@@ -280,6 +290,36 @@ export class NotificationsPage {
         else void this.router.navigate(path);
       },
       'target',
+    );
+  }
+
+  private downloadExport(n: Notice, exportId: string) {
+    this.io.read(
+      this.http.request('GET /api/v1/exports/{id}/download', {
+        path: { id: exportId },
+        maxBytes: 250000000,
+      }),
+      (blob) => {
+        const mime = blob.type.toLowerCase();
+        const isPdf = mime.startsWith('application/pdf');
+        const isZip = mime.startsWith('application/zip');
+        if (!isPdf && !isZip) {
+          this.io.error.set('errors.unavailable');
+          return;
+        }
+        const handle = this.media.createLocalPreview(blob);
+        const link = document.createElement('a');
+        link.href = handle.url;
+        link.download = isPdf ? 'OurChapter.pdf' : 'OurChapter.zip';
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => handle.release(), 60000);
+        this.toast.success(this.i18n.t('books.downloadStarted'), { key: 'notice-export-dl' });
+        if (!n.read) this.io.write(this.api.read(n.id), () => this.load(this.offset()));
+      },
+      'exportDownload',
     );
   }
 }

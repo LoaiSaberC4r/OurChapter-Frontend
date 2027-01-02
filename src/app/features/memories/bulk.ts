@@ -27,16 +27,20 @@ export interface BulkRow {
   selector: 'oc-bulk',
   imports: [FormsModule, TranslatePipe],
   template: ` <section class="oc-journey">
-    <div class="actions">
-      <button (click)="changed.emit(visible())">{{ 'memories.selectAll' | t }}</button>
-      @if (selection().length) {
-        <strong>{{ 'memories.selected' | t: { count: selection().length } }}</strong><button
-          (click)="changed.emit([])"
-        >
-          {{ 'memories.clear' | t }}
+    @if (visible().length || selection().length) {
+      <div class="actions">
+        <button [disabled]="!visible().length" (click)="changed.emit(visible())">
+          {{ 'memories.selectAll' | t }}
         </button>
-      }
-    </div>
+        @if (selection().length) {
+          <strong>{{ 'memories.selected' | t: { count: selection().length } }}</strong><button
+            (click)="changed.emit([])"
+          >
+            {{ 'memories.clear' | t }}
+          </button>
+        }
+      </div>
+    }
     @if (bulkDisabled()) {
       <div class="sheet" data-testid="bulk-feature-disabled">
         <p role="status">{{ 'memories.bulkDisabled' | t }}</p>

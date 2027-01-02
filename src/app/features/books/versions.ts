@@ -175,6 +175,10 @@ interface RestorePlan {
                 <p>{{ 'books.identical' | t }}</p>
               }
             </div>
+          } @else {
+            <p class="compare-hint">
+              {{ 'books.compareHint' | t: { count: i.number(chosen().length) } }}
+            </p>
           }
         </div>
       </div>
