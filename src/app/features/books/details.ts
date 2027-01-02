@@ -7,10 +7,12 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { LucideArrowLeft, LucideCheckCircle2 } from '@lucide/angular';
 import { TranslatePipe } from '@core/i18n/i18n';
 import { LiveResource } from '@core/realtime/live-resource';
 import { ScrollAwaken } from '@shared/motion/scroll-awaken';
 import { LivingText } from '@shared/typography/living-text';
+import { ToastService } from '@shared/ui/feedback';
 import { Modal } from '@shared/ui/modal';
 import { Surface } from './base';
 import { BookWorldEmblem } from './book-world-emblem';
@@ -20,9 +22,22 @@ import { Cover } from './scene';
 @Component({
   selector: 'oc-details',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, RouterLink, Cover, Modal, ScrollAwaken, LivingText, BookWorldEmblem],
+  imports: [
+    TranslatePipe,
+    RouterLink,
+    Cover,
+    Modal,
+    ScrollAwaken,
+    LivingText,
+    BookWorldEmblem,
+    LucideArrowLeft,
+    LucideCheckCircle2,
+  ],
   template: `<section class="bookspace stack details-page" data-testid="book-details-page">
-    <a class="plain" routerLink="/app/books">{{ 'books.library' | t }}</a>
+    <a class="back-pill" routerLink="/app/books">
+      <svg lucideArrowLeft [size]="16" class="oc-direction" aria-hidden="true"></svg>
+      {{ 'books.library' | t }}
+    </a>
     @if (io.loading()) {
       <p role="status">{{ 'common.loading' | t }}</p>
     }
@@ -76,6 +91,9 @@ import { Cover } from './scene';
           @if (b.design.description) {
             <p dir="auto">{{ b.design.description }}</p>
           }
+          <p class="status-hint">
+            {{ (b.final ? 'books.finalStatusHint' : 'books.draftStatusHint') | t }}
+          </p>
           <div class="actions">
             @if (b.final) {
               <button class="primary" [disabled]="io.busy()" (click)="reopen()">
@@ -83,6 +101,15 @@ import { Cover } from './scene';
               </button>
             } @else {
               <a class="primary" [routerLink]="['studio']">{{ 'books.continue' | t }}</a>
+              <a
+                class="finalize-cta"
+                [routerLink]="['studio']"
+                [state]="{ openReview: true }"
+                data-testid="book-review-finalize"
+              >
+                <svg lucideCheckCircle2 [size]="16" aria-hidden="true"></svg>
+                {{ 'books.reviewAndFinalize' | t }}
+              </a>
             }
             <a [routerLink]="['read']">{{ 'books.read' | t }}</a>
             <a [routerLink]="['versions']">{{ 'books.history' | t }}</a>
@@ -131,6 +158,28 @@ import { Cover } from './scene';
     .details-page {
       max-inline-size: 1040px;
       margin-inline: auto;
+    }
+    .back-pill {
+      justify-self: start;
+      border-radius: 999px;
+      padding-inline: 16px;
+      color: #fde68a;
+      border-color: rgba(253, 230, 138, 0.34);
+    }
+    .status-hint {
+      margin: 0;
+      color: var(--bk-secondary);
+      font-size: 0.92rem;
+      line-height: 1.55;
+    }
+    .finalize-cta {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.32));
+      border-color: rgba(110, 231, 183, 0.52);
+      color: #ecfdf5;
+    }
+    .finalize-cta:hover {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(5, 150, 105, 0.45));
+      border-color: #6ee7b7;
     }
     .hero-card {
       align-items: center;
@@ -189,6 +238,7 @@ import { Cover } from './scene';
 })
 export class Details extends Surface {
   private live = inject(LiveResource);
+  private toast = inject(ToastService);
   readonly activities = signal<Schema['AuditView'][]>([]);
 
   constructor() {
@@ -229,7 +279,10 @@ export class Details extends Surface {
         path: { id: this.id },
         body: { version: present(this.book()).version },
       }),
-      () => this.go('studio'),
+      () => {
+        this.toast.success(this.i.t('books.reopen'), { key: 'book-reopen' });
+        this.go('studio');
+      },
     );
   }
 

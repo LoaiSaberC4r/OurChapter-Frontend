@@ -313,6 +313,10 @@ export class WorkspaceLayout implements OnDestroy {
   private readonly push = inject(BrowserPush);
   private readonly live = inject(LiveResource);
   private readonly liveSpace = computed(() => this.session.space()?.id);
+  private readonly hasDedicatedLiveRoute = computed(() => {
+    const clean = this.currentUrl().split(/[?#]/)[0] ?? '';
+    return /^\/app\/books\/[^/]+\/(?:studio|read)$/.test(clean);
+  });
 
   constructor() {
     const navSub = this.router.events
@@ -321,9 +325,10 @@ export class WorkspaceLayout implements OnDestroy {
     this.destroyRef.onDestroy(() => navSub.unsubscribe());
     effect(() => {
       const space = this.liveSpace();
+      const dedicated = this.hasDedicatedLiveRoute();
       untracked(() => {
         if (space) void this.push.bindExisting();
-        if (space)
+        if (space && !dedicated)
           void this.live.follow(
             { kind: 'space', id: space, version: 0 },
             async () => 0,

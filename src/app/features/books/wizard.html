@@ -25,6 +25,7 @@
         <div class="row">
           <button class="primary" (click)="go('studio', id)">{{ 'books.studio' | t }}</button>
           <button (click)="go('read', id)">{{ 'books.preview' | t }}</button>
+          <a [routerLink]="['/app/books', id]">{{ 'books.details' | t }}</a>
         </div>
       </article>
     } @else {

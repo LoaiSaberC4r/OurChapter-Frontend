@@ -179,7 +179,6 @@
   border-radius: 0.9rem;
   background: #fff;
   border: 1px solid rgba(79, 70, 229, 0.16);
-  box-shadow: 0 18px 36px -20px rgba(24, 20, 58, 0.36);
 }
 
 .hero-photo-btn {
@@ -204,7 +203,7 @@
   inline-size: 124%;
   block-size: 124%;
   object-fit: cover;
-  filter: blur(26px) saturate(1.35) brightness(0.62);
+  filter: blur(22px) brightness(0.6);
   pointer-events: none;
 }
 
@@ -215,8 +214,7 @@
   max-block-size: clamp(13.5rem, 38dvh, 24rem);
   object-fit: contain;
   border-radius: 0.35rem;
-  box-shadow: 0 14px 34px -12px rgba(4, 2, 18, 0.85);
-  transition: transform 320ms ease;
+  transition: transform 280ms ease;
 }
 
 .hero-photo-btn:hover .hero-photo-full {
@@ -611,9 +609,8 @@ a.tax-pill:hover,
   inline-size: 2.3rem;
   block-size: 2.3rem;
   background: linear-gradient(225deg, #efe5d1, #dcd0bc 48%, #4338ca 50%, #1b1640);
-  box-shadow: -3px -3px 10px rgba(24, 20, 58, 0.25);
   border-start-start-radius: 0.6rem;
-  transition: 240ms ease;
+  transition: 220ms ease;
 }
 
 .book-corner-curl:hover .corner-fold,

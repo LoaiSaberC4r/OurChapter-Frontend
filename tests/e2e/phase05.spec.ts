@@ -565,6 +565,12 @@ async function prepare(page: Page): Promise<PrepareResult> {
     }
     if (path === 'books/generation/jobs' && req.method() === 'POST') {
       await route.fulfill({ json: { id: key(101) } });
+    } else if (path === 'exports/' + key(102) + '/download') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/pdf',
+        body: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'),
+      });
     } else if (path === 'exports/' + key(102)) {
       await route.fulfill({
         json: {
@@ -1150,6 +1156,32 @@ test('Studio, playback, curved page turn and private QR work across browsers @sm
   await page.locator('dialog[open] oc-player button').first().click();
   await expect(page.locator('dialog[open] audio')).toBeVisible();
   await page.keyboard.press('Escape');
+
+  // Direct Book Details -> Review & Finalize entry opens Studio directly on the Review panel.
+  await go(page, root, 'oc-details oc-cover');
+  await expect(page.getByTestId('book-review-finalize')).toBeVisible();
+  if (process.env['OC_BOOK_PROOF_DIR']) {
+    await page.screenshot({
+      path: join(process.env['OC_BOOK_PROOF_DIR'], 'book-details-review-cta-en-1280.png'),
+      animations: 'disabled',
+    });
+  }
+  await page.getByTestId('book-review-finalize').click();
+  await expect(page.locator('oc-studio .tools.end .checks')).toBeVisible();
+  await page.locator('oc-studio .tools.end input[type=checkbox]').first().check();
+  await expect(page.locator('oc-studio .tools.end button.primary')).toBeEnabled();
+
+  // End-to-end PDF export creation, status polling, and real .pdf browser download.
+  await go(page, root + '/export', 'oc-print oc-scene');
+  await page.locator('oc-print .pane button.primary').click();
+  await expect(page.locator('oc-print progress')).toBeVisible();
+  env.readyExport();
+  await expect(page.getByTestId('export-download-pdf')).toBeVisible({ timeout: 20000 });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('export-download-pdf').click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
 
   // Private QR audio scan landing renders player only after auth.
   env.setQrKind('audio');

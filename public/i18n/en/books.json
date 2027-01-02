@@ -397,5 +397,15 @@
   "italicMark": "I",
   "notePlaceholder": "Write a warm hidden letter for your partner inside this page...",
   "addNoteAction": "Add hidden message",
-  "chapterPlaceholder": "e.g. Our Engagement or Summer by the Sea"
+  "chapterPlaceholder": "e.g. Our Engagement or Summer by the Sea",
+  "reviewAndFinalize": "Review & finalize",
+  "draftStatusHint": "Editable draft — export a PDF anytime, or review and finalize to lock an official edition.",
+  "finalStatusHint": "Finalized edition ready for reading and print export. Start a new draft anytime to make edits.",
+  "emptyLibraryTitle": "Your library awaits its first book",
+  "emptyLibraryBody": "Create your first shared memory book automatically or craft each page freely in Studio.",
+  "compareHint": "Select any two checkpoints from the timeline to compare them side by side ({count} / 2).",
+  "downloading": "Downloading PDF…",
+  "downloadStarted": "Book PDF download started.",
+  "emptyPagesHint": "This book has no pages yet. Add at least one page in Studio before exporting.",
+  "draftExportHint": "Exporting a draft preview — you can finalize an official edition anytime from Book Details or Studio."
 }

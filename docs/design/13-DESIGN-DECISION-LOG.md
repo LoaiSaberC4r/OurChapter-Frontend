@@ -328,6 +328,22 @@ Every significant design decision **MUST** be recorded here using the standard s
 - **Related References:** [09-MEMORIES-SUBPAGES-AND-BOOKS-ECOSYSTEM-EXPERIENCE.md](./experiences/09-MEMORIES-SUBPAGES-AND-BOOKS-ECOSYSTEM-EXPERIENCE.md), `DD-017`, `DD-018`, `DD-020`, `ADR 003`, `ADR 009`.
 - **Superseded Decision:** Refines `DD-018` (`MemoryGalleryCard`) and `DD-020` (`S11`, `S12`, `S17` Studio).
 
+### DD-022 — Book Finalize Entry Point, Hardened PDF Export & Full Page-by-Page UX Audit Polish (`OC-DESIGN-012`)
+- **Date:** 2027-01-02
+- **Status:** `Approved` *(Product Owner explicitly authorized adding direct Book Details Review & Finalize UX, verifying PDF export end-to-end, auditing every page for UX friction, and opening a new Pull Request on `2027-01-02`)*
+- **Context:** After merging PR #18, live inspection of `/app/books/:id` showed couples had no direct button or status cue explaining how to review and finalize a draft book, and a systematic page-by-page UX audit uncovered concrete friction across PDF export (`print.ts`), export notifications (`notifications.page.ts`), Library empty state (`library.ts`), Version comparison (`versions.ts`), Capsules composition (`capsules.page.ts`), and Recovery empty bulk bar (`bulk.ts`).
+- **Decision:** Implement targeted Mode B UX and reliability refinements on a new PR from `main`:
+  1. **Book Details (`S15b`) → Studio (`S17`) Direct Review & Finalize:** Add a clear `books.reviewAndFinalize` action button on draft Book Details (opening Studio directly on the 3-check Review panel via `{ openReview: true }`), a Draft/Finalized helper cue, directional back pill, and finalize/reopen toast confirmations.
+  2. **Hardened Book PDF Export (`S19 /app/books/:id/export`):** Support parameterized `application/pdf; charset=...` and `%PDF-` magic header validation for proxy/IIS compatibility, append `<a download>` to `document.body` with sanitized book-title filename (`<Title>.pdf`), add `downloading` busy state + backend print `warning` display + draft/empty-pages hints, and restrict `revoked` state transition strictly to HTTP `404`/`410`.
+  3. **Export Notifications (`S24`), Library (`S15`), Versions (`S26`), Wizard (`S16`), Capsules (`S22`), & Bulk (`S25`):** Enable direct authorized PDF/ZIP download when opening `export` notifications, disable *Mark all read* when nothing is unread, show a welcoming Create Book CTA on truly empty libraries, add a `count / 2` comparison guidance prompt on Versions, add a Book Details link on Wizard completion, remove the redundant self-link and add future-only `[min]` date constraint + column subheadings on Capsules, and hide the inactive bulk actions bar when no items are selectable.
+- **Rationale:** Removes real user confusion and production edge-case failures across the full end-to-end couple workflow with zero backend changes and zero new dependencies.
+- **Alternatives Considered:** Moving finalization completely outside Studio (rejected — Studio hosts the authoritative 3-check quality verification & canvas context before locking an edition).
+- **Scope:** `src/app/features/books/{details.ts,studio.ts,print.ts,print.spec.ts,library.ts,versions.ts,wizard.html}`, `src/app/features/journey/{capsules.page.ts,notifications.page.ts}`, `src/app/features/memories/{bulk.ts,memory-detail.page.scss,memory-composer.page.scss}`, `public/i18n/{ar,en}/books.json`, `tests/e2e/phase05.spec.ts`.
+- **Impact:** Completes clear draft-to-edition and PDF export discovery, resolves export-notification dead-end, and smooths rough UX edges across the entire couple journey.
+- **Approval Source:** Product Owner explicit direction on `2027-01-02` ("ضيفها فى pr جديدة خالص وظبط ال ux بتاعها بعديها امسك صفحة صفحة اعمل عليها test... اتاكد ان pdf بيحصله اصدار... يلا نفذ").
+- **Related References:** [09-MEMORIES-SUBPAGES-AND-BOOKS-ECOSYSTEM-EXPERIENCE.md](./experiences/09-MEMORIES-SUBPAGES-AND-BOOKS-ECOSYSTEM-EXPERIENCE.md), `DD-020`, `DD-021`, `ADR 003`, `ADR 009`.
+- **Superseded Decision:** Refines `DD-019`, `DD-020`, and `DD-021` UX ergonomics.
+
 ---
 
 ## 3. Rejected Decisions
